@@ -266,7 +266,56 @@
             return Array.from(new Set(disabledSeats.filter(idx => Number.isInteger(idx) && idx >= 0 && idx < total)));
         };
 
-        // 印刷用ユーティリティ（写真列数・用紙向き完全反映）
+        // 安全な localStorage アクセスヘルパー（シークレットモード・容量超過・iframe制限対策）
+        const storageGet = (key, fallback = null) => {
+            try {
+                const val = localStorage.getItem(key);
+                return val !== null ? val : fallback;
+            } catch (e) {
+                console.warn('localStorage get error:', e);
+                return fallback;
+            }
+        };
+
+        const storageSet = (key, value) => {
+            try {
+                localStorage.setItem(key, value);
+                return true;
+            } catch (e) {
+                console.warn('localStorage set error:', e);
+                return false;
+            }
+        };
+
+        const storageRemove = (key) => {
+            try {
+                localStorage.removeItem(key);
+            } catch (e) {
+                console.warn('localStorage remove error:', e);
+            }
+        };
+
+        // 生徒レコード正規化（avoid配列欠損・fixedSeat整合性の防御）
+        const normalizeStudentRecord = (stu, idx = 0) => {
+            const base = (stu && typeof stu === 'object') ? stu : {};
+            const rawAvoid = Array.isArray(base.avoid) ? base.avoid : [];
+            const normalizedAvoid = [0, 1, 2].map(k => (typeof rawAvoid[k] === 'string' ? rawAvoid[k] : ''));
+            const needsSupport = !!base.needsSupport;
+            const parsedSeat = (base.fixedSeat !== null && base.fixedSeat !== undefined && base.fixedSeat !== '')
+                ? parseInt(base.fixedSeat, 10)
+                : null;
+            return {
+                ...base,
+                id: base.id ? String(base.id) : ('s_norm_' + Date.now().toString(36) + '_' + idx),
+                name: base.name !== undefined && base.name !== null ? String(base.name) : '',
+                gender: (base.gender === 'boy' || base.gender === 'girl') ? base.gender : 'mixed',
+                needsSupport,
+                fixedSeat: (needsSupport && Number.isInteger(parsedSeat) && parsedSeat >= 1) ? parsedSeat : null,
+                avoid: normalizedAvoid
+            };
+        };
+
+        // 印刷用ユーティリティ（写真列数・用紙向き完全反映・オフライン/低速環境耐性）
         const handlePrint = (targetId, showToast, options = {}) => {
             const content = document.getElementById(targetId);
             const header = document.getElementById('print-header');
@@ -297,13 +346,23 @@
             }
 
             const commonFallbackCSS =
+                '.sticky { position: static !important; }' +
+                '.hidden { display: none !important; }' +
+                '.w-full { width: 100%; }' +
                 '.grid { display: grid; gap: 8px; }' +
+
                 '.flex { display: flex; gap: 12px; }' +
+                '.flex-wrap { flex-wrap: wrap; }' +
                 '.flex-col { flex-direction: column; }' +
                 '.items-center { align-items: center; }' +
                 '.justify-center { justify-content: center; }' +
                 '.text-center { text-align: center; }' +
+                '.text-left { text-align: left; }' +
+                '.text-right { text-align: right; }' +
                 '.font-bold { font-weight: bold; }' +
+                '.bg-slate-100, .bg-gray-100 { background-color: #f1f5f9; }' +
+                '.bg-red-50 { background-color: #fef2f2; }' +
+                '.text-red-700 { color: #b91c1c; }' +
                 '.border { border: 1px solid #cbd5e1; }' +
                 '.border-2 { border: 2px solid #cbd5e1; }' +
                 '.rounded { border-radius: 6px; }' +
@@ -313,7 +372,8 @@
                 '.grid > div[draggable] { min-height: 70px; aspect-ratio: 5 / 4; page-break-inside: avoid; break-inside: avoid; }' +
                 '.club-print-wrap { display: flex !important; flex-wrap: wrap !important; gap: 12px !important; overflow: visible !important; }' +
                 '.club-print-col { flex: 1 1 160px; min-width: 150px; border: 1px solid #94a3b8; padding: 10px; border-radius: 6px; page-break-inside: avoid; break-inside: avoid; }' +
-                '.club-print-col input { border: none; border-bottom: 1px solid #94a3b8; width: 100%; font-weight: bold; margin-bottom: 8px; background: transparent; }';
+                '.club-print-col input { border: none; border-bottom: 1px solid #94a3b8; width: 100%; font-weight: bold; margin-bottom: 8px; background: transparent; }' +
+                '.club-print-title { display: block !important; font-weight: bold; border-bottom: 1px solid #94a3b8; margin-bottom: 8px; padding-bottom: 2px; }';
 
             const customCSS = isPhotoPrint
                 ? commonFallbackCSS +
@@ -342,13 +402,14 @@
                 '</style></head><body>' +
                 '<div class="print-header-wrapper">' + headerHtml + '</div>' +
                 '<div>' + contentHtml + '</div>' +
-                '<script>window.onload = function() { setTimeout(function() { window.print(); }, 500); };' + closeScriptTag +
+                '<script>(function() { var printed = false; function runPrint() { if (printed) return; printed = true; window.print(); } window.addEventListener("load", function() { setTimeout(runPrint, 600); }); setTimeout(runPrint, 2500); })();' + closeScriptTag +
                 '</body></html>';
 
             printWindow.document.open();
             printWindow.document.write(htmlDoc);
             printWindow.document.close();
         };
+
 
         const resizeImage = (file, maxDimension = 1200) => {
             return new Promise((resolve, reject) => {
@@ -691,23 +752,25 @@
             '  sh.getRange("A1").setValue("【個人別】健康観察 履歴シート").setFontSize(14).setFontWeight("bold");',
             '  sh.getRange("A2").setValue("児童名を選択");',
             '  sh.getRange("B2").setBackground("#fef9c3").setFontWeight("bold");',
+            '  sh.getRange("C2").setValue("出席番号(同姓同名時)");',
+            '  sh.getRange("D2").setBackground("#fef9c3").setFontWeight("bold");',
             '',
             '  const logSheet = ss.getSheetByName(SHEET_LOG);',
-            '  const nameRule = SpreadsheetApp.newDataValidation().requireValueInRange(logSheet.getRange("G2:G5000"), true).setAllowInvalid(true).build();',
+            '  const nameRule = SpreadsheetApp.newDataValidation().requireValueInRange(logSheet.getRange("G2:G"), true).setAllowInvalid(true).build();',
             '  sh.getRange("B2").setDataValidation(nameRule);',
             '',
             '  sh.getRange("A4:D4").setValues([["記録日数", "要確認回数", "体調不調(よくない等)", "相談あり回数"]])',
             '    .setBackground("#e2e8f0").setFontWeight("bold");',
-            '  sh.getRange("A5").setFormula("=IF(B2=\\"\\",0,COUNTIF(" + SHEET_LOG + "!G2:G,B2))");',
-            '  sh.getRange("B5").setFormula("=IF(B2=\\"\\",0,COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!I2:I,\\"要確認\\"))");',
-            '  sh.getRange("C5").setFormula("=IF(B2=\\"\\",0,COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!J2:J,\\"*よくない*\\"))");',
-            '  sh.getRange("D5").setFormula("=IF(B2=\\"\\",0,COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!M2:M,\\"ある\\"))");',
+            '  sh.getRange("A5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIF(" + SHEET_LOG + "!G2:G,B2),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2)))");',
+            '  sh.getRange("B5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!I2:I,\\"要確認\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!I2:I,\\"要確認\\")))");',
+            '  sh.getRange("C5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!J2:J,\\"*よくない*\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!J2:J,\\"*よくない*\\")))");',
+            '  sh.getRange("D5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!M2:M,\\"ある\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!M2:M,\\"ある\\")))");',
             '',
             '  const headers = ["日付", "要確認", "質問1", "質問2", "質問3", "質問4", "質問5", "質問6", "質問7", "質問8"];',
             '  sh.getRange(7, 1, 1, headers.length).setValues([headers])',
             '    .setBackground("#1d4ed8").setFontColor("#ffffff").setFontWeight("bold");',
             '  sh.getRange("A8").setFormula(',
-            '    "=IF(B2=\\"\\", \\"B2セルから児童名を選んでください\\", IFERROR(QUERY(" + SHEET_LOG + "!A2:Q, \\"SELECT B, I, J, K, L, M, N, O, P, Q WHERE G = \'\\"&B2&\\"\' ORDER BY B DESC\\", 0), \\"該当データがありません\\"))"',
+            '    "=IF(B2=\\"\\", \\"B2セルから児童名を選んでください\\", IFERROR(QUERY(" + SHEET_LOG + "!A2:Q, \\"SELECT B, I, J, K, L, M, N, O, P, Q WHERE G = \'\\"&B2&\\"\'\\"&IF(D2=\\"\\",\\"\\",\\" AND F = \\"&D2)&\\" ORDER BY B DESC\\", 0), \\"該当データがありません\\"))"',
             '  );',
             '',
             '  const rules = [',
@@ -761,8 +824,13 @@
             '',
             'function doPost(e) {',
             '  const lock = LockService.getScriptLock();',
-            '  lock.waitLock(15000);',
+            '  let hasLock = false;',
             '  try {',
+            '    hasLock = lock.tryLock(15000);',
+            '    if (!hasLock) {',
+            '      return ContentService.createTextOutput(JSON.stringify({ status: "error", message: "送信が集中しています。数秒後に再送してください" }))',
+            '        .setMimeType(ContentService.MimeType.JSON);',
+            '    }',
             '    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";',
             '    const payload = JSON.parse(raw);',
             '    if (payload.action === "ping") {',
@@ -828,9 +896,10 @@
             '    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: String(err) }))',
             '      .setMimeType(ContentService.MimeType.JSON);',
             '  } finally {',
-            '    lock.releaseLock();',
+            '    if (hasLock) lock.releaseLock();',
             '  }',
             '}'
+
         ].join('\n');
 
         // ==========================================
@@ -1305,6 +1374,13 @@
                     seatConfig: {
                         ...prev.seatConfig,
                         layoutIds: []
+                    },
+                    dutyConfig: {
+                        ...prev.dutyConfig,
+                        schedule: null,
+                        jobs: Array.isArray(prev.dutyConfig?.jobs)
+                            ? prev.dutyConfig.jobs.map(j => j.fixedStudentId ? { ...j, fixedStudentId: null } : j)
+                            : []
                     }
                 }));
                 setShowSampleConfirm(false);
@@ -1349,7 +1425,7 @@
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
                 showToast('バックアップデータを保存しました', 'success');
             };
 
@@ -1375,15 +1451,14 @@
                             if (!Array.isArray(nextSeatConfig.layoutIds)) {
                                 nextSeatConfig.layoutIds = [];
                             }
-                            const normalizedStudents = (Array.isArray(parsed.students) ? parsed.students : []).map(s => ({
-                                ...s,
-                                fixedSeat: s.needsSupport ? s.fixedSeat : null
-                            }));
+                            const normalizedStudents = (Array.isArray(parsed.students) ? parsed.students : []).map((s, idx) =>
+                                normalizeStudentRecord(s, idx)
+                            );
                             setData({
                                 settings: { school: '', teacher: '', gradeClass: '', ...(parsed.settings || {}) },
                                 students: normalizedStudents,
                                 seatConfig: nextSeatConfig,
-                                dutyConfig: { jobs: [], duration: 15, type: 'week', ...(parsed.dutyConfig || {}) },
+                                dutyConfig: { jobs: [], duration: 15, type: 'week', schedule: null, ...(parsed.dutyConfig || {}) },
                                 clubConfig: { clubs: [], lockedStudentIds: [], ...(parsed.clubConfig || {}) },
                                 healthConfig: normalizeHealthConfig(parsed.healthConfig)
                             });
@@ -1398,6 +1473,7 @@
                 reader.readAsText(file);
                 e.target.value = '';
             };
+
 
             return (
                 <div className="space-y-6">
@@ -1484,17 +1560,21 @@
                                                     </div>
                                                 </td>
                                                 <td className="px-3 py-2">
-                                                    <div className="flex gap-1">{[0, 1, 2].map(k => (
-                                                        <select key={k} className="w-20 text-xs border rounded" value={s.avoid[k]} onChange={e => {
-                                                            const nav = [...s.avoid];
-                                                            nav[k] = e.target.value;
-                                                            update(s.id, 'avoid', nav);
-                                                        }}>
-                                                            <option value="">-</option>
-                                                            {data.students.filter(o => o.id !== s.id).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                                                        </select>
-                                                    ))}</div>
+                                                    <div className="flex gap-1">{[0, 1, 2].map(k => {
+                                                        const safeAvoid = Array.isArray(s.avoid) ? s.avoid : ['', '', ''];
+                                                        return (
+                                                            <select key={k} className="w-20 text-xs border rounded" value={safeAvoid[k] || ''} onChange={e => {
+                                                                const nav = [safeAvoid[0] || '', safeAvoid[1] || '', safeAvoid[2] || ''];
+                                                                nav[k] = e.target.value;
+                                                                update(s.id, 'avoid', nav);
+                                                            }}>
+                                                                <option value="">-</option>
+                                                                {data.students.filter(o => o.id !== s.id).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                                                            </select>
+                                                        );
+                                                    })}</div>
                                                 </td>
+
                                                 <td className="px-3 py-2 text-center"><button onClick={() => setDeleteId(s.id)} className="text-red-500 cursor-pointer"><Icons.Trash /></button></td>
                                             </tr>
                                         ))}
@@ -1576,6 +1656,16 @@
             const [running, setRunning] = useState(false);
             const shuffleTimerRef = useRef(null);
             const [isAlternateGender, setIsAlternateGender] = useState(false);
+            const [colsInput, setColsInput] = useState(String(safeCols));
+            const [rowsInput, setRowsInput] = useState(String(safeRows));
+
+            useEffect(() => {
+                setColsInput(String(safeCols));
+            }, [safeCols]);
+
+            useEffect(() => {
+                setRowsInput(String(safeRows));
+            }, [safeRows]);
 
             const studentCount = data.students.length;
             const validSeatCount = total - disabledSeats.length;
@@ -1626,8 +1716,58 @@
                 }));
             };
 
+            const applySeatSize = (nextColsRaw, nextRowsRaw) => {
+                if (running) return { ok: false, changed: false };
+                const parseDim = (val) => {
+                    const trimmed = String(val || '').trim();
+                    const parsed = parseInt(trimmed, 10);
+                    return (trimmed === '' || isNaN(parsed) || parsed < 1) ? null : Math.max(1, parsed);
+                };
+                const nextCols = parseDim(nextColsRaw);
+                const nextRows = parseDim(nextRowsRaw);
+                if (nextCols === null || nextRows === null) {
+                    setColsInput(String(safeCols));
+                    setRowsInput(String(safeRows));
+                    return { ok: false, changed: false };
+                }
+                const nextTotal = nextCols * nextRows;
+                const limit = Math.max(data.students.length * 2, 60);
+                if (nextTotal > total && nextTotal > limit) {
+                    setColsInput(String(safeCols));
+                    setRowsInput(String(safeRows));
+                    showToast('座席数の上限(' + limit + '席)を超えています', 'warning');
+                    return { ok: false, changed: false };
+                }
+                if (nextCols === safeCols && nextRows === safeRows) {
+                    setColsInput(String(nextCols));
+                    setRowsInput(String(nextRows));
+                    return { ok: true, changed: false };
+                }
+                const filteredDisabled = sanitizeDisabledSeats(data.seatConfig.disabledSeats, nextRows, nextCols);
+                setData(prev => ({
+                    ...prev,
+                    seatConfig: {
+                        ...prev.seatConfig,
+                        cols: nextCols,
+                        rows: nextRows,
+                        disabledSeats: filteredDisabled
+                    }
+                }));
+                setColsInput(String(nextCols));
+                setRowsInput(String(nextRows));
+                return { ok: true, changed: true };
+            };
+
             const shuffle = () => {
+                if (colsInput !== String(safeCols) || rowsInput !== String(safeRows)) {
+                    const res = applySeatSize(colsInput, rowsInput);
+                    if (res.ok && res.changed) {
+                        showToast('縦・横の変更を反映しました。もう一度スタートを押してください', 'info');
+                    }
+                    return;
+                }
                 if (isShortage) {
+
                     return showToast('有効な席数(' + validSeatCount + ')が生徒数(' + studentCount + ')より少ないため実行できません', 'error');
                 }
                 if (shuffleTimerRef.current) clearInterval(shuffleTimerRef.current);
@@ -1737,10 +1877,12 @@
                     for (let i = 0; i < total; i++) {
                         const s1 = current[i];
                         if (!s1 || s1 === 'disabled') continue;
+                        const s1Avoid = Array.isArray(s1.avoid) ? s1.avoid : [];
                         if ((i + 1) % safeCols !== 0) {
                             const s2 = current[i + 1];
                             if (s2 && s2 !== 'disabled') {
-                                if (s1.avoid.includes(s2.id) || s2.avoid.includes(s1.id)) score += 100;
+                                const s2Avoid = Array.isArray(s2.avoid) ? s2.avoid : [];
+                                if (s1Avoid.includes(s2.id) || s2Avoid.includes(s1.id)) score += 100;
                                 if (s1.gender !== 'mixed' && s2.gender !== 'mixed' && s1.gender === s2.gender) {
                                     score += isAlternateGender ? 50 : 10;
                                 }
@@ -1749,7 +1891,8 @@
                         if (i + safeCols < total) {
                             const sDown = current[i + safeCols];
                             if (sDown && sDown !== 'disabled') {
-                                if (s1.avoid.includes(sDown.id) || sDown.avoid.includes(s1.id)) score += 100;
+                                const sDownAvoid = Array.isArray(sDown.avoid) ? sDown.avoid : [];
+                                if (s1Avoid.includes(sDown.id) || sDownAvoid.includes(s1.id)) score += 100;
                                 if (isAlternateGender && s1.gender !== 'mixed' && sDown.gender !== 'mixed' && s1.gender === sDown.gender) {
                                     score += 50;
                                 }
@@ -1813,29 +1956,11 @@
                 showToast('Excelファイルをダウンロードしました', 'success');
             };
 
-            // ★修正①：縦横サイズ変更時に範囲外になった disabledSeats を即座に除去して保存
+            // ★修正①：確定時のみ縦横サイズを反映し、入力途中での×席・配置消滅を防止
             const handleConfigChange = (field, value) => {
                 if (running) return;
-                let num = parseInt(value, 10);
-                if (isNaN(num)) num = 1;
-                const safeNum = Math.max(1, num);
-                const currentVal = data.seatConfig[field];
-                if (safeNum > currentVal) {
-                    const otherVal = field === 'cols' ? data.seatConfig.rows : data.seatConfig.cols;
-                    const limit = Math.max(data.students.length * 2, 60);
-                    if (safeNum * otherVal > limit) return;
-                }
-                const nextRows = field === 'rows' ? safeNum : safeRows;
-                const nextCols = field === 'cols' ? safeNum : safeCols;
-                const filteredDisabled = sanitizeDisabledSeats(data.seatConfig.disabledSeats, nextRows, nextCols);
-                setData(prev => ({
-                    ...prev,
-                    seatConfig: {
-                        ...prev.seatConfig,
-                        [field]: safeNum,
-                        disabledSeats: filteredDisabled
-                    }
-                }));
+                if (field === 'cols') applySeatSize(value, safeRows);
+                else applySeatSize(safeCols, value);
             };
 
             return (
@@ -1847,13 +1972,15 @@
                         </div>
                     }>
                         <div className="flex flex-wrap gap-4 mb-4 items-end no-print">
-                            <label className="text-sm font-bold text-gray-700">横 <input type="number" disabled={running} className="w-16 border rounded p-1 disabled:bg-gray-100" value={data.seatConfig.cols} onChange={e => handleConfigChange('cols', e.target.value)} /></label>
-                            <label className="text-sm font-bold text-gray-700">縦 <input type="number" disabled={running} className="w-16 border rounded p-1 disabled:bg-gray-100" value={data.seatConfig.rows} onChange={e => handleConfigChange('rows', e.target.value)} /></label>
+                            <label className="text-sm font-bold text-gray-700" title="Enterまたは枠外クリックで反映">横 <input type="number" min="1" disabled={running} className="w-16 border rounded p-1 disabled:bg-gray-100" value={colsInput} onChange={e => setColsInput(e.target.value)} onBlur={() => handleConfigChange('cols', colsInput)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} /></label>
+                            <label className="text-sm font-bold text-gray-700" title="Enterまたは枠外クリックで反映">縦 <input type="number" min="1" disabled={running} className="w-16 border rounded p-1 disabled:bg-gray-100" value={rowsInput} onChange={e => setRowsInput(e.target.value)} onBlur={() => handleConfigChange('rows', rowsInput)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} /></label>
+
                             <Button onClick={shuffle} disabled={running || isShortage}><Icons.Shuffle /> スタート</Button>
-                            <label className="ml-2 flex items-center gap-1 text-sm font-bold text-gray-700 cursor-pointer bg-white px-3 py-2 rounded-lg border shadow-sm hover:bg-gray-50">
-                                <input type="checkbox" checked={isAlternateGender} onChange={e => setIsAlternateGender(e.target.checked)} className="w-4 h-4 text-blue-600" />
+                            <label className={'ml-2 flex items-center gap-1 text-sm font-bold text-gray-700 bg-white px-3 py-2 rounded-lg border shadow-sm ' + (running ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50')}>
+                                <input type="checkbox" disabled={running} checked={isAlternateGender} onChange={e => setIsAlternateGender(e.target.checked)} className="w-4 h-4 text-blue-600" />
                                 男女交互を強制
                             </label>
+
                             <div className={'ml-auto font-bold text-sm flex items-center px-3 py-1 rounded-full border ' + (isShortage ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200')}>
                                 <span className="mr-3 text-gray-600">有効席: {validSeatCount} / 生徒: {studentCount}名</span>
                                 {isShortage ? <span className="text-red-500 flex items-center gap-1"><Icons.Alert size={16} /> 席数不足</span> : <span className="text-green-600 flex items-center gap-1"><Icons.Check size={16} /> OK</span>}
@@ -1907,13 +2034,25 @@
                 : [{ name: '黒板', count: 2, genderReq: 'none', fixedStudentId: null }];
 
             const [duties, setDuties] = useState(initialDuties);
-            const [schedule, setSchedule] = useState([]);
+            const [schedule, setSchedule] = useState(() => (
+                data.dutyConfig && data.dutyConfig.schedule && Array.isArray(data.dutyConfig.schedule.slots) && Array.isArray(data.dutyConfig.schedule.weeks)
+                    ? data.dutyConfig.schedule
+                    : null
+            ));
             const [importOpen, setImportOpen] = useState(false);
             const [shiftVal, setShiftVal] = useState(1);
+            const [countDrafts, setCountDrafts] = useState({});
 
             useEffect(() => {
-                setData(prev => ({ ...prev, dutyConfig: { ...prev.dutyConfig, jobs: duties } }));
-            }, [duties]);
+                setData(prev => ({
+                    ...prev,
+                    dutyConfig: {
+                        ...prev.dutyConfig,
+                        jobs: duties,
+                        schedule
+                    }
+                }));
+            }, [duties, schedule]);
 
             const usedStudentIds = new Set(
                 duties.filter(d => (d.genderReq === 'fixed' || d.genderReq === 'exempt') && d.fixedStudentId).map(d => d.fixedStudentId)
@@ -1938,16 +2077,17 @@
             const remainingSlots = remainingStudents - requiredSlots;
 
             const updateCount = (index, newCount) => {
-                if (isNaN(newCount) || newCount < 1) return;
+                if (isNaN(newCount) || newCount < 1) return false;
                 const diff = newCount - duties[index].count;
-                if (diff > remainingSlots) {
+                if (diff > 0 && diff > remainingSlots) {
                     showToast('生徒数が不足しています', 'error');
-                    return;
+                    return false;
                 }
-                const nd = [...duties];
-                nd[index].count = newCount;
-                setDuties(nd);
+                setDuties(prev => prev.map((d, idx) => (idx === index ? { ...d, count: newCount } : d)));
+                return true;
             };
+
+
 
             const updateGender = (index, val) => {
                 const nd = duties.map((d, idx) => {
@@ -2371,9 +2511,8 @@
                                             placeholder="係り・当番名（例: 黒板、男トイレ）"
                                             value={d.name}
                                             onChange={e => {
-                                                const nd = [...duties];
-                                                nd[i].name = e.target.value;
-                                                setDuties(nd);
+                                                const val = e.target.value;
+                                                setDuties(prev => prev.map((item, idx) => (idx === i ? { ...item, name: val } : item)));
                                             }}
                                         />
                                         <select
@@ -2405,16 +2544,49 @@
                                                 type="number"
                                                 min="1"
                                                 className="w-20 border rounded p-2 text-sm text-center font-bold"
-                                                value={d.count}
-                                                onChange={e => updateCount(i, parseInt(e.target.value, 10))}
+                                                value={countDrafts[i] !== undefined ? countDrafts[i] : d.count}
+                                                onChange={e => {
+                                                    const raw = e.target.value;
+                                                    if (raw === '') {
+                                                        setCountDrafts(prev => ({ ...prev, [i]: '' }));
+                                                        return;
+                                                    }
+                                                    const parsed = parseInt(raw, 10);
+                                                    if (isNaN(parsed) || parsed < 1) {
+                                                        setCountDrafts(prev => ({ ...prev, [i]: raw }));
+                                                        return;
+                                                    }
+                                                    const ok = updateCount(i, parsed);
+                                                    if (ok) {
+                                                        setCountDrafts(prev => ({ ...prev, [i]: String(parsed) }));
+                                                    } else {
+                                                        setCountDrafts(prev => {
+                                                            const next = { ...prev };
+                                                            delete next[i];
+                                                            return next;
+                                                        });
+                                                    }
+                                                }}
+                                                onBlur={() => {
+                                                    setCountDrafts(prev => {
+                                                        if (prev[i] === undefined) return prev;
+                                                        const next = { ...prev };
+                                                        delete next[i];
+                                                        return next;
+                                                    });
+                                                }}
                                             />
                                         )}
                                         <button
                                             type="button"
-                                            onClick={() => setDuties(duties.filter((_, idx) => idx !== i))}
+                                            onClick={() => {
+                                                setCountDrafts({});
+                                                setDuties(prev => prev.filter((_, idx) => idx !== i));
+                                            }}
                                             className="p-2 rounded bg-red-500 hover:bg-red-600 text-white cursor-pointer"
                                             title="削除"
                                         >
+
                                             <Icons.Trash size={16} />
                                         </button>
                                     </div>
@@ -2721,6 +2893,7 @@
 
             const doPrint = () => handlePrint('print-target', showToast);
             const doExcel = () => {
+                if (groups.length === 0) return showToast('出力する班がありません', 'error');
                 const rows = [groups.map(g => g.name)];
                 let maxLen = 0;
                 groups.forEach(g => { if (g.members.length > maxLen) maxLen = g.members.length; });
@@ -2784,7 +2957,8 @@
                             </div>
                             {groups.map(g => (
                                 <div key={g.id} className="club-print-col min-w-[180px] bg-white border p-4 rounded shadow-sm flex flex-col" onDragOver={e => e.preventDefault()} onDrop={e => onDrop(e, g.id)}>
-                                    <input className="font-bold border-b mb-2 w-full focus:outline-none focus:border-blue-500" value={g.name} onChange={e => setGroups(groups.map(gx => gx.id === g.id ? { ...gx, name: e.target.value } : gx))} />
+                                    <input className="no-print font-bold border-b mb-2 w-full focus:outline-none focus:border-blue-500" value={g.name} onChange={e => setGroups(groups.map(gx => gx.id === g.id ? { ...gx, name: e.target.value } : gx))} />
+                                    <div className="hidden club-print-title font-bold border-b mb-2 w-full">{g.name}</div>
 
                                     <div className="flex-grow min-h-[50px]">{g.members.map(s => renderStudent(s, g.id, true))}</div>
                                     <div className="text-right mt-2 text-xs text-gray-400">{g.members.length}名</div>
@@ -2913,6 +3087,17 @@
                 showToast('写真を外しました', 'info');
             };
 
+            const removeStockPhoto = (e, index) => {
+                e.stopPropagation();
+                setStockPhotos(prev => prev.filter((_, idx) => idx !== index));
+                setSelectedStockIndex(prev => {
+                    if (prev === null) return null;
+                    if (prev === index) return null;
+                    if (prev > index) return prev - 1;
+                    return prev;
+                });
+                showToast('ストックから写真を1枚削除しました', 'info');
+            };
 
             const rotatePhoto = async (id) => {
                 if (!photos[id]) return;
@@ -3041,7 +3226,7 @@
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
                     showToast('ZIPダウンロードが完了しました', 'success');
                 } catch (err) {
                     showToast('ZIP作成中にエラーが発生しました', 'error');
@@ -3090,6 +3275,14 @@
                                                 className={'relative w-20 h-28 flex-shrink-0 cursor-grab rounded overflow-hidden border-2 transition-all ' + (selectedStockIndex === i ? 'border-blue-500 scale-105 shadow-md z-10' : 'border-gray-200')}
                                             >
                                                 <img src={dataUrl} className="w-full h-full object-cover pointer-events-none" />
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => removeStockPhoto(e, i)}
+                                                    className="absolute top-1 right-1 bg-black/70 hover:bg-red-600 text-white rounded-full p-0.5 shadow cursor-pointer"
+                                                    title="この写真をストックから削除"
+                                                >
+                                                    <Icons.X size={12} />
+                                                </button>
                                             </div>
                                         ))}
                                     </div>
@@ -3126,27 +3319,50 @@
                                                         <Icons.Image size={32} />
                                                     </div>
                                                 )}
-                                                <div className="no-print absolute top-0 left-0 w-full h-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2">
-
-                                                    {!hasPhoto ? (
-                                                        <button onClick={(e) => { e.stopPropagation(); openCamera(s.id); }} className="bg-white p-2 rounded-full text-blue-600 cursor-pointer"><Icons.Camera size={20} /></button>
-                                                    ) : (
-                                                        <>
-                                                            <button onClick={(e) => { e.stopPropagation(); rotatePhoto(s.id); }} className="bg-white p-2 rounded-full text-gray-700 cursor-pointer" title="90度回転"><Icons.RotateCw size={20} /></button>
-                                                            <button onClick={(e) => { e.stopPropagation(); removePhoto(s.id); }} className="bg-white p-2 rounded-full text-red-500 cursor-pointer" title="外す"><Icons.Trash size={20} /></button>
-                                                        </>
-                                                    )}
-                                                </div>
                                             </div>
                                             <div className="p-2 text-center border-t bg-gray-50 flex-grow flex flex-col justify-center">
                                                 <div className="photo-no">{idx + 1}</div>
                                                 <div className="photo-name text-gray-800 leading-tight">{s.name || '未設定'}</div>
+                                            </div>
+                                            <div className="no-print border-t bg-white px-1.5 py-1 flex items-center justify-center gap-1.5">
+                                                {isTargetMode ? (
+                                                    <span className="text-[11px] font-bold text-blue-600">タップで配置</span>
+                                                ) : !hasPhoto ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => { e.stopPropagation(); openCamera(s.id); }}
+                                                        className="w-full py-1 px-2 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
+                                                        title="カメラで撮影"
+                                                    >
+                                                        <Icons.Camera size={14} /> 撮影
+                                                    </button>
+                                                ) : (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => { e.stopPropagation(); rotatePhoto(s.id); }}
+                                                            className="flex-1 py-1 px-1.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center gap-0.5 cursor-pointer"
+                                                            title="90度回転"
+                                                        >
+                                                            <Icons.RotateCw size={14} /> 回転
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => { e.stopPropagation(); removePhoto(s.id); }}
+                                                            className="flex-1 py-1 px-1.5 rounded bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold flex items-center justify-center gap-0.5 cursor-pointer"
+                                                            title="写真を外してストックへ戻す"
+                                                        >
+                                                            <Icons.Trash size={14} /> 外す
+                                                        </button>
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
                                     );
                                 })}
                             </div>
                         </div>
+
 
                         <div className="no-print sticky bottom-4 mt-8 bg-white border shadow-xl p-4 rounded-xl flex flex-wrap justify-between items-center gap-4 z-40">
                             <div className="text-sm text-gray-600 font-bold">登録済み: {registeredCount} / {data.students.length}名</div>
@@ -3202,8 +3418,10 @@
             const [showGuide, setShowGuide] = useState(false);
             const [showGasCode, setShowGasCode] = useState(false);
             const [isTestingGas, setIsTestingGas] = useState(false);
+            const [isResending, setIsResending] = useState(false);
 
             const stepTimerRef = useRef(null);
+
             const autoBackTimerRef = useRef(null);
 
             const clearStepTimer = () => {
@@ -3220,9 +3438,10 @@
             };
 
             const dailyStorageKey = 'classToolHealthDaily_' + activeSlot;
+            const dailyStorageWarnedRef = useRef(false);
             const loadDailyStore = (targetDate) => {
                 try {
-                    const raw = localStorage.getItem(dailyStorageKey);
+                    const raw = storageGet(dailyStorageKey);
                     if (raw) {
                         const parsed = JSON.parse(raw);
                         if (parsed && parsed.date === targetDate && parsed.records) {
@@ -3236,10 +3455,15 @@
             const [dailyStore, setDailyStore] = useState(() => loadDailyStore(todayStr));
 
             useEffect(() => {
-                try {
-                    localStorage.setItem(dailyStorageKey, JSON.stringify(dailyStore));
-                } catch (e) {}
-            }, [dailyStore, dailyStorageKey]);
+                const ok = storageSet(dailyStorageKey, JSON.stringify(dailyStore));
+                if (!ok && !dailyStorageWarnedRef.current) {
+                    dailyStorageWarnedRef.current = true;
+                    showToast('端末への健康観察データの保存に失敗しました（容量不足やプライベートブラウズ制限を確認してください）', 'warning');
+                } else if (ok) {
+                    dailyStorageWarnedRef.current = false;
+                }
+            }, [dailyStore, dailyStorageKey, showToast]);
+
 
             const checkDateRollover = useCallback(() => {
                 const nowDate = getTodayJST();
@@ -3366,6 +3590,7 @@
                 const questionsMeta = activeQuestions.map((q, i) => (q.title && q.title.trim() ? q.title.trim() : ('しつもん' + (i + 1))));
 
                 let hasWarning = false;
+                const warnMap = {};
                 activeQuestions.forEach(q => {
                     const picked = finalAnswersMap[q.id];
                     const matched = q.options.find((o, oi) => {
@@ -3373,7 +3598,10 @@
                         const ev = (o.value && String(o.value).trim()) ? String(o.value) : lb;
                         return ev === picked || lb === picked;
                     });
-                    if (matched && matched.warn) hasWarning = true;
+                    if (matched && matched.warn) {
+                        hasWarning = true;
+                        warnMap[q.id] = true;
+                    }
                 });
 
                 const payload = {
@@ -3407,6 +3635,7 @@
                                 studentName: payload.studentName,
                                 time: formatTimeJST(nowIso),
                                 hasWarning,
+                                warnMap,
                                 answersMap: { ...finalAnswersMap },
                                 answersList,
                                 synced,
@@ -3415,6 +3644,7 @@
                         }
                     };
                 });
+
 
                 setIsSubmitting(false);
                 setStep(activeQuestions.length + 1);
@@ -3460,47 +3690,87 @@
             };
 
             const handleResendUnsynced = async () => {
+                if (isResending) return;
                 if (!(healthConfig.gasUrl || '').trim()) {
                     showToast('先に「GAS連携・質問設定」でURLを登録してください', 'error');
                     return;
                 }
-                const validIds = new Set(data.students.map(s => s.id));
-                const unsyncedList = Object.values(dailyStore.records).filter(r => validIds.has(r.studentId) && !r.synced);
+                const studentInfoMap = new Map(data.students.map((s, idx) => [s.id, { student: s, index: idx }]));
+                const unsyncedList = Object.values(dailyStore.records).filter(r => studentInfoMap.has(r.studentId) && !r.synced);
                 if (unsyncedList.length === 0) {
                     showToast('未送信のデータはありません', 'info');
                     return;
                 }
+                setIsResending(true);
                 showToast(unsyncedList.length + '件を再送信しています...', 'info');
                 let okCount = 0;
-                const updatedRecords = { ...dailyStore.records };
+                const targetDate = dailyStore.date;
                 const questionsMeta = activeQuestions.map((q, i) => (q.title && q.title.trim() ? q.title.trim() : ('しつもん' + (i + 1))));
 
-                for (let i = 0; i < unsyncedList.length; i++) {
-                    const rec = unsyncedList[i];
-                    const rebuiltAnswers = rec.answersMap
-                        ? activeQuestions.map(q => (rec.answersMap[q.id] !== undefined ? String(rec.answersMap[q.id]) : ''))
-                        : (rec.answersList || []);
-                    const payload = {
-                        date: dailyStore.date,
-                        studentId: rec.studentId,
-                        studentNo: rec.studentNo,
-                        studentName: rec.studentName,
-                        gradeClass: data.settings.gradeClass || '',
-                        hasWarning: !!rec.hasWarning,
-                        answersList: rebuiltAnswers,
-                        questionsMeta
-                    };
-                    const res = await sendToGas(healthConfig.gasUrl, payload);
-                    if (res.ok) {
-                        okCount++;
-                        updatedRecords[rec.studentId] = { ...rec, answersList: rebuiltAnswers, synced: true, syncError: '' };
-                    } else {
-                        updatedRecords[rec.studentId] = { ...rec, syncError: res.reason || '送信失敗' };
+                try {
+                    for (let i = 0; i < unsyncedList.length; i++) {
+                        const rec = unsyncedList[i];
+                        const latestInfo = studentInfoMap.get(rec.studentId);
+                        const latestNo = latestInfo ? (latestInfo.index + 1) : rec.studentNo;
+                        const latestName = latestInfo
+                            ? (latestInfo.student.name || ('児童' + (latestInfo.index + 1)))
+                            : rec.studentName;
+                        const rebuiltAnswers = rec.answersMap
+                            ? activeQuestions.map(q => (rec.answersMap[q.id] !== undefined ? String(rec.answersMap[q.id]) : ''))
+                            : (rec.answersList || []);
+                        const payload = {
+                            date: targetDate,
+                            studentId: rec.studentId,
+                            studentNo: latestNo,
+                            studentName: latestName,
+                            gradeClass: data.settings.gradeClass || '',
+                            hasWarning: !!rec.hasWarning,
+                            answersList: rebuiltAnswers,
+                            questionsMeta
+                        };
+                        const res = await sendToGas(healthConfig.gasUrl, payload);
+                        if (res.ok) {
+                            okCount++;
+                            setDailyStore(prev => {
+                                if (prev.date !== targetDate || !prev.records[rec.studentId]) return prev;
+                                return {
+                                    ...prev,
+                                    records: {
+                                        ...prev.records,
+                                        [rec.studentId]: {
+                                            ...prev.records[rec.studentId],
+                                            studentNo: latestNo,
+                                            studentName: latestName,
+                                            answersList: rebuiltAnswers,
+                                            synced: true,
+                                            syncError: ''
+                                        }
+                                    }
+                                };
+                            });
+                        } else {
+                            const errMsg = res.reason || '送信失敗';
+                            setDailyStore(prev => {
+                                if (prev.date !== targetDate || !prev.records[rec.studentId]) return prev;
+                                return {
+                                    ...prev,
+                                    records: {
+                                        ...prev.records,
+                                        [rec.studentId]: {
+                                            ...prev.records[rec.studentId],
+                                            syncError: errMsg
+                                        }
+                                    }
+                                };
+                            });
+                        }
                     }
+                    showToast(okCount + ' / ' + unsyncedList.length + '件をスプレッドシートへ送信しました', okCount === unsyncedList.length ? 'success' : 'warning');
+                } finally {
+                    setIsResending(false);
                 }
-                setDailyStore(prev => ({ ...prev, records: updatedRecords }));
-                showToast(okCount + ' / ' + unsyncedList.length + '件をスプレッドシートへ送信しました', okCount === unsyncedList.length ? 'success' : 'warning');
             };
+
 
             const handleAddPresetQuestion = (presetKey) => {
                 if (healthConfig.isLocked) return;
@@ -3809,13 +4079,14 @@
                     title={'本日の健康観察チェック（' + todayStr + '）'}
                     subtitle={'回答済み: ' + doneCount + ' / ' + data.students.length + '名 ｜ 要確認: ' + warnCount + '名'}
                     action={
-                        <div className="flex flex-wrap gap-2">
+                       <div className="flex flex-wrap gap-2">
                             {unsyncedCount > 0 && (
-                                <Button variant="warning" onClick={handleResendUnsynced}>
-                                    <Icons.Send size={16} /> 未送信 {unsyncedCount}件を再送
+                                <Button variant="warning" disabled={isResending} onClick={handleResendUnsynced}>
+                                    <Icons.Send size={16} /> {isResending ? '再送信中...' : ('未送信 ' + unsyncedCount + '件を再送')}
                                 </Button>
                             )}
                             <Button variant="secondary" onClick={() => handlePrint('health-today-print', showToast, { orientation: 'landscape' })}>
+
                                 <Icons.Printer size={16} /> 印刷
                             </Button>
                         </div>
@@ -3860,7 +4131,7 @@
                                                     const ev = (o.value && String(o.value).trim()) ? String(o.value) : lb;
                                                     return ev === ans || lb === ans;
                                                 });
-                                                const isWarnCell = !!(matched && matched.warn);
+                                                const isWarnCell = matched ? !!matched.warn : !!(rec && rec.warnMap && rec.warnMap[q.id]);
                                                 return (
                                                     <td key={q.id} className={'border p-2 text-xs ' + (isWarnCell ? 'text-red-700 font-black bg-red-100/70' : 'text-gray-700')}>
                                                         {ans || '-'}
@@ -3879,9 +4150,11 @@
                                                     <button
                                                         type="button"
                                                         onClick={() => {
-                                                            const next = { ...dailyStore.records };
-                                                            delete next[s.id];
-                                                            setDailyStore(prev => ({ ...prev, records: next }));
+                                                            setDailyStore(prev => {
+                                                                const next = { ...prev.records };
+                                                                delete next[s.id];
+                                                                return { ...prev, records: next };
+                                                            });
                                                             showToast(s.name + 'さんの当日入力をやり直し可能にしました', 'info');
                                                         }}
                                                         className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
@@ -4020,8 +4293,9 @@
 
                     <Card
                         title={'2. 子ども向け質問のカスタマイズ（表示中 ' + activeQuestions.length + '問 ／ 登録 ' + allQuestions.length + ' / 最大' + MAX_HEALTH_QUESTIONS + '問）'}
-                        subtitle="質問の追加・並び替え・ON/OFF・選択肢と「要確認」フラグを自由に編集できます。"
+                        subtitle="質問の追加・並び替え・ON/OFF・選択肢と「要確認」フラグを自由に編集できます。※GASの週別・月別・年別・個人別サマリーは初期4問（Q1:体調 / Q2:天気 / Q3:宿題 / Q4:相談）の列順を前提に自動集計します。"
                         action={
+
                             <div className="flex flex-wrap gap-2">
                                 <Button
                                     variant="secondary"
@@ -4397,17 +4671,17 @@
         // ==========================================
         const App = () => {
             const [activeSlot, setActiveSlot] = useState(() => {
-                return parseInt(localStorage.getItem('classToolActiveSlot'), 10) || 1;
+                return parseInt(storageGet('classToolActiveSlot'), 10) || 1;
             });
             const [slotNames, setSlotNames] = useState(['', '', '']);
 
             // 児童入力モード（画面ロック）の永続化と別タブ同期
             const [isKioskMode, setIsKioskMode] = useState(() => {
-                return localStorage.getItem('classToolKioskMode') === '1';
+                return storageGet('classToolKioskMode') === '1';
             });
 
             useEffect(() => {
-                localStorage.setItem('classToolKioskMode', isKioskMode ? '1' : '0');
+                storageSet('classToolKioskMode', isKioskMode ? '1' : '0');
                 document.body.className = isKioskMode ? 'kiosk-mode' : 'pc-table-mode';
             }, [isKioskMode]);
 
@@ -4428,11 +4702,11 @@
                     settings: { school: '', teacher: '', gradeClass: '' },
                     students: [],
                     seatConfig: { rows: 5, cols: 6, disabledSeats: [], layoutIds: [] },
-                    dutyConfig: { jobs: [], duration: 15, type: 'week' },
+                    dutyConfig: { jobs: [], duration: 15, type: 'week', schedule: null },
                     clubConfig: { clubs: [], lockedStudentIds: [] },
                     healthConfig: normalizeHealthConfig(null)
                 };
-                const s = localStorage.getItem('classToolDataV2_' + slot);
+                const s = storageGet('classToolDataV2_' + slot);
                 if (!s) return base;
                 try {
                     const parsed = JSON.parse(s);
@@ -4446,11 +4720,10 @@
                     if (!Array.isArray(nextSeatConfig.layoutIds)) {
                         nextSeatConfig.layoutIds = [];
                     }
-                    // 読み込み時にも指導対象OFFの生徒の fixedSeat を正規化（修正③の徹底）
-                    const normalizedStudents = (Array.isArray(parsed.students) ? parsed.students : []).map(stu => ({
-                        ...stu,
-                        fixedSeat: stu.needsSupport ? stu.fixedSeat : null
-                    }));
+                    // 読み込み時にも avoid配列・fixedSeat を正規化（修正③の徹底）
+                    const normalizedStudents = (Array.isArray(parsed.students) ? parsed.students : []).map((stu, idx) =>
+                        normalizeStudentRecord(stu, idx)
+                    );
                     return {
                         settings: { ...base.settings, ...(parsed.settings || {}) },
                         students: normalizedStudents,
@@ -4465,10 +4738,10 @@
             };
 
             const [data, setData] = useState(() => loadSlotData(activeSlot));
-            const [tab, setTab] = useState(() => (localStorage.getItem('classToolKioskMode') === '1' ? 'health' : 'students'));
+            const [tab, setTab] = useState(() => (storageGet('classToolKioskMode') === '1' ? 'health' : 'students'));
 
             const [appState, setAppState] = useState(() => {
-                const s = localStorage.getItem('classToolAppState_' + activeSlot);
+                const s = storageGet('classToolAppState_' + activeSlot);
                 if (!s) return { isLocked: false, lockPass: null };
                 try {
                     return JSON.parse(s);
@@ -4478,6 +4751,8 @@
             });
 
             const [toasts, setToasts] = useState([]);
+            const [storageError, setStorageError] = useState(false);
+            const storageWarnedRef = useRef(false);
             const showToast = useCallback((message, type = 'info') => {
                 const id = Date.now() + Math.random();
                 setToasts(prev => [...prev, { id, message, type }]);
@@ -4489,7 +4764,7 @@
             useEffect(() => {
                 const names = [];
                 for (let i = 1; i <= 3; i++) {
-                    const s = localStorage.getItem('classToolDataV2_' + i);
+                    const s = storageGet('classToolDataV2_' + i);
                     if (s) {
                         try {
                             names.push(JSON.parse(s).settings.gradeClass || ('枠' + i));
@@ -4504,24 +4779,34 @@
             }, []);
 
             useEffect(() => {
-                localStorage.setItem('classToolDataV2_' + activeSlot, JSON.stringify(data));
-                localStorage.setItem('classToolActiveSlot', String(activeSlot));
+                const okData = storageSet('classToolDataV2_' + activeSlot, JSON.stringify(data));
+                const okSlot = storageSet('classToolActiveSlot', String(activeSlot));
+                if (!okData || !okSlot) {
+                    setStorageError(true);
+                    if (!storageWarnedRef.current) {
+                        storageWarnedRef.current = true;
+                        showToast('ブラウザへの自動保存に失敗しました（容量超過またはプライベートブラウズ制限）。JSONバックアップをおすすめします', 'warning');
+                    }
+                } else {
+                    setStorageError(false);
+                    storageWarnedRef.current = false;
+                }
                 setSlotNames(prev => {
                     const next = [...prev];
                     next[activeSlot - 1] = data.settings.gradeClass || ('枠' + activeSlot);
                     return next;
                 });
-            }, [data, activeSlot]);
+            }, [data, activeSlot, showToast]);
 
             useEffect(() => {
-                localStorage.setItem('classToolAppState_' + activeSlot, JSON.stringify(appState));
+                storageSet('classToolAppState_' + activeSlot, JSON.stringify(appState));
             }, [appState, activeSlot]);
 
             const handleSlotChange = (slot) => {
                 if (slot === activeSlot) return;
                 setActiveSlot(slot);
                 setData(loadSlotData(slot));
-                const s = localStorage.getItem('classToolAppState_' + slot);
+                const s = storageGet('classToolAppState_' + slot);
                 try {
                     setAppState(s ? JSON.parse(s) : { isLocked: false, lockPass: null });
                 } catch (e) {
@@ -4540,7 +4825,7 @@
                     settings: { school: '', teacher: '', gradeClass: '' },
                     students: [],
                     seatConfig: { rows: 5, cols: 6, disabledSeats: [], layoutIds: [] },
-                    dutyConfig: { jobs: [], duration: 15, type: 'week' },
+                    dutyConfig: { jobs: [], duration: 15, type: 'week', schedule: null },
                     clubConfig: { clubs: [], lockedStudentIds: [] },
                     healthConfig: normalizeHealthConfig(null)
                 };
@@ -4548,15 +4833,16 @@
 
                 setData(initialData);
                 setAppState(initialAppState);
-                localStorage.removeItem('classToolDataV2_' + activeSlot);
-                localStorage.removeItem('classToolAppState_' + activeSlot);
-                localStorage.removeItem('classToolHealthDaily_' + activeSlot);
+                storageRemove('classToolDataV2_' + activeSlot);
+                storageRemove('classToolAppState_' + activeSlot);
+                storageRemove('classToolHealthDaily_' + activeSlot);
 
                 await saveToDB('assignedPhotos_' + activeSlot, {});
                 await saveToDB('stockPhotos_' + activeSlot, []);
 
                 showToast('枠' + activeSlot + ' のすべてのデータを初期化しました', 'success');
             };
+
 
             return (
                 <div className="min-h-screen pb-20 relative">
@@ -4653,8 +4939,10 @@
                     </main>
 
                     {!isKioskMode && (
-                        <footer className="no-print fixed bottom-0 w-full bg-white border-t py-2 text-center text-xs text-gray-400">
-                            【枠{activeSlot}】自動保存中（設定・名簿・写真・健康観察）
+                        <footer className={'no-print fixed bottom-0 w-full border-t py-2 text-center text-xs ' + (storageError ? 'bg-amber-50 text-amber-700 font-bold' : 'bg-white text-gray-400')}>
+                            {storageError
+                                ? ('【枠' + activeSlot + '】自動保存できません（ブラウザ制限・容量不足のためJSONバックアップを推奨）')
+                                : ('【枠' + activeSlot + '】自動保存中（設定・名簿・写真・健康観察）')}
                         </footer>
                     )}
                 </div>
@@ -4676,4 +4964,5 @@
     </script>
 </body>
 </html>
+
 
