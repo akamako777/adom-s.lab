@@ -758,20 +758,23 @@
             '  const logSheet = ss.getSheetByName(SHEET_LOG);',
             '  const nameRule = SpreadsheetApp.newDataValidation().requireValueInRange(logSheet.getRange("G2:G"), true).setAllowInvalid(true).build();',
             '  sh.getRange("B2").setDataValidation(nameRule);',
+            '  const noRule = SpreadsheetApp.newDataValidation().requireNumberGreaterThan(0).setAllowInvalid(false).setHelpText("半角数字の出席番号のみ入力してください（例：5）").build();',
+            '  sh.getRange("D2").setDataValidation(noRule);',
             '',
             '  sh.getRange("A4:D4").setValues([["記録日数", "要確認回数", "体調不調(よくない等)", "相談あり回数"]])',
             '    .setBackground("#e2e8f0").setFontWeight("bold");',
-            '  sh.getRange("A5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIF(" + SHEET_LOG + "!G2:G,B2),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2)))");',
-            '  sh.getRange("B5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!I2:I,\\"要確認\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!I2:I,\\"要確認\\")))");',
-            '  sh.getRange("C5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!J2:J,\\"*よくない*\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!J2:J,\\"*よくない*\\")))");',
-            '  sh.getRange("D5").setFormula("=IF(B2=\\"\\",0,IF(D2=\\"\\",COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!M2:M,\\"ある\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!M2:M,\\"ある\\")))");',
+            '  sh.getRange("A5").setFormula("=IF(B2=\\"\\",0,IF(NOT(ISNUMBER(D2)),COUNTIF(" + SHEET_LOG + "!G2:G,B2),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2)))");',
+            '  sh.getRange("B5").setFormula("=IF(B2=\\"\\",0,IF(NOT(ISNUMBER(D2)),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!I2:I,\\"要確認\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!I2:I,\\"要確認\\")))");',
+            '  sh.getRange("C5").setFormula("=IF(B2=\\"\\",0,IF(NOT(ISNUMBER(D2)),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!J2:J,\\"*よくない*\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!J2:J,\\"*よくない*\\")))");',
+            '  sh.getRange("D5").setFormula("=IF(B2=\\"\\",0,IF(NOT(ISNUMBER(D2)),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!M2:M,\\"ある\\"),COUNTIFS(" + SHEET_LOG + "!G2:G,B2," + SHEET_LOG + "!F2:F,D2," + SHEET_LOG + "!M2:M,\\"ある\\")))");',
             '',
             '  const headers = ["日付", "要確認", "質問1", "質問2", "質問3", "質問4", "質問5", "質問6", "質問7", "質問8"];',
             '  sh.getRange(7, 1, 1, headers.length).setValues([headers])',
             '    .setBackground("#1d4ed8").setFontColor("#ffffff").setFontWeight("bold");',
             '  sh.getRange("A8").setFormula(',
-            '    "=IF(B2=\\"\\", \\"B2セルから児童名を選んでください\\", IFERROR(QUERY(" + SHEET_LOG + "!A2:Q, \\"SELECT B, I, J, K, L, M, N, O, P, Q WHERE G = \'\\"&B2&\\"\'\\"&IF(D2=\\"\\",\\"\\",\\" AND F = \\"&D2)&\\" ORDER BY B DESC\\", 0), \\"該当データがありません\\"))"',
+            '    "=IF(B2=\\"\\", \\"B2セルから児童名を選んでください\\", IFERROR(QUERY(" + SHEET_LOG + "!A2:Q, \\"SELECT B, I, J, K, L, M, N, O, P, Q WHERE G = \'\\"&B2&\\"\'\\"&IF(ISNUMBER(D2),\\" AND F = \\"&D2,\\"\\")&\\" ORDER BY B DESC\\", 0), \\"該当データがありません\\"))"',
             '  );',
+
             '',
             '  const rules = [',
             '    SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo("要確認").setBackground("#fecaca").setFontColor("#991b1b").setBold(true).setRanges([sh.getRange("B8:B300")]).build(),',
@@ -1026,6 +1029,38 @@
                 );
             }
 
+            if (artType === 'ox') {
+                const badges = [
+                    { mark: '○', bg: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
+                    { mark: '×', bg: 'bg-rose-100 text-rose-700 border-rose-300' },
+                    { mark: '？', bg: 'bg-purple-100 text-purple-700 border-purple-300' },
+                    { mark: '△', bg: 'bg-amber-100 text-amber-700 border-amber-300' },
+                    { mark: '◎', bg: 'bg-sky-100 text-sky-700 border-sky-300' }
+                ];
+                const b = badges[optionIndex % badges.length];
+                return (
+                    <div className={'w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full border-4 flex items-center justify-center text-3xl sm:text-4xl font-black ' + b.bg}>
+                        {b.mark}
+                    </div>
+                );
+            }
+
+            if (artType === 'otx') {
+                const badges = [
+                    { mark: '○', bg: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
+                    { mark: '△', bg: 'bg-amber-100 text-amber-700 border-amber-300' },
+                    { mark: '×', bg: 'bg-rose-100 text-rose-700 border-rose-300' },
+                    { mark: '？', bg: 'bg-purple-100 text-purple-700 border-purple-300' },
+                    { mark: '◎', bg: 'bg-sky-100 text-sky-700 border-sky-300' }
+                ];
+                const b = badges[optionIndex % badges.length];
+                return (
+                    <div className={'w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-full border-4 flex items-center justify-center text-3xl sm:text-4xl font-black ' + b.bg}>
+                        {b.mark}
+                    </div>
+                );
+            }
+
             if (artType === 'homework') {
                 const badges = [
                     { mark: '◎', bg: 'bg-emerald-100 text-emerald-700 border-emerald-300' },
@@ -1043,6 +1078,7 @@
             }
 
             const colors = [
+
                 'bg-blue-100 text-blue-700 border-blue-300',
                 'bg-emerald-100 text-emerald-700 border-emerald-300',
                 'bg-amber-100 text-amber-700 border-amber-300',
@@ -1196,7 +1232,7 @@
         // ==========================================
         // 6. 名簿登録（修正③：指導対象OFF時の固定席クリア＆上限を座席総数へ ／ 修正⑥：ロック中の復元・オールクリア保護）
         // ==========================================
-        const StudentRegistration = ({ data, setData, isLocked, setIsLocked, lockPass, setLockPass, resetAll, showToast }) => {
+        const StudentRegistration = ({ data, setData, isLocked, setIsLocked, lockPass, setLockPass, resetAll, showToast, activeSlot }) => {
             const [isImportModalOpen, setImportModalOpen] = useState(false);
             const [deleteId, setDeleteId] = useState(null);
             const [showPassModal, setShowPassModal] = useState(false);
@@ -1262,26 +1298,64 @@
                 setData(prev => ({ ...prev, students: prev.students.map(s => s.id === id ? { ...s, [field]: val } : s) }));
             };
 
-            const remove = () => {
-                if (isLocked) return;
+            const remove = async () => {
+                if (isLocked || !deleteId) return;
+                const targetId = deleteId;
+                const targetStudent = data.students.find(s => s.id === targetId);
+                const targetName = targetStudent ? targetStudent.name : '';
+                const hasScheduleWithTarget = !!(
+                    targetName &&
+                    data.dutyConfig?.schedule?.weeks?.some(w =>
+                        w && w.mapping && Object.values(w.mapping).includes(targetName)
+                    )
+                );
+
                 setData(prev => ({
                     ...prev,
                     students: prev.students
-                        .filter(s => s.id !== deleteId)
+                        .filter(s => s.id !== targetId)
                         .map(s => ({
                             ...s,
-                            avoid: Array.isArray(s.avoid) ? s.avoid.map(aid => aid === deleteId ? '' : aid) : ['', '', '']
+                            avoid: Array.isArray(s.avoid) ? s.avoid.map(aid => aid === targetId ? '' : aid) : ['', '', '']
                         })),
                     dutyConfig: {
                         ...prev.dutyConfig,
                         jobs: Array.isArray(prev.dutyConfig?.jobs)
-                            ? prev.dutyConfig.jobs.map(j => j.fixedStudentId === deleteId ? { ...j, fixedStudentId: null } : j)
+                            ? prev.dutyConfig.jobs.map(j => j.fixedStudentId === targetId ? { ...j, fixedStudentId: null } : j)
                             : []
                     }
                 }));
+
+                // 削除された生徒の孤立データ（IndexedDBの写真・当日の健康観察レコード）を整理
+                try {
+                    const savedPhotos = await loadFromDB('assignedPhotos_' + activeSlot);
+                    if (savedPhotos && Object.prototype.hasOwnProperty.call(savedPhotos, targetId)) {
+                        const nextPhotos = { ...savedPhotos };
+                        delete nextPhotos[targetId];
+                        await saveToDB('assignedPhotos_' + activeSlot, nextPhotos);
+                    }
+                } catch (e) {}
+
+                try {
+                    const dailyKey = 'classToolHealthDaily_' + activeSlot;
+                    const rawDaily = storageGet(dailyKey);
+                    if (rawDaily) {
+                        const parsedDaily = JSON.parse(rawDaily);
+                        if (parsedDaily && parsedDaily.records && Object.prototype.hasOwnProperty.call(parsedDaily.records, targetId)) {
+                            delete parsedDaily.records[targetId];
+                            storageSet(dailyKey, JSON.stringify(parsedDaily));
+                        }
+                    }
+                } catch (e) {}
+
                 setDeleteId(null);
-                showToast('生徒を削除しました', 'success');
+                if (hasScheduleWithTarget) {
+                    showToast('生徒を削除しました（※保存済みの当番表に含まれていたため、必要に応じて当番タブで再作成してください）', 'info');
+                } else {
+                    showToast('生徒を削除しました', 'success');
+                }
             };
+
 
 
             const bulkImport = (text) => {
@@ -1799,6 +1873,19 @@
                     setRunning(false);
                     return;
                 }
+                const invalidFixedNames = [];
+                const seenFixedSeats = new Set();
+                data.students.forEach(s => {
+                    if (s.needsSupport && s.fixedSeat !== null) {
+                        const seatIdx = s.fixedSeat - 1;
+                        if (seatIdx < 0 || seatIdx >= total || disabledSeats.includes(seatIdx) || seenFixedSeats.has(seatIdx)) {
+                            invalidFixedNames.push(s.name || '未設定');
+                        } else {
+                            seenFixedSeats.add(seatIdx);
+                        }
+                    }
+                });
+
                 let best = null;
                 let minScore = Infinity;
                 const TRIALS = 500;
@@ -1912,7 +1999,12 @@
                 if (minScore === 0) showToast('最適な配置が見つかりました！', 'success');
                 else if (minScore < 100) showToast('配置完了（条件を一部妥協しました）', 'info');
                 else showToast('配置完了（※NG条件を完全に満たせませんでした）', 'error');
+
+                if (invalidFixedNames.length > 0) {
+                    showToast('固定席が範囲外・使用不可のため通常枠へ配置しました: ' + invalidFixedNames.join('、'), 'warning');
+                }
             };
+
 
             const onDragStart = (e, i) => {
                 if (running) return;
@@ -4415,12 +4507,15 @@
                                                 className="w-full border rounded-lg p-2 text-sm font-bold bg-white disabled:bg-gray-100"
                                             >
                                                 <option value="choice">番号カード（汎用）</option>
+                                                <option value="ox">○×カード（2択・汎用）</option>
+                                                <option value="otx">○△×カード（3択・汎用）</option>
                                                 <option value="homework">◎○△×カード（宿題など）</option>
                                                 <option value="health">体調イラスト（5段階）</option>
                                                 <option value="weather">天気イラスト（5段階）</option>
                                                 <option value="consult">相談イラスト（2択）</option>
                                             </select>
                                         </div>
+
                                     </div>
 
                                     <div className="space-y-2">
@@ -4908,6 +5003,7 @@
                                 {tab === 'students' && (
                                     <StudentRegistration
                                         key={'students-' + activeSlot}
+                                        activeSlot={activeSlot}
                                         data={data}
                                         setData={setData}
                                         isLocked={appState.isLocked}
@@ -4918,6 +5014,7 @@
                                         showToast={showToast}
                                     />
                                 )}
+
                                 {tab === 'seats' && <SeatingTool key={'seats-' + activeSlot} data={data} setData={setData} showToast={showToast} />}
                                 {tab === 'duties' && <DutyTool key={'duties-' + activeSlot} data={data} setData={setData} showToast={showToast} />}
                                 {tab === 'clubs' && <ClubTool key={'clubs-' + activeSlot} data={data} setData={setData} showToast={showToast} />}
