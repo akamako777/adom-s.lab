@@ -17,6 +17,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
 
     <!-- 機能用ライブラリ -->
+    <script src="https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -213,7 +214,7 @@
                 </button>
                 <button onclick="switchMainTab('editor')" id="tab-btn-editor" class="flex-1 md:flex-none px-6 py-3 font-bold text-sm md:text-base flex items-center justify-center gap-2 transition-all main-tab-inactive rounded-tr-lg">
                     <!-- Icon: wand-2 -->
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wand-2"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wand-2"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.21 1.21 0 0 0 1.72 0L21.64 5.36a1.21 1.21 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>
                     <span data-i18n="tab_editor">画像編集</span>
                 </button>
             </div>
@@ -382,10 +383,16 @@
                     <i data-lucide="trash-2" class="w-4 h-4 pointer-events-none"></i> <span data-i18n="clear_all">Clear All</span>
                 </button>
             </div>
+
+            <!-- 読み込み進捗・エラー通知バナー -->
+            <div id="r_noticeBanner" class="hidden mb-4 p-3 rounded-xl border text-sm flex items-start justify-between gap-3">
+                <div id="r_noticeText" class="leading-relaxed"></div>
+                <button type="button" onclick="r_hideNotice()" class="shrink-0 px-2 py-0.5 rounded hover:bg-black/10 font-bold" title="閉じる">×</button>
+            </div>
             
             <!-- 統合ドロップエリア -->
             <div id="r_dropZone" class="border-4 border-dashed border-slate-300 rounded-2xl bg-slate-50/50 min-h-[300px] p-6 transition-all hover:border-indigo-400 relative group cursor-pointer" onclick="r_handleDropZoneClick(event)">
-                <input type="file" id="r_fileInput" multiple accept="image/*,.heic" class="hidden">
+                <input type="file" id="r_fileInput" multiple accept="image/*,.heic,.heif,image/heic,image/heif" class="hidden">
                 
                 <!-- Empty State (画像がない時) -->
                 <div id="r_emptyState" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none transition-opacity">
@@ -477,7 +484,7 @@
                 
                 <div id="e_uploadArea" class="absolute inset-0 z-20 bg-slate-50 flex flex-col items-center justify-center p-10 text-center transition cursor-pointer">
                     <div class="border-3 border-dashed border-slate-300 rounded-2xl p-12 hover:border-indigo-500 hover:bg-indigo-50/50 transition-all w-full max-w-lg flex flex-col items-center gap-4">
-                        <input type="file" id="e_fileInput" accept="image/*" class="hidden">
+                        <input type="file" id="e_fileInput" accept="image/*,.heic,.heif,image/heic,image/heif" class="hidden">
                         <div class="bg-white p-4 rounded-full shadow-sm">
                             <!-- Icon: folder-open -->
                             <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-500"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>
@@ -486,6 +493,8 @@
                             <p class="text-lg font-bold text-slate-700" data-i18n="editor_drop">画像を編集</p>
                             <p class="text-sm text-slate-400 mt-1" data-i18n="editor_drop_sub">ドラッグ&ドロップ またはクリック</p>
                         </div>
+                        <p id="e_uploadStatus" class="hidden text-xs font-bold text-indigo-600 animate-pulse"></p>
+                        <p id="e_uploadError" class="hidden text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 w-full"></p>
                     </div>
                 </div>
 
@@ -680,7 +689,7 @@
                         </button>
                     </div>
                 </div>
-            
+            </div>
             
             <div id="e_resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
                 <div class="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 transform transition-all scale-100">
@@ -702,6 +711,179 @@
 <!-- JavaScript Logic -->
 <script>
     const apiKey = ""; 
+
+    // --- 共通HEIC/HEIF対応 画像デコードヘルパー ---
+    function loadImageFromObjectUrl(objectUrl) {
+        return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    resolve(img);
+                } else {
+                    reject(new Error('Invalid image dimensions'));
+                }
+            };
+            img.onerror = () => reject(new Error('Browser native decode failed'));
+            img.src = objectUrl;
+        });
+    }
+
+    async function isHeicOrHeifFile(file) {
+        const lowerName = (file.name || '').toLowerCase();
+        const lowerType = (file.type || '').toLowerCase();
+        if (lowerName.endsWith('.heic') || lowerName.endsWith('.heif') ||
+            lowerType === 'image/heic' || lowerType === 'image/heif' ||
+            lowerType === 'image/heic-sequence' || lowerType === 'image/heif-sequence') {
+            return true;
+        }
+        if (typeof HeicTo !== 'undefined' && typeof HeicTo.isHeic === 'function') {
+            try {
+                return await HeicTo.isHeic(file);
+            } catch (e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    async function prepareSvgFile(file) {
+        const rawText = await file.text();
+        if (!/<svg\b/i.test(rawText)) return null;
+
+        const svgText = rawText.replace(/<svg\b([^>]*)>/i, (match, attrs) => {
+            let newAttrs = attrs || '';
+            if (!/\bxmlns\s*=/i.test(newAttrs)) {
+                newAttrs += ' xmlns="http://www.w3.org/2000/svg"';
+            }
+            if (/\bxlink:href\s*=/i.test(rawText) && !/\bxmlns:xlink\s*=/i.test(newAttrs)) {
+                newAttrs += ' xmlns:xlink="http://www.w3.org/1999/xlink"';
+            }
+
+            const vbMatch = newAttrs.match(/\bviewBox\s*=\s*["']\s*[-+]?[\d.]+[\s,]+[-+]?[\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i);
+            const wMatch = newAttrs.match(/(?:^|\s)width\s*=\s*["']([^"']+)["']/i);
+            const hMatch = newAttrs.match(/(?:^|\s)height\s*=\s*["']([^"']+)["']/i);
+
+            const parsePx = (val) => {
+                if (!val || /%/.test(val)) return 0;
+                const num = parseFloat(val);
+                return isFinite(num) && num > 0 ? num : 0;
+            };
+
+            let w = wMatch ? parsePx(wMatch[1]) : 0;
+            let h = hMatch ? parsePx(hMatch[1]) : 0;
+
+            if (vbMatch) {
+                const vbW = parseFloat(vbMatch[1]);
+                const vbH = parseFloat(vbMatch[2]);
+                if (isFinite(vbW) && isFinite(vbH) && vbW > 0 && vbH > 0) {
+                    const maxDim = Math.max(w, h);
+                    if (w <= 0 || h <= 0 || maxDim < 1024) {
+                        const scale = 2048 / Math.max(vbW, vbH);
+                        w = Math.max(1, Math.round(vbW * scale));
+                        h = Math.max(1, Math.round(vbH * scale));
+                        newAttrs = newAttrs.replace(/(?:^|\s)width\s*=\s*["'][^"']*["']/gi, '');
+                        newAttrs = newAttrs.replace(/(?:^|\s)height\s*=\s*["'][^"']*["']/gi, '');
+                        newAttrs += ' width="' + w + '" height="' + h + '"';
+                    }
+                }
+            } else if (w <= 0 || h <= 0) {
+                newAttrs = newAttrs.replace(/(?:^|\s)width\s*=\s*["'][^"']*["']/gi, '');
+                newAttrs = newAttrs.replace(/(?:^|\s)height\s*=\s*["'][^"']*["']/gi, '');
+                newAttrs += ' width="1024" height="1024"';
+            }
+
+            return '<svg' + newAttrs + '>';
+        });
+
+        const svgBlob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+        return new File([svgBlob], file.name || 'image.svg', { type: 'image/svg+xml' });
+    }
+
+    async function decodeImageFile(file) {
+        // 0. SVG画像の場合は xmlns・高解像度サイズを補完して読み込みを試行
+        const lowerName = (file.name || '').toLowerCase();
+        const lowerType = (file.type || '').toLowerCase();
+        if (lowerName.endsWith('.svg') || lowerType === 'image/svg+xml') {
+            try {
+                const preparedSvg = await prepareSvgFile(file);
+                if (preparedSvg) {
+                    const svgUrl = URL.createObjectURL(preparedSvg);
+                    try {
+                        const svgImg = await loadImageFromObjectUrl(svgUrl);
+                        return { file: preparedSvg, url: svgUrl, img: svgImg };
+                    } catch (svgLoadErr) {
+                        URL.revokeObjectURL(svgUrl);
+                    }
+                }
+            } catch (svgPrepErr) {
+                console.warn('SVG preprocess failed, trying native load:', svgPrepErr);
+            }
+        }
+
+        // 1. ブラウザ標準で直接表示できるか試行（SafariのHEICや実体がJPEGの.heic等にも対応）
+        const nativeUrl = URL.createObjectURL(file);
+        try {
+            const img = await loadImageFromObjectUrl(nativeUrl);
+            return { file: file, url: nativeUrl, img: img };
+        } catch (nativeErr) {
+            URL.revokeObjectURL(nativeUrl);
+        }
+
+        // 2. 直接表示できなかった場合、HEIC/HEIFか判定してデコーダで変換
+        const isHeic = await isHeicOrHeifFile(file);
+        if (!isHeic) {
+            throw new Error('非対応の形式、または破損した画像ファイルです');
+        }
+
+        let convertedBlob = null;
+        let lastErr = null;
+
+        // 第1デコーダ: heic-to (最新 libheif ベース)
+        if (typeof HeicTo !== 'undefined') {
+            try {
+                convertedBlob = await HeicTo({
+                    blob: file,
+                    type: 'image/jpeg',
+                    quality: 0.92
+                });
+            } catch (err) {
+                console.warn('HeicTo decode failed, trying fallback:', err);
+                lastErr = err;
+            }
+        }
+
+        // 第2デコーダ: heic2any (フォールバック)
+        if (!convertedBlob && typeof heic2any !== 'undefined') {
+            try {
+                const res = await heic2any({
+                    blob: file,
+                    toType: 'image/jpeg',
+                    quality: 0.92
+                });
+                convertedBlob = Array.isArray(res) ? res[0] : res;
+            } catch (err) {
+                console.warn('heic2any fallback failed:', err);
+                lastErr = err;
+            }
+        }
+
+        if (!convertedBlob) {
+            const detail = lastErr && lastErr.message ? ' (' + lastErr.message + ')' : '';
+            throw new Error('HEIC画像の変換に失敗しました' + detail);
+        }
+
+        const newName = (file.name || 'image.heic').replace(/\.(heic|heif)$/i, '.jpg');
+        const convertedFile = new File([convertedBlob], newName, { type: 'image/jpeg' });
+        const convertedUrl = URL.createObjectURL(convertedFile);
+
+        try {
+            const img = await loadImageFromObjectUrl(convertedUrl);
+            return { file: convertedFile, url: convertedUrl, img: img };
+        } catch (err) {
+            URL.revokeObjectURL(convertedUrl);
+            throw new Error('変換後の画像読み込みに失敗しました');
+        }
+    }
 
     // --- Localization Logic (Same as before) ---
     const translations = {
@@ -791,7 +973,6 @@
         }
     };
 
-    // ... (Localization and Tab Switch functions same as previous) ...
     function changeLanguage(lang) {
         const elements = document.querySelectorAll('[data-i18n]');
         elements.forEach(el => {
@@ -893,18 +1074,16 @@
        ========================================================================== */
     let r_fileQueue = []; 
     let r_currentResizeMode = 'width'; 
+    let r_loadSessionId = 0;
+    let r_activeLoads = 0;
 
     function r_init() {
         const fileInput = document.getElementById('r_fileInput');
-        // Changed target to new consolidated drop zone
         const dropZone = document.getElementById('r_dropZone');
         const targetPercent = document.getElementById('r_targetPercent');
         const qualityRange = document.getElementById('r_qualityRange');
 
         r_loadSettings();
-
-        // New Logic: Handle click on drop zone BUT ignore clicks on cards/buttons
-        // This is handled via r_handleDropZoneClick wrapper function in HTML
 
         dropZone.addEventListener('dragover', (e) => { 
             e.preventDefault(); 
@@ -933,13 +1112,31 @@
         });
     }
 
-    // New wrapper to prevent triggering file input when clicking card buttons
     function r_handleDropZoneClick(event) {
-        // If user clicked on a button or inside a button (icon), don't open file picker
-        if (event.target.closest('button') || event.target.closest('.photo-card-actions')) {
+        if (event.target.id === 'r_fileInput' ||
+            event.target.closest('button') ||
+            event.target.closest('.photo-card-actions') ||
+            event.target.closest('.photo-card')) {
             return;
         }
         document.getElementById('r_fileInput').click();
+    }
+
+    function r_showNotice(message, type) {
+        const banner = document.getElementById('r_noticeBanner');
+        const textEl = document.getElementById('r_noticeText');
+        if (!banner || !textEl) return;
+        textEl.textContent = message;
+        if (type === 'error') {
+            banner.className = 'mb-4 p-3 rounded-xl border text-sm flex items-start justify-between gap-3 bg-red-50 border-red-200 text-red-700 font-medium';
+        } else {
+            banner.className = 'mb-4 p-3 rounded-xl border text-sm flex items-start justify-between gap-3 bg-indigo-50 border-indigo-200 text-indigo-700 font-medium';
+        }
+    }
+
+    function r_hideNotice() {
+        const banner = document.getElementById('r_noticeBanner');
+        if (banner) banner.classList.add('hidden');
     }
 
     function r_saveSettings() {
@@ -1030,7 +1227,7 @@
             const y = now.getFullYear();
             const m = String(now.getMonth() + 1).padStart(2, '0');
             const d = String(now.getDate()).padStart(2, '0');
-            dateStr = `${y}${m}${d}`;
+            dateStr = y + m + d;
         }
         
         if (input.value) {
@@ -1069,6 +1266,12 @@
     }
 
     function r_executeClear() {
+        r_loadSessionId++;
+        r_fileQueue.forEach(item => {
+            if (item.src && item.src.startsWith('blob:')) {
+                URL.revokeObjectURL(item.src);
+            }
+        });
         r_fileQueue = [];
         const previewArea = document.getElementById('r_previewArea');
         
@@ -1081,6 +1284,8 @@
         document.getElementById('r_previewArea').classList.add('hidden');
         document.getElementById('r_previewArea').classList.remove('grid');
         document.getElementById('r_btnClearAll').classList.add('hidden');
+        document.getElementById('r_statusMsg').textContent = '';
+        r_hideNotice();
 
         r_updateCount();
         document.getElementById('r_fileInput').value = '';
@@ -1089,58 +1294,85 @@
 
     async function r_handleFiles(files) {
         if (!files || files.length === 0) return;
+        const fileList = Array.from(files);
+        const sessionId = r_loadSessionId;
         const statusMsg = document.getElementById('r_statusMsg');
-        statusMsg.textContent = "Loading...";
-        statusMsg.className = "absolute -bottom-8 left-0 right-0 text-sm text-center font-bold text-slate-500 h-6 animate-pulse";
-        
-        // Toggle view from empty state to grid
         const emptyState = document.getElementById('r_emptyState');
         const previewArea = document.getElementById('r_previewArea');
         const btnClear = document.getElementById('r_btnClearAll');
-        
-        emptyState.classList.add('hidden');
-        previewArea.classList.remove('hidden');
-        previewArea.classList.add('grid');
-        btnClear.classList.remove('hidden');
+        const downloadBtn = document.getElementById('r_downloadBtn');
 
-        for (let file of Array.from(files)) {
-            const id = Date.now() + Math.random().toString(36).substr(2, 9);
-            let processFile = file;
-            let isHeic = file.name.toLowerCase().endsWith('.heic');
+        r_activeLoads++;
+        if (downloadBtn) downloadBtn.disabled = true;
 
-            if (isHeic) {
+        r_hideNotice();
+        statusMsg.className = "absolute -bottom-8 left-0 right-0 text-sm text-center font-bold text-slate-500 h-6 animate-pulse";
+
+        const failedList = [];
+
+        try {
+            for (let i = 0; i < fileList.length; i++) {
+                if (sessionId !== r_loadSessionId) break;
+                const file = fileList[i];
+                const progressText = '読み込み・変換中... (' + (i + 1) + '/' + fileList.length + ') ' + file.name;
+                statusMsg.textContent = progressText;
+                r_showNotice(progressText, 'info');
+
                 try {
-                    if (typeof heic2any !== 'undefined') {
-                        const blob = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.5 });
-                        const resultBlob = Array.isArray(blob) ? blob[0] : blob;
-                        processFile = new File([resultBlob], file.name.replace(/\.heic$/i, ".jpg"), { type: "image/jpeg" });
-                    } else {
-                        console.error("heic2any library not loaded");
-                        continue;
+                    const decoded = await decodeImageFile(file);
+                    if (sessionId !== r_loadSessionId) {
+                        if (decoded.url && decoded.url.startsWith('blob:')) {
+                            URL.revokeObjectURL(decoded.url);
+                        }
+                        break;
                     }
+                    const id = Date.now() + Math.random().toString(36).substr(2, 9);
+                    const imgObj = {
+                        id: id,
+                        originalFile: decoded.file,
+                        originalName: file.name,
+                        src: decoded.url,
+                        rotation: 0
+                    };
+                    r_fileQueue.push(imgObj);
+                    emptyState.classList.add('hidden');
+                    previewArea.classList.remove('hidden');
+                    previewArea.classList.add('grid');
+                    btnClear.classList.remove('hidden');
+                    r_renderPreview(imgObj);
+                    r_updateCount();
                 } catch (e) {
-                    console.error("HEIC Error", e);
-                    continue; 
+                    if (sessionId !== r_loadSessionId) break;
+                    console.error('Image load error:', file.name, e);
+                    failedList.push(file.name + ' (' + (e && e.message ? e.message : '読込エラー') + ')');
                 }
             }
 
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const imgObj = {
-                    id: id,
-                    originalFile: processFile,
-                    originalName: file.name,
-                    src: e.target.result,
-                    rotation: 0
-                };
-                r_fileQueue.push(imgObj);
-                r_renderPreview(imgObj);
-                r_updateCount();
-            };
-            reader.readAsDataURL(processFile);
+            if (sessionId === r_loadSessionId) {
+                if (r_fileQueue.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    previewArea.classList.add('hidden');
+                    previewArea.classList.remove('grid');
+                    btnClear.classList.add('hidden');
+                }
+
+                if (failedList.length > 0) {
+                    const errText = '読み込みできなかったファイル (' + failedList.length + '件): ' + failedList.join(' / ');
+                    r_showNotice(errText, 'error');
+                    statusMsg.textContent = failedList.length + '件の読み込みに失敗しました';
+                    statusMsg.className = "absolute -bottom-8 left-0 right-0 text-sm text-center font-bold text-red-500 h-6";
+                } else {
+                    r_hideNotice();
+                    statusMsg.textContent = "";
+                }
+            }
+        } finally {
+            r_activeLoads = Math.max(0, r_activeLoads - 1);
+            if (downloadBtn && r_activeLoads === 0) {
+                downloadBtn.disabled = false;
+            }
+            document.getElementById('r_fileInput').value = '';
         }
-        statusMsg.textContent = "";
-        document.getElementById('r_fileInput').value = '';
     }
 
     function r_renderPreview(imgObj) {
@@ -1150,39 +1382,42 @@
 
         const div = document.createElement('div');
         div.className = "photo-card rounded-xl overflow-hidden group relative animate-fade-in border border-slate-100 bg-white";
-        div.id = `r_card-${imgObj.id}`;
+        div.id = 'r_card-' + imgObj.id;
         
         // Inline SVGs for critical icons
-        const iconRotateLeft = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`;
-        const iconRotateRight = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>`;
-        const iconClose = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 18 12"/></svg>`;
+        const iconRotateLeft = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+        const iconRotateRight = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>';
+        const iconClose = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 18 12"/></svg>';
 
-        div.innerHTML = `
-            <div class="relative aspect-[4/3] bg-slate-50 overflow-hidden group">
-                <img src="${imgObj.src}" id="r_img-${imgObj.id}" class="w-full h-full object-contain transition-transform duration-300">
-                
-                <!-- オーバーレイアクション -->
-                <div class="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/60 to-transparent flex justify-end gap-2 photo-card-actions">
-                     <button onclick="r_rotateImage('${imgObj.id}', -90)" class="bg-white/90 hover:bg-white text-slate-700 p-1.5 rounded-full shadow-sm transition-transform hover:scale-110 flex items-center justify-center w-8 h-8" title="左回転">
-                        ${iconRotateLeft}
-                    </button>
-                    <button onclick="r_rotateImage('${imgObj.id}', 90)" class="bg-white/90 hover:bg-white text-slate-700 p-1.5 rounded-full shadow-sm transition-transform hover:scale-110 flex items-center justify-center w-8 h-8" title="右回転">
-                        ${iconRotateRight}
-                    </button>
-                    <button onclick="r_removeImage('${imgObj.id}')" class="bg-white/90 hover:bg-white text-slate-700 p-1.5 rounded-full shadow-sm transition-transform hover:scale-110 flex items-center justify-center w-8 h-8 ml-2" title="削除">
-                        ${iconClose}
-                    </button>
-                </div>
-            </div>
-            <div class="p-3 bg-white">
-                <div class="text-xs font-bold text-slate-600 truncate w-full" title="${imgObj.originalName}">
-                    ${imgObj.originalName}
-                </div>
-                <div class="text-[10px] text-slate-400 mt-1">
-                    ${(imgObj.originalFile.size / 1024).toFixed(0)} KB
-                </div>
-            </div>
-        `;
+        const safeName = imgObj.originalName
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+
+        div.innerHTML =
+            '<div class="relative aspect-[4/3] bg-slate-50 overflow-hidden group">' +
+                '<img src="' + imgObj.src + '" id="r_img-' + imgObj.id + '" class="w-full h-full object-contain transition-transform duration-300">' +
+                '<div class="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/60 to-transparent flex justify-end gap-2 photo-card-actions">' +
+                    '<button onclick="r_rotateImage(\'' + imgObj.id + '\', -90)" class="bg-white/90 hover:bg-white text-slate-700 p-1.5 rounded-full shadow-sm transition-transform hover:scale-110 flex items-center justify-center w-8 h-8" title="左回転">' +
+                        iconRotateLeft +
+                    '</button>' +
+                    '<button onclick="r_rotateImage(\'' + imgObj.id + '\', 90)" class="bg-white/90 hover:bg-white text-slate-700 p-1.5 rounded-full shadow-sm transition-transform hover:scale-110 flex items-center justify-center w-8 h-8" title="右回転">' +
+                        iconRotateRight +
+                    '</button>' +
+                    '<button onclick="r_removeImage(\'' + imgObj.id + '\')" class="bg-white/90 hover:bg-white text-slate-700 p-1.5 rounded-full shadow-sm transition-transform hover:scale-110 flex items-center justify-center w-8 h-8 ml-2" title="削除">' +
+                        iconClose +
+                    '</button>' +
+                '</div>' +
+            '</div>' +
+            '<div class="p-3 bg-white">' +
+                '<div class="text-xs font-bold text-slate-600 truncate w-full" title="' + safeName + '">' +
+                    safeName +
+                '</div>' +
+                '<div class="text-[10px] text-slate-400 mt-1">' +
+                    (imgObj.originalFile.size / 1024).toFixed(0) + ' KB' +
+                '</div>' +
+            '</div>';
         
         previewArea.insertBefore(div, addButton);
     }
@@ -1191,16 +1426,20 @@
         const target = r_fileQueue.find(f => f.id === id);
         if (target) {
             target.rotation = (target.rotation + deg) % 360;
-            const imgEl = document.getElementById(`r_img-${id}`);
+            const imgEl = document.getElementById('r_img-' + id);
             if (imgEl) {
-                imgEl.style.transform = `rotate(${target.rotation}deg)`;
+                imgEl.style.transform = 'rotate(' + target.rotation + 'deg)';
             }
         }
     }
 
     function r_removeImage(id) {
+        const target = r_fileQueue.find(f => f.id === id);
+        if (target && target.src && target.src.startsWith('blob:')) {
+            URL.revokeObjectURL(target.src);
+        }
         r_fileQueue = r_fileQueue.filter(f => f.id !== id);
-        const el = document.getElementById(`r_card-${id}`);
+        const el = document.getElementById('r_card-' + id);
         if(el) {
             el.style.opacity = '0';
             el.style.transform = 'scale(0.9)';
@@ -1222,14 +1461,18 @@
         const count = r_fileQueue.length;
         const badge = document.getElementById('r_countBadge');
         if (badge) {
-            badge.textContent = `${count}`;
+            badge.textContent = String(count);
             badge.classList.toggle('hidden', count === 0);
         }
     }
 
     async function r_processAndDownload() {
-        // ... (Download Logic remains same as previous version) ...
         const statusMsg = document.getElementById('r_statusMsg');
+        if (r_activeLoads > 0) {
+            statusMsg.textContent = "画像の読み込み完了をお待ちください";
+            statusMsg.className = "absolute -bottom-8 left-0 right-0 text-sm text-center font-bold text-amber-600 h-6";
+            return;
+        }
         if (r_fileQueue.length === 0) {
             statusMsg.textContent = "画像を追加してください";
             statusMsg.className = "absolute -bottom-8 left-0 right-0 text-sm text-center font-bold text-red-500 h-6";
@@ -1241,7 +1484,7 @@
         const originalBtnHtml = btn.innerHTML;
         
         btn.disabled = true;
-        btn.innerHTML = `<i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i> Processing...`;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i> Processing...';
         if (typeof lucide !== 'undefined') lucide.createIcons();
         
         statusMsg.textContent = "Converting...";
@@ -1262,6 +1505,7 @@
             const wmOpacity = parseInt(document.getElementById('r_wmOpacityRange').value) / 100;
 
             const ext = outputFormat === 'image/jpeg' ? 'jpg' : 'png';
+            const usedFilenames = new Set();
 
             const promises = r_fileQueue.map(async (item, index) => {
                 return new Promise((resolve, reject) => {
@@ -1281,16 +1525,21 @@
 
                             if (r_currentResizeMode === 'width') {
                                 const scale = targetWidth / logicalW;
-                                finalW = w * scale; 
-                                finalH = h * scale;
+                                finalW = Math.max(1, w * scale); 
+                                finalH = Math.max(1, h * scale);
                             } else {
                                 const scale = targetPercent / 100;
-                                finalW = w * scale;
-                                finalH = h * scale;
+                                finalW = Math.max(1, w * scale);
+                                finalH = Math.max(1, h * scale);
                             }
 
-                            canvas.width = isVertical ? finalH : finalW;
-                            canvas.height = isVertical ? finalW : finalH;
+                            canvas.width = Math.max(1, Math.round(isVertical ? finalH : finalW));
+                            canvas.height = Math.max(1, Math.round(isVertical ? finalW : finalH));
+
+                            if (outputFormat === 'image/jpeg') {
+                                ctx.fillStyle = '#ffffff';
+                                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            }
 
                             ctx.translate(canvas.width / 2, canvas.height / 2);
                             ctx.rotate(rotation * Math.PI / 180);
@@ -1316,7 +1565,7 @@
                             } 
                             else if (watermarkText) {
                                 const fontSize = Math.max(12, canvas.width * (wmSizeScale * 0.015)); 
-                                ctx.font = `bold ${fontSize}px ${wmFont}`;
+                                ctx.font = 'bold ' + fontSize + 'px ' + wmFont;
                                 ctx.textBaseline = 'middle';
                                 ctx.textAlign = 'center';
                                 const padding = fontSize; 
@@ -1359,14 +1608,20 @@
                                     reject(new Error('Canvas to Blob failed'));
                                     return;
                                 }
-                                let filename;
+                                let baseName;
                                 if (prefix) {
                                     const num = String(index + 1).padStart(2, '0');
-                                    filename = `${prefix}_${num}.${ext}`;
+                                    baseName = prefix + '_' + num;
                                 } else {
-                                    const originalName = item.originalName.replace(/\.[^/.]+$/, "");
-                                    filename = `${originalName}.${ext}`;
+                                    baseName = item.originalName.replace(/\.[^/.]+$/, "");
                                 }
+                                let filename = baseName + '.' + ext;
+                                let dupCount = 2;
+                                while (usedFilenames.has(filename.toLowerCase())) {
+                                    filename = baseName + '_' + dupCount + '.' + ext;
+                                    dupCount++;
+                                }
+                                usedFilenames.add(filename.toLowerCase());
                                 
                                 zip.file(filename, blob);
                                 resolve();
@@ -1388,7 +1643,7 @@
                           String(d.getMonth() + 1).padStart(2, '0') +
                           String(d.getDate()).padStart(2, '0');
                           
-            saveAs(content, `omni_photos_${dateStr}.zip`);
+            saveAs(content, 'omni_photos_' + dateStr + '.zip');
             statusMsg.textContent = "Success!";
 
         } catch (e) {
@@ -1396,7 +1651,7 @@
             statusMsg.textContent = "Error occurred.";
             statusMsg.className = "absolute -bottom-8 left-0 right-0 text-sm text-center font-bold text-red-500 h-6";
         } finally {
-            btn.disabled = false;
+            btn.disabled = (r_activeLoads > 0);
             btn.innerHTML = originalBtnHtml;
             if (typeof lucide !== 'undefined') lucide.createIcons();
             setTimeout(() => {
@@ -1407,6 +1662,7 @@
 
     // --- APP 2: Editor Logic (Updated with Crop) ---
     let e_originalImage = null;
+    let e_originalObjectUrl = null;
     let e_adjustmentBaseImage = null;
     let e_history = [];
     const E_MAX_HISTORY = 10;
@@ -1419,57 +1675,119 @@
     
     // Drawing State
     let e_isDrawing = false;
+    let e_hasSelectionGuide = false;
     let e_startX, e_startY;
     let e_currentX, e_currentY;    // Added for Crop preview
     let e_snapshot = null;
     let e_duotoneTimer = null;
+
+    function e_clearSelectionGuide() {
+        if ((e_isDrawing || e_hasSelectionGuide) && e_snapshot) {
+            const canvas = document.getElementById('e_canvas');
+            const ctx = canvas.getContext('2d');
+            if (e_snapshot.width === canvas.width && e_snapshot.height === canvas.height) {
+                ctx.putImageData(e_snapshot, 0, 0);
+            }
+        }
+        e_isDrawing = false;
+        e_hasSelectionGuide = false;
+        e_snapshot = null;
+        e_startX = 0;
+        e_startY = 0;
+        e_currentX = 0;
+        e_currentY = 0;
+    }
 
     function e_init() {
         const fileInput = document.getElementById('e_fileInput');
         const uploadArea = document.getElementById('e_uploadArea');
         const canvas = document.getElementById('e_canvas');
         
-        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('click', (e) => {
+            if (e.target.id === 'e_fileInput') return;
+            fileInput.click();
+        });
         uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.firstElementChild.classList.add('border-indigo-500', 'bg-indigo-50'); });
-        uploadArea.addEventListener('dragleave', () => { uploadArea.firstElementChild.classList.remove('border-indigo-500', 'bg-indigo-50'); });
+        uploadArea.addEventListener('dragleave', () => uploadArea.firstElementChild.classList.remove('border-indigo-500', 'bg-indigo-50'));
         uploadArea.addEventListener('drop', (e) => { e.preventDefault(); uploadArea.firstElementChild.classList.remove('border-indigo-500', 'bg-indigo-50'); if(e.dataTransfer.files[0]) e_loadImage(e.dataTransfer.files[0]); });
         fileInput.addEventListener('change', (e) => { if(e.target.files[0]) e_loadImage(e.target.files[0]); });
 
         canvas.addEventListener('mousedown', e_startDraw);
         canvas.addEventListener('mousemove', e_drawRect); // Used for both Mosaic and Crop preview
         canvas.addEventListener('mouseup', e_endDraw);
-        canvas.addEventListener('mouseout', () => e_isDrawing = false);
+        canvas.addEventListener('mouseout', () => {
+            if (e_isDrawing) e_clearSelectionGuide();
+        });
         
         // Touch support
-        canvas.addEventListener('touchstart', (e) => { const t = e.touches[0]; canvas.dispatchEvent(new MouseEvent('mousedown', {clientX:t.clientX, clientY:t.clientY})); }, {passive:false});
-        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); const t = e.touches[0]; canvas.dispatchEvent(new MouseEvent('mousemove', {clientX:t.clientX, clientY:t.clientY})); }, {passive:false});
+        canvas.addEventListener('touchstart', (e) => {
+            if (e_currentTab === 'mosaic' || e_currentTab === 'crop') e.preventDefault();
+            const t = e.touches[0];
+            if (t) canvas.dispatchEvent(new MouseEvent('mousedown', {clientX:t.clientX, clientY:t.clientY}));
+        }, {passive:false});
+        canvas.addEventListener('touchmove', (e) => {
+            if (e_currentTab === 'mosaic' || e_currentTab === 'crop') e.preventDefault();
+            const t = e.touches[0];
+            if (t) canvas.dispatchEvent(new MouseEvent('mousemove', {clientX:t.clientX, clientY:t.clientY}));
+        }, {passive:false});
         canvas.addEventListener('touchend', () => { canvas.dispatchEvent(new MouseEvent('mouseup', {})); });
     }
 
-    function e_loadImage(file) {
-        const reader = new FileReader();
+    async function e_loadImage(file) {
         const canvas = document.getElementById('e_canvas');
         const ctx = canvas.getContext('2d');
         const uploadArea = document.getElementById('e_uploadArea');
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                canvas.width = img.width;
-                canvas.height = img.height;
-                ctx.drawImage(img, 0, 0);
-                e_originalImage = img;
-                e_saveHistory();
-                e_updateBaseImage();
-                uploadArea.classList.add('hidden');
-                e_switchTab('mosaic');
-            };
-            img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
+        const uploadStatus = document.getElementById('e_uploadStatus');
+        const uploadError = document.getElementById('e_uploadError');
+
+        if (uploadError) {
+            uploadError.textContent = '';
+            uploadError.classList.add('hidden');
+        }
+        if (uploadStatus) {
+            uploadStatus.textContent = '画像を読み込み・変換中...';
+            uploadStatus.classList.remove('hidden');
+        }
+
+        try {
+            const decoded = await decodeImageFile(file);
+            e_clearSelectionGuide();
+            if (e_originalObjectUrl) {
+                URL.revokeObjectURL(e_originalObjectUrl);
+            }
+            e_originalObjectUrl = decoded.url;
+            const img = decoded.img;
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            e_originalImage = img;
+            e_history = [];
+            e_saveHistory();
+            e_updateBaseImage();
+            uploadArea.classList.add('hidden');
+            e_switchTab('mosaic');
+        } catch (err) {
+            console.error('Editor image load error:', file.name, err);
+            if (uploadError) {
+                uploadError.textContent = file.name + ' の読み込みに失敗しました: ' + (err && err.message ? err.message : '読込エラー');
+                uploadError.classList.remove('hidden');
+            }
+        } finally {
+            if (uploadStatus) {
+                uploadStatus.textContent = '';
+                uploadStatus.classList.add('hidden');
+            }
+            document.getElementById('e_fileInput').value = '';
+        }
     }
 
     function e_updateBaseImage() {
         const canvas = document.getElementById('e_canvas');
+        if (!e_originalImage || canvas.width === 0 || canvas.height === 0) {
+            e_adjustmentBaseImage = null;
+            return;
+        }
         e_adjustmentBaseImage = document.createElement('canvas');
         e_adjustmentBaseImage.width = canvas.width;
         e_adjustmentBaseImage.height = canvas.height;
@@ -1477,6 +1795,7 @@
     }
 
     async function e_switchTab(tab) {
+        e_clearSelectionGuide();
         // Save current state if needed before switching
         if (e_currentTab === 'adjust' && tab !== 'adjust') await e_loadFromHistory();
         else if (e_currentTab === 'duotone' && tab !== 'duotone') await e_loadFromHistory();
@@ -1525,6 +1844,8 @@
             const ctx = canvas.getContext('2d');
             const img = new Image();
             img.onload = () => {
+                canvas.width = img.width;
+                canvas.height = img.height;
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                 ctx.drawImage(img, 0, 0);
                 resolve();
@@ -1535,12 +1856,15 @@
 
     function e_undo() {
         if (e_history.length <= 1) return;
+        e_clearSelectionGuide();
         e_history.pop();
         const prevDataUrl = e_history[e_history.length - 1];
         const canvas = document.getElementById('e_canvas');
         const ctx = canvas.getContext('2d');
         const img = new Image();
         img.onload = () => {
+            canvas.width = img.width;
+            canvas.height = img.height;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0);
             e_updateUndoButton();
@@ -1610,6 +1934,8 @@
 
     function e_startDraw(e) {
         if (e_currentTab !== 'mosaic' && e_currentTab !== 'crop') return;
+        if (!e_originalImage) return;
+        e_clearSelectionGuide();
         const canvas = document.getElementById('e_canvas');
         const ctx = canvas.getContext('2d');
         e_isDrawing = true;
@@ -1669,18 +1995,22 @@
         
         // For Mosaic: Apply immediately
         if (e_currentTab === 'mosaic') {
-             const pos = e_getMousePos(e);
-             ctx.putImageData(e_snapshot, 0, 0); // Clear guide
-             const w = pos.x - e_startX; const h = pos.y - e_startY;
+             if (e_snapshot) ctx.putImageData(e_snapshot, 0, 0); // Clear guide
+             e_snapshot = null;
+             e_hasSelectionGuide = false;
+             const w = e_currentX - e_startX; const h = e_currentY - e_startY;
              if (Math.abs(w) < 5 || Math.abs(h) < 5) return;
-             e_applyMosaicEffect(w < 0 ? pos.x : e_startX, h < 0 ? pos.y : e_startY, Math.abs(w), Math.abs(h));
+             e_applyMosaicEffect(w < 0 ? e_currentX : e_startX, h < 0 ? e_currentY : e_startY, Math.abs(w), Math.abs(h));
              e_saveHistory();
         } 
         // For Crop: Keep selection visible (don't clear snapshot yet), user must click "Execute"
-        // But we DO need to ensure the final selection rectangle is drawn clean
         else if (e_currentTab === 'crop') {
-             // Just leave the selection guide on screen. 
-             // The logic is in e_applyCrop() which uses e_startX/Y and e_currentX/Y
+             const w = e_currentX - e_startX; const h = e_currentY - e_startY;
+             if (Math.abs(w) < 5 || Math.abs(h) < 5) {
+                 e_clearSelectionGuide();
+             } else {
+                 e_hasSelectionGuide = true;
+             }
         }
     }
 
@@ -1699,7 +2029,7 @@
             tCtx.imageSmoothingEnabled = false; tCtx.clearRect(0,0,w,h);
             tCtx.drawImage(sCanvas, 0, 0, pw, ph, 0, 0, w, h);
         } else {
-            tCtx.filter = `blur(${intensity}px)`; tCtx.drawImage(tempCanvas, 0, 0); tCtx.drawImage(tempCanvas, 0, 0);
+            tCtx.filter = 'blur(' + intensity + 'px)'; tCtx.drawImage(tempCanvas, 0, 0); tCtx.drawImage(tempCanvas, 0, 0);
             tCtx.filter = 'none';
         }
         ctx.save(); ctx.beginPath();
@@ -1711,7 +2041,7 @@
     // --- Crop Logic (New) ---
     function e_applyCrop() {
         // Use coordinates from the last draw action
-        if (Math.abs(e_startX - e_currentX) < 5 || Math.abs(e_startY - e_currentY) < 5) {
+        if (!e_hasSelectionGuide || Math.abs(e_startX - e_currentX) < 5 || Math.abs(e_startY - e_currentY) < 5) {
             // No selection made or too small
             return;
         }
@@ -1720,6 +2050,8 @@
         const canvas = document.getElementById('e_canvas');
         const ctx = canvas.getContext('2d');
         if (e_snapshot) ctx.putImageData(e_snapshot, 0, 0);
+        e_snapshot = null;
+        e_hasSelectionGuide = false;
 
         const w = e_currentX - e_startX;
         const h = e_currentY - e_startY;
@@ -1727,7 +2059,9 @@
         const y = h < 0 ? e_currentY : e_startY;
         const absW = Math.abs(w);
         const absH = Math.abs(h);
-        const feather = parseInt(document.getElementById('e_featherRange').value, 10);
+        const rawFeather = parseInt(document.getElementById('e_featherRange').value, 10) || 0;
+        const maxSafeFeather = Math.max(0, Math.floor(Math.min(absW, absH) / 2) - 1);
+        const feather = Math.min(rawFeather, maxSafeFeather);
 
         // Create a mask canvas
         const maskCanvas = document.createElement('canvas');
@@ -1738,13 +2072,13 @@
         // Draw the shape on the mask
         mCtx.fillStyle = '#000000'; // Shape color (opaque)
         // If feathering, we need space for the blur, so we clear transparent first (default)
-        if (feather > 0) mCtx.filter = `blur(${feather}px)`;
+        if (feather > 0) mCtx.filter = 'blur(' + feather + 'px)';
         
         mCtx.beginPath();
         if (e_shapeMode === 'rectangle') {
-            mCtx.rect(x + feather, y + feather, absW - feather*2, absH - feather*2); // Adjust for blur spread
+            mCtx.rect(x + feather, y + feather, Math.max(1, absW - feather*2), Math.max(1, absH - feather*2)); // Adjust for blur spread
         } else {
-            mCtx.ellipse(x + absW/2, y + absH/2, (absW/2) - feather, (absH/2) - feather, 0, 0, 2 * Math.PI);
+            mCtx.ellipse(x + absW/2, y + absH/2, Math.max(1, (absW/2) - feather), Math.max(1, (absH/2) - feather), 0, 0, 2 * Math.PI);
         }
         mCtx.fill();
         mCtx.filter = 'none';
@@ -1764,8 +2098,10 @@
 
         // Reset state
         e_saveHistory();
-        e_startX = e_currentX; // Reset coords
-        e_startY = e_currentY;
+        e_startX = 0;
+        e_startY = 0;
+        e_currentX = 0;
+        e_currentY = 0;
     }
 
     // --- Duotone & Adjust (Existing Logic) ---
@@ -1775,7 +2111,7 @@
     }
     function e_updateDuotonePreview() {
         const h = document.getElementById('e_colorHighlight').value; const s = document.getElementById('e_colorShadow').value;
-        document.getElementById('e_duotoneBalanceRange').style.background = `linear-gradient(to right, ${s}, ${h})`;
+        document.getElementById('e_duotoneBalanceRange').style.background = 'linear-gradient(to right, ' + s + ', ' + h + ')';
         if (e_duotoneTimer) clearTimeout(e_duotoneTimer);
         e_duotoneTimer = setTimeout(() => e_processDuotone(false), 20);
     }
@@ -1822,12 +2158,12 @@
         const s = document.getElementById('e_adjSaturate').value; const h = document.getElementById('e_adjHue').value;
         const t = parseInt(document.getElementById('e_adjTemp').value, 10);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%) hue-rotate(${h}deg)`;
+        ctx.filter = 'brightness(' + b + '%) contrast(' + c + '%) saturate(' + s + '%) hue-rotate(' + h + 'deg)';
         ctx.drawImage(e_adjustmentBaseImage, 0, 0);
         ctx.filter = 'none';
         if (t !== 0) {
             ctx.globalCompositeOperation = 'overlay';
-            ctx.fillStyle = t > 0 ? `rgba(255, 160, 0, ${t/100})` : `rgba(0, 160, 255, ${Math.abs(t)/100})`;
+            ctx.fillStyle = t > 0 ? 'rgba(255, 160, 0, ' + (t/100) + ')' : 'rgba(0, 160, 255, ' + (Math.abs(t)/100) + ')';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.globalCompositeOperation = 'source-over';
         }
@@ -1844,13 +2180,32 @@
     function e_hexToRgb(hex) { return { r: parseInt(hex.substring(1, 3), 16), g: parseInt(hex.substring(3, 5), 16), b: parseInt(hex.substring(5, 7), 16) }; }
     function e_downloadImage() {
         const canvas = document.getElementById('e_canvas'); if (!e_originalImage) return;
-        const link = document.createElement('a'); link.download = `Omni-Edit-${Date.now()}.png`;
-        link.href = canvas.toDataURL('image/png'); link.click();
+        e_clearSelectionGuide();
+        const filename = 'Omni-Edit-' + Date.now() + '.png';
+        if (typeof canvas.toBlob === 'function') {
+            canvas.toBlob((blob) => {
+                if (!blob) return;
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.download = filename;
+                link.href = url;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }, 'image/png');
+        } else {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
     }
     function e_showResetModal() { if(e_originalImage) document.getElementById('e_resetModal').classList.remove('hidden'); }
     function e_hideResetModal() { document.getElementById('e_resetModal').classList.add('hidden'); }
     function e_confirmReset() {
         if (!e_originalImage) return;
+        e_clearSelectionGuide();
         const canvas = document.getElementById('e_canvas'); const ctx = canvas.getContext('2d');
         canvas.width = e_originalImage.width; canvas.height = e_originalImage.height;
         ctx.filter = 'none'; ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(e_originalImage, 0, 0);
@@ -1862,12 +2217,19 @@
 
     // 画像を削除してスタート画面に戻る
     function e_clearEditorImage() {
+        e_clearSelectionGuide();
         const canvas = document.getElementById('e_canvas');
         const ctx = canvas.getContext('2d');
         // キャンバスをクリア
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        canvas.width = 0;
+        canvas.height = 0;
         
         // 状態リセット
+        if (e_originalObjectUrl) {
+            URL.revokeObjectURL(e_originalObjectUrl);
+            e_originalObjectUrl = null;
+        }
         e_originalImage = null;
         e_adjustmentBaseImage = null;
         e_history = [];
@@ -1885,6 +2247,7 @@
     // キャンバスを回転させる (90 or -90)
     function e_rotateCanvas(degree) {
         if (!e_originalImage) return; // 画像がない時は何もしない
+        e_clearSelectionGuide();
 
         const canvas = document.getElementById('e_canvas');
         const ctx = canvas.getContext('2d');
@@ -1917,4 +2280,3 @@
 
 </body>
 </html>
-
