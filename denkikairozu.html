@@ -451,6 +451,9 @@
     font-size: 0.72rem;
     font-weight: 700;
     color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .palette-btn.selected {
     border-color: var(--primary);
@@ -1003,6 +1006,7 @@
             <strong>操作のコツ：</strong><br>
             ・LEDや電池には「向き（＋／－）」があります。<br>
             ・スイッチは通電テスト中もタップでON/OFFできます。<br>
+            ※スイッチの差し替え・回転は通電を止めてから行います。<br>
             ・上部のボタンで「JIS記号／実体イラスト」をいつでも切り替えられます。
           </div>
         </div>
@@ -4342,6 +4346,23 @@
     return false;
   }
 
+  function isPuzzleCellConnected(grid, r, c) {
+    var cell = grid[r][c];
+    if (!cell) return false;
+    var ports = getCellPorts(cell);
+    for (var i = 0; i < ports.length; i++) {
+      var dir = ports[i];
+      var nr = r + DR[dir];
+      var nc = c + DC[dir];
+      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+      var neighbor = grid[nr][nc];
+      if (!neighbor) continue;
+      var oppDir = (dir + 2) % 4;
+      if (getCellPorts(neighbor).indexOf(oppDir) !== -1) return true;
+    }
+    return false;
+  }
+
   function renderPuzzleBoard(playAudio) {
     var allowAudio = (playAudio !== false);
     var m = MISSIONS[state.currentMissionIdx];
@@ -4377,7 +4398,10 @@
             div.innerHTML += '<span class="cell-meter-badge">' + sim.cellCurrent[key].toFixed(2) + 'A</span>';
           }
           if (slot) {
-            div.innerHTML += '<span class="cell-badge">&#8635;</span>';
+            var isSwitchToggle = (state.puzzlePower && cell.type === 'switch' && isPuzzleCellConnected(state.puzzleGrid, r, c));
+            div.innerHTML += isSwitchToggle
+              ? '<span class="cell-badge">切替</span>'
+              : '<span class="cell-badge">&#8635;</span>';
           }
         } else if (slot) {
           div.innerHTML = '<span class="cell-slot-hint">ここ！</span>';
@@ -4412,8 +4436,8 @@
 
   function handlePuzzleCellClick(r, c, isSlot) {
     var cell = state.puzzleGrid[r][c];
-    // 通電テストON中は配置済みのスイッチもタップでON/OFF切替を優先
-    if (cell && cell.type === 'switch' && state.puzzlePower) {
+    // 通電テストON中は、接続されているスイッチをタップでON/OFF切替を優先（未接続向きなら編集・回転可能）
+    if (cell && cell.type === 'switch' && state.puzzlePower && (!isSlot || isPuzzleCellConnected(state.puzzleGrid, r, c))) {
       cell.on = !cell.on;
       playTone(cell.on ? 600 : 350, 0.06, 'sine');
       renderPuzzleBoard(true);
@@ -4674,13 +4698,23 @@
       var pType = labDrag.partType;
       var fR = labDrag.fromR, fC = labDrag.fromC;
       var hR = labDrag.hoverR, hC = labDrag.hoverC;
+      var dx = e.clientX - labDrag.startX;
+      var dy = e.clientY - labDrag.startY;
+      var movedDist = Math.sqrt(dx * dx + dy * dy);
       cleanupLabDrag();
 
       if (!wasDragging) return;
       suppressNextLabClick = true;
       setTimeout(function() { suppressNextLabClick = false; }, 80);
 
-      if (hR < 0 || hC < 0 || isNaN(hR) || isNaN(hC)) return;
+      if (hR < 0 || hC < 0 || isNaN(hR) || isNaN(hC)) {
+        if (src === 'palette' && movedDist < 12) {
+          state.labSelectedTool = pType;
+          renderLabPalette();
+          renderLabBoard(false);
+        }
+        return;
+      }
 
       if (src === 'palette') {
         pushLabUndo();
@@ -4742,6 +4776,9 @@
         if (draggable) {
           btn.addEventListener('pointerdown', function(e) {
             startLabPaletteDrag(e, t);
+          });
+          btn.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
           });
         }
       })(type, isDraggable);
