@@ -3,15 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>PDF All-in-One Pro v4.2 (Aurora Tabs & Fixed Icon)</title>
-    <!-- React & ReactDOM -->
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <title>PDF All-in-One Pro v4.3 (Fixed & Hardened)</title>
+    <!-- React & ReactDOM (Fixed Versions) -->
+    <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
     <!-- Babel (for JSX) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.6/babel.min.js"></script>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    
+
     <!-- PDF Processing Libraries -->
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -55,7 +55,7 @@
     <style>
         /* Mobile-first scroll behavior */
         body { margin: 0; overflow-x: hidden; transition: background-color 0.3s ease; }
-        
+
         /* Custom Scrollbar for PC */
         @media (min-width: 768px) {
             ::-webkit-scrollbar { width: 8px; height: 8px; }
@@ -70,13 +70,13 @@
 
         .preview-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
             gap: 0.75rem;
         }
-        
+
         /* Safe area for iPhone X+ */
         .safe-pb { padding-bottom: env(safe-area-inset-bottom); }
-        
+
         /* Switch Toggle Style */
         .toggle-checkbox:checked {
             right: 0;
@@ -84,6 +84,15 @@
         }
         .toggle-checkbox:checked + .toggle-label {
             background-color: #3b82f6;
+        }
+
+        /* Procedural Subtle Dot Pattern (Offline Safe) */
+        .bg-procedural-dots {
+            background-image: radial-gradient(rgba(100, 116, 139, 0.25) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .dark .bg-procedural-dots {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
         }
     </style>
 </head>
@@ -96,6 +105,21 @@
         if (window.pdfjsLib) {
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         }
+
+        // --- Helper: Blob to DataURL (On-demand for PPTX export) ---
+        const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+        });
+
+        // --- Helper: Release Canvas Memory ---
+        const releaseCanvas = (canvas) => {
+            if (!canvas) return;
+            canvas.width = 0;
+            canvas.height = 0;
+        };
 
         // --- Translations ---
         const TRANSLATIONS = {
@@ -131,11 +155,14 @@
                 start_num: "開始番号 (No.)",
                 position: "表示位置",
                 valid_pdf_only: "PDFファイルのみ選択可能です。",
+                no_active_pages: "保存対象のページがありません。",
                 generated_files: "個のファイルを作成しました。",
                 process_success: "ファイルの処理が正常に終了しました。",
                 start_over: "最初に戻る",
                 rotate: "回転",
                 move: "移動",
+                move_prev: "前へ移動",
+                move_next: "次へ移動",
                 delete: "削除",
                 restore: "復元",
                 png_zip: "PNG画像 (ZIP)",
@@ -145,6 +172,7 @@
                 gif: "GIFアニメ",
                 long_png: "縦長PNG",
                 long_png_desc: "縦読みスクロール",
+                long_png_resized: "画像が大きすぎるため、ブラウザ上限に合わせて自動リサイズして保存しました。",
                 cancel: "キャンセル",
                 back: "戻る",
                 theme_light: "ライト",
@@ -199,11 +227,14 @@
                 start_num: "Start Number",
                 position: "Position",
                 valid_pdf_only: "Only PDF files are allowed.",
+                no_active_pages: "No pages remaining to save.",
                 generated_files: "files created.",
                 process_success: "File processing completed successfully.",
                 start_over: "Start Over",
                 rotate: "Rotate",
                 move: "Move",
+                move_prev: "Move Left",
+                move_next: "Move Right",
                 delete: "Delete",
                 restore: "Restore",
                 png_zip: "PNG Images (ZIP)",
@@ -213,6 +244,7 @@
                 gif: "GIF Animation",
                 long_png: "Long PNG",
                 long_png_desc: "Vertical scroll image",
+                long_png_resized: "Image was automatically resized to fit browser canvas limits.",
                 cancel: "Cancel",
                 back: "Back",
                 theme_light: "Light",
@@ -267,11 +299,14 @@
                 start_num: "Número Inicial",
                 position: "Posição",
                 valid_pdf_only: "Apenas arquivos PDF são permitidos.",
+                no_active_pages: "Nenhuma página restante para salvar.",
                 generated_files: "arquivos criados.",
                 process_success: "Processamento concluído com sucesso.",
                 start_over: "Recomeçar",
                 rotate: "Girar",
                 move: "Mover",
+                move_prev: "Mover p/ Trás",
+                move_next: "Mover p/ Frente",
                 delete: "Excluir",
                 restore: "Restaurar",
                 png_zip: "Imagens PNG (ZIP)",
@@ -281,6 +316,7 @@
                 gif: "Animação GIF",
                 long_png: "PNG Longo",
                 long_png_desc: "Imagem de rolagem vertical",
+                long_png_resized: "A imagem foi redimensionada automaticamente para caber nos limites do navegador.",
                 cancel: "Cancelar",
                 back: "Voltar",
                 theme_light: "Claro",
@@ -335,11 +371,14 @@
                 start_num: "Número Inicial",
                 position: "Posición",
                 valid_pdf_only: "Solo se permiten archivos PDF.",
+                no_active_pages: "No quedan páginas para guardar.",
                 generated_files: "archivos creados.",
                 process_success: "Procesamiento completado con éxito.",
                 start_over: "Reiniciar",
                 rotate: "Rotar",
                 move: "Mover",
+                move_prev: "Mover Atrás",
+                move_next: "Mover Adelante",
                 delete: "Eliminar",
                 restore: "Restaurar",
                 png_zip: "Imágenes PNG (ZIP)",
@@ -349,8 +388,9 @@
                 gif: "Animación GIF",
                 long_png: "PNG Largo",
                 long_png_desc: "Imagen de desplazamiento vertical",
+                long_png_resized: "La imagen se redimensionó automáticamente para ajustarse al límite del navegador.",
                 cancel: "Cancelar",
-                back: "Volvolver",
+                back: "Volver",
                 theme_light: "Claro",
                 theme_dark: "Oscuro",
                 lang_sel: "Idioma",
@@ -403,11 +443,14 @@
                 start_num: "प्रारंभिक संख्या",
                 position: "स्थान",
                 valid_pdf_only: "केवल PDF फाइलों की अनुमति है।",
+                no_active_pages: "सहेजने के लिए कोई पृष्ठ शेष नहीं है।",
                 generated_files: "फाइलें बनाई गईं।",
                 process_success: "फाइल प्रोसेसिंग सफलतापूर्वक पूरी हुई।",
                 start_over: "फिर से शुरू करें",
                 rotate: "घुमाएं",
                 move: "ले जाएं",
+                move_prev: "पीछे ले जाएं",
+                move_next: "आगे ले जाएं",
                 delete: "हटाएं",
                 restore: "पुनर्स्थापित करें",
                 png_zip: "PNG चित्र (ZIP)",
@@ -417,6 +460,7 @@
                 gif: "GIF एनीमेशन",
                 long_png: "लंबा PNG",
                 long_png_desc: "लंबवत स्क्रॉल छवि",
+                long_png_resized: "ब्राउज़र सीमा के अनुसार छवि का आकार स्वचालित रूप से बदला गया।",
                 cancel: "रद्द करें",
                 back: "वापस",
                 theme_light: "लाइट",
@@ -471,11 +515,14 @@
                 start_num: "起始編號",
                 position: "位置",
                 valid_pdf_only: "僅允許 PDF 檔案。",
+                no_active_pages: "沒有可儲存的頁面。",
                 generated_files: "個檔案已建立。",
                 process_success: "檔案處理成功完成。",
                 start_over: "重新開始",
                 rotate: "旋轉",
                 move: "移動",
+                move_prev: "往前移動",
+                move_next: "往後移動",
                 delete: "刪除",
                 restore: "還原",
                 png_zip: "PNG 圖片 (ZIP)",
@@ -485,6 +532,7 @@
                 gif: "GIF 動畫",
                 long_png: "長圖片 PNG",
                 long_png_desc: "垂直捲動圖片",
+                long_png_resized: "圖片過大，已自動縮放以符合瀏覽器上限並儲存。",
                 cancel: "取消",
                 back: "返回",
                 theme_light: "淺色",
@@ -522,7 +570,6 @@
         const IconBase = ({ children, className, ...props }) => (
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{children}</svg>
         );
-        // (Keep existing icons, add new ones if needed)
         const Scissors = (props) => <IconBase {...props}><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></IconBase>;
         const Merge = (props) => <IconBase {...props}><path d="m8 6 4-4 4 4"/><path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22"/><path d="m20 22-5-5"/></IconBase>;
         const Layers = (props) => <IconBase {...props}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></IconBase>;
@@ -531,13 +578,14 @@
         const CheckCircle2 = (props) => <IconBase {...props}><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></IconBase>;
         const Download = (props) => <IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></IconBase>;
         const RefreshCw = (props) => <IconBase {...props}><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></IconBase>;
-        // Updated Sparkles Icon (More like Gemini/Four-point star)
         const Sparkles = (props) => <IconBase {...props}><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/></IconBase>;
         const AlertTriangle = (props) => <IconBase {...props}><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></IconBase>;
         const FileIcon = (props) => <IconBase {...props}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></IconBase>;
         const Trash2 = (props) => <IconBase {...props}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></IconBase>;
         const ArrowUp = (props) => <IconBase {...props}><path d="m18 15-6-6-6 6"/></IconBase>;
         const ArrowDown = (props) => <IconBase {...props}><path d="m6 9 6 6 6-6"/></IconBase>;
+        const ArrowLeft = (props) => <IconBase {...props}><path d="m15 18-6-6 6-6"/></IconBase>;
+        const ArrowRight = (props) => <IconBase {...props}><path d="m9 18 6-6-6-6"/></IconBase>;
         const Plus = (props) => <IconBase {...props}><path d="M5 12h14"/><path d="M12 5v14"/></IconBase>;
         const GripVertical = (props) => <IconBase {...props}><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></IconBase>;
         const Undo2 = (props) => <IconBase {...props}><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></IconBase>;
@@ -553,16 +601,17 @@
         const Moon = (props) => <IconBase {...props}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></IconBase>;
         const Globe = (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></IconBase>;
 
-        // --- Thumbnail Component (Optimized) ---
-        const DraggableThumbnail = React.memo(({ pageItem, index, onRotate, onDelete, onDragStart, onDragEnter, onDragEnd, t }) => {
+        // --- Thumbnail Component (Optimized & Touch-Friendly) ---
+        const DraggableThumbnail = React.memo(({ pageItem, index, totalCount, onRotate, onDelete, onMove, onDragStart, onDragEnter, onDragEnd, t }) => {
             const canvasRef = useRef(null);
             const [rendered, setRendered] = useState(false);
 
             useEffect(() => {
                 let mounted = true;
+                let renderTask = null;
                 const renderPage = async () => {
                     if (!pageItem.pageProxy || rendered || !canvasRef.current) return;
-                    
+
                     const viewport = pageItem.pageProxy.getViewport({ scale: 0.3 });
                     const canvas = canvasRef.current;
                     const context = canvas.getContext('2d');
@@ -570,42 +619,74 @@
                     canvas.width = viewport.width;
 
                     try {
-                        await pageItem.pageProxy.render({ canvasContext: context, viewport }).promise;
-                        if(mounted) setRendered(true);
-                    } catch (e) { console.error(e); }
+                        renderTask = pageItem.pageProxy.render({ canvasContext: context, viewport });
+                        await renderTask.promise;
+                        if (mounted) setRendered(true);
+                    } catch (e) {
+                        if (e && e.name !== 'RenderingCancelledException') {
+                            console.error(e);
+                        }
+                    }
                 };
                 renderPage();
-                return () => { mounted = false; };
+                return () => {
+                    mounted = false;
+                    if (renderTask && typeof renderTask.cancel === 'function') {
+                        try { renderTask.cancel(); } catch (e) {}
+                    }
+                };
             }, [pageItem.pageProxy]);
 
+            const cardClass =
+                'relative group bg-slate-200 dark:bg-slate-800 rounded-lg p-2 border border-slate-300 dark:border-white/10 transition-all duration-200 cursor-move ' +
+                (pageItem.deleted
+                    ? 'opacity-40 grayscale bg-red-100 dark:bg-red-900/10 '
+                    : 'hover:border-blue-500 hover:shadow-lg hover:shadow-blue-500/10 ') +
+                'active:scale-95 active:cursor-grabbing touch-manipulation';
+
+            const deleteBtnClass =
+                'p-2 min-w-[32px] min-h-[32px] flex items-center justify-center bg-slate-300/60 dark:bg-slate-700/60 hover:bg-slate-300 dark:hover:bg-slate-600 rounded transition-colors ' +
+                (pageItem.deleted ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400');
+
             return (
-                <div 
+                <div
                     draggable
                     onDragStart={(e) => onDragStart(e, index)}
                     onDragEnter={(e) => onDragEnter(e, index)}
                     onDragEnd={onDragEnd}
                     onDragOver={(e) => e.preventDefault()}
-                    className={`relative group bg-slate-200 dark:bg-slate-800 rounded-lg p-2 border border-slate-300 dark:border-white/10 transition-all duration-200 cursor-move
-                        ${pageItem.deleted ? 'opacity-40 grayscale bg-red-100 dark:bg-red-900/10' : 'hover:border-blue-500 hover:shadow-lg hover:shadow-blue-500/10'}
-                        active:scale-95 active:cursor-grabbing touch-manipulation
-                    `}
+                    className={cardClass}
                 >
-                    <div className="flex items-center justify-between mb-1">
-                         <span className="text-[10px] text-slate-500 dark:text-slate-500 bg-white/50 dark:bg-black/30 px-1.5 rounded truncate max-w-[60px]">
+                    <div className="flex items-center justify-between gap-1 mb-1.5">
+                        <span className="text-[10px] text-slate-600 dark:text-slate-400 bg-white/60 dark:bg-black/30 px-1.5 py-0.5 rounded truncate flex-1 min-w-0">
                             {pageItem.fileName}
                         </span>
-                        <div className="flex gap-1">
-                            <button onClick={(e) => {e.stopPropagation(); onRotate(index)}} className="p-1.5 bg-slate-300/50 dark:bg-slate-700/50 rounded text-blue-600 dark:text-blue-300 transition-colors" title={t.rotate}>
-                                <RotateCw className="w-3 h-3" />
+                        <div className="flex gap-1 shrink-0">
+                            <button
+                                onClick={(e) => { e.stopPropagation(); onRotate(index); }}
+                                className="p-2 min-w-[32px] min-h-[32px] flex items-center justify-center bg-slate-300/60 dark:bg-slate-700/60 hover:bg-slate-300 dark:hover:bg-slate-600 rounded text-blue-600 dark:text-blue-300 transition-colors"
+                                title={t.rotate}
+                                aria-label={t.rotate}
+                            >
+                                <RotateCw className="w-3.5 h-3.5" />
                             </button>
-                            <button onClick={(e) => {e.stopPropagation(); onDelete(index)}} className={`p-1.5 bg-slate-300/50 dark:bg-slate-700/50 rounded transition-colors ${pageItem.deleted ? 'text-emerald-500 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`} title={pageItem.deleted ? t.restore : t.delete}>
-                                {pageItem.deleted ? <Undo2 className="w-3 h-3" /> : <Trash2 className="w-3 h-3" />}
+                            <button
+                                onClick={(e) => { e.stopPropagation(); onDelete(index); }}
+                                className={deleteBtnClass}
+                                title={pageItem.deleted ? t.restore : t.delete}
+                                aria-label={pageItem.deleted ? t.restore : t.delete}
+                            >
+                                {pageItem.deleted ? <Undo2 className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                             </button>
                         </div>
                     </div>
 
                     <div className="relative aspect-[1/1.414] w-full flex items-center justify-center bg-white rounded overflow-hidden shadow-inner pointer-events-none border border-slate-100 dark:border-none">
-                        <canvas ref={canvasRef} className="max-w-full max-h-full object-contain transition-transform duration-300" style={{ transform: `rotate(${pageItem.rotation}deg)` }} />
+                        <canvas
+                            ref={canvasRef}
+                            className="max-w-full max-h-full object-contain transition-transform duration-300"
+                            style={{ transform: 'rotate(' + pageItem.rotation + 'deg)' }}
+                        />
                         {pageItem.deleted && (
                             <div className="absolute inset-0 flex items-center justify-center bg-slate-100/60 dark:bg-slate-900/60 backdrop-blur-[1px] z-10">
                                 <span className="text-red-500 dark:text-red-400 font-bold text-[10px] uppercase border border-red-500 dark:border-red-400 px-1.5 py-0.5 rounded">DEL</span>
@@ -615,6 +696,31 @@
                             {pageItem.origPageIndex + 1}
                         </div>
                     </div>
+
+                    {/* Touch & Keyboard Friendly Reorder Controls */}
+                    <div className="flex items-center justify-between gap-1 mt-1.5">
+                        <button
+                            onClick={(e) => { e.stopPropagation(); onMove(index, -1); }}
+                            disabled={index === 0}
+                            className="flex-1 py-1.5 min-h-[32px] flex items-center justify-center bg-slate-300/60 dark:bg-slate-700/60 hover:bg-slate-300 dark:hover:bg-slate-600 disabled:opacity-30 rounded text-slate-700 dark:text-slate-200 transition-colors"
+                            title={t.move_prev}
+                            aria-label={t.move_prev}
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400 px-1 select-none">
+                            {index + 1}
+                        </span>
+                        <button
+                            onClick={(e) => { e.stopPropagation(); onMove(index, 1); }}
+                            disabled={index === totalCount - 1}
+                            className="flex-1 py-1.5 min-h-[32px] flex items-center justify-center bg-slate-300/60 dark:bg-slate-700/60 hover:bg-slate-300 dark:hover:bg-slate-600 disabled:opacity-30 rounded text-slate-700 dark:text-slate-200 transition-colors"
+                            title={t.move_next}
+                            aria-label={t.move_next}
+                        >
+                            <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                    </div>
                 </div>
             );
         });
@@ -622,28 +728,32 @@
         // --- App Component ---
         function App() {
             // Settings
-            const [mode, setMode] = useState('pro_merge'); 
+            const [mode, setMode] = useState('pro_merge');
             const [lang, setLang] = useState('ja');
             const [theme, setTheme] = useState('dark');
             const [showLangMenu, setShowLangMenu] = useState(false);
 
             const [isDragging, setIsDragging] = useState(false);
-            const [files, setFiles] = useState([]); 
-            
+            const [files, setFiles] = useState([]);
+
+            // Toast Notification (Replaces window.alert)
+            const [toast, setToast] = useState(null);
+            const toastTimerRef = useRef(null);
+
             // Pro Merge State
-            const [sourceDocs, setSourceDocs] = useState([]); 
-            const [pageItems, setPageItems] = useState([]); 
+            const [sourceDocs, setSourceDocs] = useState([]);
+            const [pageItems, setPageItems] = useState([]);
             const [isParsing, setIsParsing] = useState(false);
-            const [addPageNumbers, setAddPageNumbers] = useState(false); 
-            const [showPageSettings, setShowPageSettings] = useState(false); 
+            const [addPageNumbers, setAddPageNumbers] = useState(false);
+            const [showPageSettings, setShowPageSettings] = useState(false);
 
             // Page Number Settings
-            const [pageNumFormat, setPageNumFormat] = useState('simple'); 
-            const [pageNumStartPage, setPageNumStartPage] = useState(1); 
-            const [pageNumStartNum, setPageNumStartNum] = useState(1); 
-            const [pageNumPosV, setPageNumPosV] = useState('bottom'); 
-            const [pageNumPosH, setPageNumPosH] = useState('center'); 
-            const [pageNumFontSize, setPageNumFontSize] = useState('medium'); 
+            const [pageNumFormat, setPageNumFormat] = useState('simple');
+            const [pageNumStartPage, setPageNumStartPage] = useState(1);
+            const [pageNumStartNum, setPageNumStartNum] = useState(1);
+            const [pageNumPosV, setPageNumPosV] = useState('bottom');
+            const [pageNumPosH, setPageNumPosH] = useState('center');
+            const [pageNumFontSize, setPageNumFontSize] = useState('medium');
 
             const dragItemIndex = useRef(null);
             const dragOverItemIndex = useRef(null);
@@ -655,29 +765,78 @@
             const [resultBlob, setResultBlob] = useState(null);
             const [resultName, setResultName] = useState('');
             const [errorMsg, setErrorMsg] = useState('');
-            const [resultCount, setResultCount] = useState(0); 
-            
+            const [resultCount, setResultCount] = useState(0);
+
             // Settings
             const [splitCount, setSplitCount] = useState(1);
-            const [totalPages, setTotalPages] = useState(0); 
+            const [totalPages, setTotalPages] = useState(0);
 
             // Security & Rasterization State
             const [protectAlert, setProtectAlert] = useState(null);
             const [isRasterizing, setIsRasterizing] = useState(false);
             const [rasterizeProgress, setRasterizeProgress] = useState(0);
-            
-            // Convert Mode State
+            const [rasterizingFilename, setRasterizingFilename] = useState('');
+
+            // Convert Mode State (Blob & Blob URL based to avoid Base64 memory bloat)
             const [generatedImages, setGeneratedImages] = useState([]);
-            const [gifStatus, setGifStatus] = useState('idle'); 
+            const [gifStatus, setGifStatus] = useState('idle');
             const [longImageStatus, setLongImageStatus] = useState('idle');
             const [pptxStatus, setPptxStatus] = useState('idle');
             const [gifInterval, setGifInterval] = useState(1.0);
-            
+
             const fileInputRef = useRef(null);
             const cancelRef = useRef(false);
+            const sessionIdRef = useRef(0);
+            const sourceDocsRef = useRef([]);
+            const generatedImagesRef = useRef([]);
+
+            // Keep refs synced for reliable cleanup on unmount
+            useEffect(() => { sourceDocsRef.current = sourceDocs; }, [sourceDocs]);
+            useEffect(() => { generatedImagesRef.current = generatedImages; }, [generatedImages]);
+
+            // Cleanup helper for Blob URLs
+            const revokeImageUrls = useCallback((imgs) => {
+                if (!Array.isArray(imgs)) return;
+                imgs.forEach((img) => {
+                    if (img && img.blobUrl) {
+                        try { URL.revokeObjectURL(img.blobUrl); } catch (e) {}
+                    }
+                });
+            }, []);
+
+            // Cleanup helper for PDF.js Document Proxies
+            const destroySourceDocs = useCallback((docs) => {
+                if (!Array.isArray(docs)) return;
+                docs.forEach((doc) => {
+                    if (doc && doc.pdfDoc && typeof doc.pdfDoc.destroy === 'function') {
+                        try { doc.pdfDoc.destroy(); } catch (e) {}
+                    }
+                });
+            }, []);
+
+            // Unmount cleanup
+            useEffect(() => {
+                return () => {
+                    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+                    revokeImageUrls(generatedImagesRef.current);
+                    destroySourceDocs(sourceDocsRef.current);
+                };
+            }, [revokeImageUrls, destroySourceDocs]);
+
+            // Toast Helper
+            const showToast = useCallback((message, type = 'error') => {
+                if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+                setToast({ message, type });
+                toastTimerRef.current = setTimeout(() => {
+                    setToast(null);
+                }, 4500);
+            }, []);
 
             // Get current translation
             const t = TRANSLATIONS[lang] || TRANSLATIONS['en'];
+
+            // Active page count for Pro Merge
+            const activePageCount = useMemo(() => pageItems.filter(p => !p.deleted).length, [pageItems]);
 
             // Theme Effect
             useEffect(() => {
@@ -706,7 +865,7 @@
                     e.target.value = ''; // Reset input to allow re-selection
                 }
             };
-            
+
             const triggerFileSelect = () => {
                 if (fileInputRef.current) {
                     fileInputRef.current.click();
@@ -722,15 +881,17 @@
             const doRasterize = async (file) => {
                 setIsRasterizing(true);
                 setRasterizeProgress(0);
+                setRasterizingFilename(file.name);
+                let pdf = null;
                 try {
                     const arrayBuffer = await file.arrayBuffer();
-                    const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
-                    const totalPages = pdf.numPages;
+                    pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+                    const pageTotal = pdf.numPages;
                     const newPdf = await PDFLib.PDFDocument.create();
 
-                    for (let i = 1; i <= totalPages; i++) {
+                    for (let i = 1; i <= pageTotal; i++) {
                         const page = await pdf.getPage(i);
-                        // 解像度を 1.5 -> 2.5 に大幅アップし、文字潰れを解消
+                        // 解像度を 2.5 に設定し、文字潰れを防止
                         const viewport = page.getViewport({ scale: 2.5 });
                         const canvas = document.createElement('canvas');
                         const context = canvas.getContext('2d');
@@ -738,8 +899,9 @@
                         canvas.width = viewport.width;
                         await page.render({ canvasContext: context, viewport }).promise;
 
-                        // 画質を 0.9 -> 0.92 に微調整し、サイズと品質のバランスを取る
+                        // JPEG化とサイズ・品質のバランス確保
                         const imgData = canvas.toDataURL('image/jpeg', 0.92);
+                        releaseCanvas(canvas);
                         const jpgImage = await newPdf.embedJpg(imgData);
 
                         // PDFのページサイズ自体は元のサイズ（論理サイズ）を維持する
@@ -751,39 +913,49 @@
                             width: logicalViewport.width,
                             height: logicalViewport.height,
                         });
-                        setRasterizeProgress(Math.round((i / totalPages) * 100));
+                        setRasterizeProgress(Math.round((i / pageTotal) * 100));
+                        await new Promise(r => setTimeout(r, 0));
                     }
 
                     const bytes = await newPdf.save();
-                    setIsRasterizing(false);
                     return new File([bytes], file.name, { type: 'application/pdf' });
                 } catch (err) {
                     console.error("Rasterize Error:", err);
-                    setIsRasterizing(false);
-                    alert(t.error); 
+                    showToast(t.error + ' (' + file.name + ')', 'error');
                     return null;
+                } finally {
+                    if (pdf && typeof pdf.destroy === 'function') {
+                        try { await pdf.destroy(); } catch (e) {}
+                    }
+                    setIsRasterizing(false);
+                    setRasterizingFilename('');
                 }
             };
 
             const addFiles = async (newFiles) => {
                 const validFiles = newFiles.filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
                 if (validFiles.length === 0) {
-                    alert(t.valid_pdf_only);
+                    showToast(t.valid_pdf_only, 'error');
                     return;
                 }
 
+                const currentSession = sessionIdRef.current;
                 const processedFiles = [];
                 for (const file of validFiles) {
+                    if (sessionIdRef.current !== currentSession) return;
                     let currentFile = file;
                     try {
                         const ab = await currentFile.arrayBuffer();
                         // 暗号化チェック (ここでエラーが出ればcatchへ)
                         await PDFLib.PDFDocument.load(ab);
                     } catch (e) {
-                        if (e.message.toLowerCase().includes('encrypted')) {
+                        const errMsgLower = (e && e.message) ? e.message.toLowerCase() : '';
+                        if (errMsgLower.includes('encrypted')) {
                             const shouldRasterize = await askRasterize(currentFile.name);
+                            if (sessionIdRef.current !== currentSession) return;
                             if (shouldRasterize) {
                                 const rasterized = await doRasterize(currentFile);
+                                if (sessionIdRef.current !== currentSession) return;
                                 if (rasterized) currentFile = rasterized;
                                 else continue;
                             } else {
@@ -791,37 +963,54 @@
                             }
                         } else {
                             console.error(e);
+                            showToast(currentFile.name + ': ' + t.error, 'error');
                             continue;
                         }
                     }
                     processedFiles.push(currentFile);
                 }
 
+                if (sessionIdRef.current !== currentSession) return;
                 if (processedFiles.length === 0) return;
 
                 if (mode === 'pro_merge') {
-                    setFiles(prev => [...prev, ...processedFiles]);
-                    await addToProMerge(processedFiles);
-                    setStatus('idle');
+                    const ok = await addToProMerge(processedFiles, currentSession);
+                    if (ok && sessionIdRef.current === currentSession) {
+                        setFiles(prev => [...prev, ...processedFiles]);
+                        setStatus('idle');
+                    }
                 } else if (mode === 'convert') {
-                    setFiles([processedFiles[0]]); 
+                    setFiles([processedFiles[0]]);
                     startProcessingConvert(processedFiles[0]);
                 } else {
                     if (mode === 'split') {
                         setFiles([processedFiles[0]]);
+                        let pdf = null;
                         try {
                             const arrayBuffer = await processedFiles[0].arrayBuffer();
                             const loadingTask = pdfjsLib.getDocument(arrayBuffer);
-                            const pdf = await loadingTask.promise;
+                            pdf = await loadingTask.promise;
+                            if (sessionIdRef.current !== currentSession) return;
                             const pages = pdf.numPages;
                             setTotalPages(pages);
                             if (splitCount > pages) setSplitCount(pages);
-                        } catch (e) { console.error(e); setTotalPages(0); }
-                    }
-                    else {
+                        } catch (e) {
+                            console.error(e);
+                            if (sessionIdRef.current === currentSession) {
+                                setTotalPages(0);
+                                showToast(t.error, 'error');
+                            }
+                        } finally {
+                            if (pdf && typeof pdf.destroy === 'function') {
+                                try { await pdf.destroy(); } catch (e) {}
+                            }
+                        }
+                    } else {
                         setFiles(prev => [...prev, ...processedFiles]);
                     }
-                    setStatus('idle');
+                    if (sessionIdRef.current === currentSession) {
+                        setStatus('idle');
+                    }
                 }
             };
 
@@ -836,20 +1025,34 @@
                 setFiles(newFiles);
             };
 
-            const addToProMerge = async (newFiles) => {
+            const addToProMerge = async (newFiles, expectedSession) => {
+                const currentSession = (typeof expectedSession === 'number') ? expectedSession : sessionIdRef.current;
                 setIsParsing(true);
+                const newSourceDocs = [];
+                const newPageItems = [];
                 try {
-                    const newSourceDocs = [];
-                    const newPageItems = [];
-
                     for (const file of newFiles) {
+                        if (sessionIdRef.current !== currentSession) {
+                            destroySourceDocs(newSourceDocs);
+                            return false;
+                        }
                         const arrayBuffer = await file.arrayBuffer();
                         const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
-                        
+
+                        if (sessionIdRef.current !== currentSession) {
+                            try { await pdf.destroy(); } catch (e) {}
+                            destroySourceDocs(newSourceDocs);
+                            return false;
+                        }
+
                         const docId = Math.random().toString(36).substr(2, 9);
                         newSourceDocs.push({ id: docId, file, pdfDoc: pdf });
 
                         for (let i = 1; i <= pdf.numPages; i++) {
+                            if (sessionIdRef.current !== currentSession) {
+                                destroySourceDocs(newSourceDocs);
+                                return false;
+                            }
                             const page = await pdf.getPage(i);
                             newPageItems.push({
                                 id: Math.random().toString(36).substr(2, 9),
@@ -863,14 +1066,26 @@
                         }
                     }
 
+                    if (sessionIdRef.current !== currentSession) {
+                        destroySourceDocs(newSourceDocs);
+                        return false;
+                    }
+
                     setSourceDocs(prev => [...prev, ...newSourceDocs]);
                     setPageItems(prev => [...prev, ...newPageItems]);
+                    return true;
                 } catch (e) {
                     console.error(e);
-                    setErrorMsg(t.error);
-                    setStatus('error');
+                    destroySourceDocs(newSourceDocs);
+                    if (sessionIdRef.current === currentSession) {
+                        setErrorMsg(t.error);
+                        setStatus('error');
+                    }
+                    return false;
                 } finally {
-                    setIsParsing(false);
+                    if (sessionIdRef.current === currentSession) {
+                        setIsParsing(false);
+                    }
                 }
             };
 
@@ -878,17 +1093,17 @@
                 dragItemIndex.current = index;
                 e.dataTransfer.effectAllowed = "move";
             };
-            
+
             const onDragEnter = (e, index) => {
                 if (dragItemIndex.current === null) return;
                 if (dragItemIndex.current === index) return;
                 dragOverItemIndex.current = index;
-                
+
                 const newItems = [...pageItems];
                 const dragItem = newItems[dragItemIndex.current];
                 newItems.splice(dragItemIndex.current, 1);
                 newItems.splice(index, 0, dragItem);
-                
+
                 dragItemIndex.current = index;
                 setPageItems(newItems);
             };
@@ -914,7 +1129,24 @@
                 });
             }, []);
 
+            const movePageItem = useCallback((index, delta) => {
+                setPageItems(prev => {
+                    const target = index + delta;
+                    if (target < 0 || target >= prev.length) return prev;
+                    const newItems = [...prev];
+                    const temp = newItems[index];
+                    newItems[index] = newItems[target];
+                    newItems[target] = temp;
+                    return newItems;
+                });
+            }, []);
+
             const switchMode = (m) => {
+                sessionIdRef.current += 1;
+                cancelRef.current = true;
+                revokeImageUrls(generatedImagesRef.current);
+                destroySourceDocs(sourceDocsRef.current);
+                setIsParsing(false);
                 setMode(m);
                 setFiles([]);
                 setSourceDocs([]);
@@ -932,6 +1164,20 @@
             };
 
             const startProcessing = async () => {
+                if (mode === 'pro_merge' && activePageCount === 0) {
+                    showToast(t.no_active_pages, 'error');
+                    return;
+                }
+                if (mode === 'convert') {
+                    if (files.length > 0) {
+                        await startProcessingConvert(files[0]);
+                    } else {
+                        setStatus('idle');
+                    }
+                    return;
+                }
+
+                const currentSession = sessionIdRef.current;
                 setStatus('processing');
                 setProgress(0);
                 setErrorMsg('');
@@ -939,270 +1185,349 @@
 
                 try {
                     switch (mode) {
-                        case 'pro_merge': await processProMerge(); break;
-                        case 'simple_merge': await processSimpleMerge(); break;
-                        case 'split': await processSplit(); break;
+                        case 'pro_merge': await processProMerge(currentSession); break;
+                        case 'simple_merge': await processSimpleMerge(currentSession); break;
+                        case 'split': await processSplit(currentSession); break;
+                        default: setStatus('idle'); break;
                     }
                 } catch (err) {
                     console.error(err);
+                    if (cancelRef.current || sessionIdRef.current !== currentSession) return;
                     setErrorMsg(err.message || t.error);
                     setStatus('error');
                 }
             };
 
-            const processProMerge = async () => {
+            const processProMerge = async (currentSession) => {
+                const isAborted = () => cancelRef.current || sessionIdRef.current !== currentSession;
                 setStatusMessage(t.processing);
-                
-                // 【第1段階】: ページの結合と回転を確定させる
-                let tempPdf = await PDFLib.PDFDocument.create();
-                
-                const pdfLibDocs = {}; 
-                for (const doc of sourceDocs) {
-                    if (cancelRef.current) return;
-                    const ab = await doc.file.arrayBuffer();
-                    pdfLibDocs[doc.id] = await PDFLib.PDFDocument.load(ab);
-                }
 
                 const activeItems = pageItems.filter(p => !p.deleted);
                 const total = activeItems.length;
+                if (total === 0) {
+                    setErrorMsg(t.no_active_pages);
+                    setStatus('error');
+                    return;
+                }
+
+                // 【第1段階】: ページの結合と回転を確定させる
+                let tempPdf = await PDFLib.PDFDocument.create();
+
+                const pdfLibDocs = {};
+                for (const doc of sourceDocs) {
+                    if (isAborted()) return;
+                    const ab = await doc.file.arrayBuffer();
+                    if (isAborted()) return;
+                    pdfLibDocs[doc.id] = await PDFLib.PDFDocument.load(ab);
+                }
 
                 for (let i = 0; i < total; i++) {
-                    if (cancelRef.current) return;
-                    
+                    if (isAborted()) return;
+
                     const item = activeItems[i];
                     const srcDoc = pdfLibDocs[item.docId];
                     const [copiedPage] = await tempPdf.copyPages(srcDoc, [item.origPageIndex]);
-                    
+
                     if (item.rotation !== 0) {
-                         const currentRotation = copiedPage.getRotation().angle;
-                         copiedPage.setRotation(PDFLib.degrees((currentRotation + item.rotation) % 360));
+                        const currentRotation = copiedPage.getRotation().angle || 0;
+                        const normalizedAngle = (((currentRotation + item.rotation) % 360) + 360) % 360;
+                        copiedPage.setRotation(PDFLib.degrees(normalizedAngle));
                     }
-                    
+
                     tempPdf.addPage(copiedPage);
-                    setProgress(Math.round(((i + 1) / total) * (addPageNumbers ? 50 : 100))); // ページ番号がある場合は前半50%
+                    setProgress(Math.round(((i + 1) / total) * (addPageNumbers ? 50 : 100)));
                     if (i % 10 === 0) await new Promise(r => setTimeout(r, 0));
                 }
 
-                // 一度セーブして回転や構造を「確定（焼き付け）」する（ユーザー様ご提案の最強回避策）
+                if (isAborted()) return;
+
+                // 一度セーブして回転や構造を「確定（焼き付け）」する
                 let finalBytes = await tempPdf.save();
+                if (isAborted()) return;
 
                 // 【第2段階】: 確定したクリーンなPDFを読み込み直し、ページ番号を付与する
                 if (addPageNumbers) {
+                    const safeStartPage = Math.max(1, parseInt(pageNumStartPage, 10) || 1);
+                    const safeStartNum = Math.max(1, parseInt(pageNumStartNum, 10) || 1);
+
                     const finalPdf = await PDFLib.PDFDocument.load(finalBytes);
+                    if (isAborted()) return;
                     const font = await finalPdf.embedFont(PDFLib.StandardFonts.Helvetica);
                     const pages = finalPdf.getPages();
 
                     for (let i = 0; i < pages.length; i++) {
-                        if (cancelRef.current) return;
-                        
+                        if (isAborted()) return;
+
                         const page = pages[i];
                         const currentPageIndex = i + 1;
 
-                        if (currentPageIndex >= pageNumStartPage) {
-                             const { width, height } = page.getSize(); // 確定済みなので素直な幅と高さが取れる
-                             
-                             let fontSize = 12;
-                             if (pageNumFontSize === 'small') fontSize = 9;
-                             else if (pageNumFontSize === 'large') fontSize = 16;
+                        if (currentPageIndex >= safeStartPage) {
+                            let fontSize = 12;
+                            if (pageNumFontSize === 'small') fontSize = 9;
+                            else if (pageNumFontSize === 'large') fontSize = 16;
 
-                             // 標準マージンとエッジ（最上・最下）用のマージンを設定
-                             const margin = 20;
-                             let marginV = 20;
-                             if (pageNumPosV === 'top_edge' || pageNumPosV === 'bottom_edge') {
-                                 marginV = 5; // 印刷の限界に近い5ptを設定
-                             }
+                            // 標準マージンとエッジ（最上・最下）用のマージンを設定
+                            const margin = 20;
+                            let marginV = 20;
+                            if (pageNumPosV === 'top_edge' || pageNumPosV === 'bottom_edge') {
+                                marginV = 5; // 印刷の限界に近い5ptを設定
+                            }
 
-                             const displayNum = (currentPageIndex - pageNumStartPage) + pageNumStartNum;
-                             let text = `${displayNum}`;
-                             if (pageNumFormat === 'hyphen') text = `- ${displayNum} -`;
-                             else if (pageNumFormat === 'slash_total') text = `${displayNum} / ${total}`;
-                             else if (pageNumFormat === 'p_slash_total') text = `${displayNum}p / ${total}p`;
+                            const displayNum = (currentPageIndex - safeStartPage) + safeStartNum;
+                            let text = String(displayNum);
+                            if (pageNumFormat === 'hyphen') text = '- ' + displayNum + ' -';
+                            else if (pageNumFormat === 'slash_total') text = displayNum + ' / ' + total;
+                            else if (pageNumFormat === 'p_slash_total') text = displayNum + 'p / ' + total + 'p';
 
-                             const textWidth = font.widthOfTextAtSize(text, fontSize);
-                             const textHeight = font.heightAtSize(fontSize);
+                            const textWidth = font.widthOfTextAtSize(text, fontSize);
+                            const textHeight = font.heightAtSize(fontSize);
 
-                             // --- 座標と回転の補正ロジック ---
-                             const { width: W, height: H } = page.getSize();
-                             const R = page.getRotation().angle || 0; // 0, 90, 180, 270
+                            // --- 座標と回転の補正ロジック (0/90/180/270へ確実に正規化) ---
+                            const { width: W, height: H } = page.getSize();
+                            const rawRotation = page.getRotation().angle || 0;
+                            const R = ((rawRotation % 360) + 360) % 360;
 
-                             // 見かけの(ビューアで見た時の)幅と高さを計算
-                             let w_prime = W;
-                             let h_prime = H;
-                             if (R === 90 || R === 270) {
-                                 w_prime = H;
-                                 h_prime = W;
-                             }
+                            // 見かけの(ビューアで見た時の)幅と高さを計算
+                            let w_prime = W;
+                            let h_prime = H;
+                            if (R === 90 || R === 270) {
+                                w_prime = H;
+                                h_prime = W;
+                            }
 
-                             // 見かけの座標系でのアンカー位置 (ax, ay) を計算
-                             let ax, ay;
-                             if (pageNumPosH === 'left') ax = margin;
-                             else if (pageNumPosH === 'right') ax = w_prime - textWidth - margin;
-                             else ax = w_prime / 2 - textWidth / 2;
+                            // 見かけの座標系でのアンカー位置 (ax, ay) を計算
+                            let ax, ay;
+                            if (pageNumPosH === 'left') ax = margin;
+                            else if (pageNumPosH === 'right') ax = w_prime - textWidth - margin;
+                            else ax = w_prime / 2 - textWidth / 2;
 
-                             // 縦方向の座標決定 (エッジマージン適用)
-                             if (pageNumPosV === 'top' || pageNumPosV === 'top_edge') ay = h_prime - marginV - textHeight;
-                             else ay = marginV;
+                            // 縦方向の座標決定 (エッジマージン適用)
+                            if (pageNumPosV === 'top' || pageNumPosV === 'top_edge') ay = h_prime - marginV - textHeight;
+                            else ay = marginV;
 
-                             // 物理座標系 (x, y) への変換と、テキスト自体の回転 (T)
-                             let x, y, T;
-                             if (R === 0 || R === 360) {
-                                 x = ax;
-                                 y = ay;
-                                 T = 0;
-                             } else if (R === 90) {
-                                 x = W - ay;
-                                 y = ax;
-                                 T = 90;
-                             } else if (R === 180) {
-                                 x = W - ax;
-                                 y = H - ay;
-                                 T = 180;
-                             } else if (R === 270) {
-                                 x = ay;
-                                 y = H - ax;
-                                 T = 270;
-                             }
+                            // 物理座標系 (x, y) への変換と、テキスト自体の回転 (T)
+                            let x = ax;
+                            let y = ay;
+                            let T = 0;
+                            if (R === 90) {
+                                x = W - ay;
+                                y = ax;
+                                T = 90;
+                            } else if (R === 180) {
+                                x = W - ax;
+                                y = H - ay;
+                                T = 180;
+                            } else if (R === 270) {
+                                x = ay;
+                                y = H - ax;
+                                T = 270;
+                            }
 
-                             page.drawText(text, {
-                                 x: x,
-                                 y: y,
-                                 size: fontSize,
-                                 font: font,
-                                 color: PDFLib.rgb(0, 0, 0),
-                                 rotate: PDFLib.degrees(T)
-                             });
+                            page.drawText(text, {
+                                x: x,
+                                y: y,
+                                size: fontSize,
+                                font: font,
+                                color: PDFLib.rgb(0, 0, 0),
+                                rotate: PDFLib.degrees(T)
+                            });
                         }
-                        
-                        setProgress(50 + Math.round(((i + 1) / total) * 50)); // 後半50%
+
+                        setProgress(50 + Math.round(((i + 1) / total) * 50));
                         if (i % 10 === 0) await new Promise(r => setTimeout(r, 0));
                     }
+                    if (isAborted()) return;
                     // 番号を打ち終わったPDFを再セーブ
                     finalBytes = await finalPdf.save();
                 }
 
-                setResultBlob(new Blob([finalBytes], {type:'application/pdf'}));
+                if (isAborted()) return;
+                setResultBlob(new Blob([finalBytes], { type: 'application/pdf' }));
                 setResultName("merged_pro.pdf");
                 setResultCount(1);
                 setStatus('complete');
             };
 
-            const processSimpleMerge = async () => {
+            const processSimpleMerge = async (currentSession) => {
+                const isAborted = () => cancelRef.current || sessionIdRef.current !== currentSession;
                 setStatusMessage(t.processing);
                 const mergedPdf = await PDFLib.PDFDocument.create();
-                let step = 90 / files.length; let prog = 0;
-                for(let i=0; i<files.length; i++){
-                    if(cancelRef.current) return;
+                let step = 90 / files.length;
+                let prog = 0;
+                for (let i = 0; i < files.length; i++) {
+                    if (isAborted()) return;
                     const ab = await files[i].arrayBuffer();
+                    if (isAborted()) return;
                     const pdf = await PDFLib.PDFDocument.load(ab);
+                    if (isAborted()) return;
                     const copied = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
-                    copied.forEach(p=>mergedPdf.addPage(p));
-                    prog += step; setProgress(Math.round(prog));
+                    copied.forEach(p => mergedPdf.addPage(p));
+                    prog += step;
+                    setProgress(Math.round(prog));
+                    await new Promise(r => setTimeout(r, 0));
                 }
+                if (isAborted()) return;
                 const bytes = await mergedPdf.save();
-                setResultBlob(new Blob([bytes], {type:'application/pdf'}));
+                if (isAborted()) return;
+                setProgress(100);
+                setResultBlob(new Blob([bytes], { type: 'application/pdf' }));
                 setResultName('merged_simple.pdf');
                 setResultCount(1);
                 setStatus('complete');
             };
 
-            const processSplit = async () => {
+            const processSplit = async (currentSession) => {
+                const isAborted = () => cancelRef.current || sessionIdRef.current !== currentSession;
                 const file = files[0];
                 setStatusMessage(t.processing);
                 const ab = await file.arrayBuffer();
+                if (isAborted()) return;
                 const pdfDoc = await PDFLib.PDFDocument.load(ab);
+                if (isAborted()) return;
                 const total = pdfDoc.getPageCount();
-                
+
                 const safeSplitCount = Math.min(Math.max(1, splitCount), total);
                 const zip = new JSZip();
                 const baseName = file.name.replace(/\.pdf$/i, '');
                 let count = 0;
-                for(let i=0; i<total; i+=safeSplitCount) {
-                    if(cancelRef.current) return;
+                for (let i = 0; i < total; i += safeSplitCount) {
+                    if (isAborted()) return;
                     const newPdf = await PDFLib.PDFDocument.create();
-                    const end = Math.min(i+safeSplitCount, total);
-                    const indices = []; for(let j=i; j<end; j++) indices.push(j);
+                    const end = Math.min(i + safeSplitCount, total);
+                    const indices = [];
+                    for (let j = i; j < end; j++) indices.push(j);
                     const copied = await newPdf.copyPages(pdfDoc, indices);
-                    copied.forEach(p=>newPdf.addPage(p));
+                    copied.forEach(p => newPdf.addPage(p));
                     const bytes = await newPdf.save();
-                    zip.file(`${baseName}_${(count+1).toString().padStart(2,'0')}.pdf`, bytes);
+                    if (isAborted()) return;
+                    zip.file(baseName + '_' + String(count + 1).padStart(2, '0') + '.pdf', bytes);
                     count++;
-                    setProgress(Math.round((i/total)*100));
+                    setProgress(Math.round((end / total) * 100));
+                    await new Promise(r => setTimeout(r, 0));
                 }
-                const content = await zip.generateAsync({type:"blob"});
+                if (isAborted()) return;
+                const content = await zip.generateAsync({ type: "blob" });
+                if (isAborted()) return;
                 setResultBlob(content);
-                setResultName(`${baseName}_split.zip`);
+                setResultName(baseName + '_split.zip');
                 setResultCount(count);
                 setStatus('complete');
             };
 
             const startProcessingConvert = async (file) => {
+                const currentSession = sessionIdRef.current;
+                const isAborted = () => cancelRef.current || sessionIdRef.current !== currentSession;
+
+                revokeImageUrls(generatedImagesRef.current);
                 setStatus('processing');
                 setProgress(0);
                 setStatusMessage(t.processing);
                 setGeneratedImages([]);
                 setResultBlob(null);
-                setGifStatus('idle'); setLongImageStatus('idle'); setPptxStatus('idle');
+                setGifStatus('idle');
+                setLongImageStatus('idle');
+                setPptxStatus('idle');
                 cancelRef.current = false;
 
+                let pdf = null;
+                const images = [];
                 try {
                     const arrayBuffer = await file.arrayBuffer();
-                    const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
-                    const totalPages = pdf.numPages;
-                    const images = [];
+                    if (isAborted()) return;
+                    pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+                    if (isAborted()) return;
+                    const pageTotal = pdf.numPages;
                     const zip = new JSZip();
                     const folder = zip.folder("images");
 
-                    for (let i = 1; i <= totalPages; i++) {
-                        if (cancelRef.current) break;
+                    for (let i = 1; i <= pageTotal; i++) {
+                        if (isAborted()) break;
                         const page = await pdf.getPage(i);
-                        const scale = 2.0; 
+                        if (isAborted()) break;
+                        const scale = 2.0;
                         const viewport = page.getViewport({ scale });
                         const canvas = document.createElement('canvas');
                         const context = canvas.getContext('2d');
                         canvas.height = viewport.height;
                         canvas.width = viewport.width;
                         await page.render({ canvasContext: context, viewport }).promise;
-                        
-                        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-                        const dataUrl = canvas.toDataURL('image/png');
-                        images.push({ id: i, dataUrl, width: viewport.width, height: viewport.height });
-                        folder.file(`slide_${String(i).padStart(2, '0')}.png`, blob);
-                        
-                        setProgress(Math.round((i / totalPages) * 100));
-                        await new Promise(r => setTimeout(r, 10)); 
+
+                        if (isAborted()) {
+                            releaseCanvas(canvas);
+                            break;
+                        }
+
+                        const blob = await new Promise((resolve, reject) => {
+                            canvas.toBlob((b) => {
+                                if (b) resolve(b);
+                                else reject(new Error('Failed to create image blob'));
+                            }, 'image/png');
+                        });
+                        releaseCanvas(canvas);
+
+                        if (isAborted()) break;
+
+                        const blobUrl = URL.createObjectURL(blob);
+                        images.push({ id: i, blob, blobUrl, width: viewport.width, height: viewport.height });
+                        folder.file('slide_' + String(i).padStart(2, '0') + '.png', blob);
+
+                        setProgress(Math.round((i / pageTotal) * 100));
+                        await new Promise(r => setTimeout(r, 10));
                     }
-                    if (cancelRef.current) { setStatus('idle'); setFiles([]); return; }
-                    setGeneratedImages(images);
+
+                    if (isAborted()) {
+                        revokeImageUrls(images);
+                        if (sessionIdRef.current === currentSession) {
+                            setStatus('idle');
+                            setFiles([]);
+                        }
+                        return;
+                    }
+
                     const content = await zip.generateAsync({ type: "blob" });
+                    if (isAborted()) {
+                        revokeImageUrls(images);
+                        if (sessionIdRef.current === currentSession) {
+                            setStatus('idle');
+                            setFiles([]);
+                        }
+                        return;
+                    }
+
+                    setGeneratedImages(images);
                     setResultBlob(content);
-                    setResultName(`${file.name.replace('.pdf', '')}_images.zip`);
+                    setResultName(file.name.replace(/\.pdf$/i, '') + '_images.zip');
                     setStatus('complete');
                 } catch (err) {
                     console.error(err);
+                    revokeImageUrls(images);
+                    if (isAborted()) return;
                     setErrorMsg(t.error);
                     setStatus('error');
+                } finally {
+                    if (pdf && typeof pdf.destroy === 'function') {
+                        try { await pdf.destroy(); } catch (e) {}
+                    }
                 }
             };
 
-            const downloadFile = () => { if(resultBlob) saveAs(resultBlob, resultName); };
+            const downloadFile = () => { if (resultBlob) saveAs(resultBlob, resultName); };
             const downloadFileLocal = (blob, filename) => saveAs(blob, filename);
-            const reset = () => { switchMode(mode); if(fileInputRef.current) fileInputRef.current.value = ''; };
-            const cancel = () => { cancelRef.current = true; setStatus('idle'); };
-            const getFileSizeMB = (size) => (size ? (size/(1024*1024)).toFixed(1) : '0.0');
+            const reset = () => { switchMode(mode); if (fileInputRef.current) fileInputRef.current.value = ''; };
+            const cancel = () => {
+                cancelRef.current = true;
+                setStatus('idle');
+                if (mode === 'convert') setFiles([]);
+            };
+            const handleBackFromError = () => {
+                setStatus('idle');
+                if (mode === 'convert') setFiles([]);
+            };
+            const getFileSizeMB = (size) => (size ? (size / (1024 * 1024)).toFixed(1) : '0.0');
 
             // --- Render Helpers ---
-            const getModeTitle = () => {
-                switch(mode) {
-                    case 'pro_merge': return t.title_pro;
-                    case 'simple_merge': return t.title_simple;
-                    case 'split': return t.title_split;
-                    case 'convert': return t.title_convert;
-                    default: return 'PDF All-in-One Pro';
-                }
-            };
-
             const getDropDesc = () => {
-                switch(mode) {
+                switch (mode) {
                     case 'pro_merge': return t.drop_desc_pro;
                     case 'simple_merge': return t.drop_desc_simple;
                     case 'split': return t.drop_desc_split;
@@ -1211,30 +1536,84 @@
                 }
             };
 
-            const TabBtn = ({ m, icon: Icon, label }) => (
-                <button onClick={() => switchMode(m)} className={`relative z-10 px-1 py-3 w-full min-w-0 rounded-xl text-[10px] md:text-sm font-bold transition-all duration-300 flex items-center justify-center gap-1 md:gap-2 leading-tight ${mode === m ? 'text-white' : 'text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-white'}`}>
-                    <Icon className="w-4 h-4 shrink-0" /> 
-                    <span className="text-center truncate">{label}</span>
-                </button>
-            );
+            const TabBtn = ({ m, icon: Icon, label }) => {
+                const btnClass =
+                    'relative z-10 px-1 py-3 w-full min-w-0 rounded-xl text-[10px] md:text-sm font-bold transition-all duration-300 flex items-center justify-center gap-1 md:gap-2 leading-tight ' +
+                    (mode === m ? 'text-white' : 'text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-white');
+                return (
+                    <button onClick={() => switchMode(m)} className={btnClass}>
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="text-center truncate">{label}</span>
+                    </button>
+                );
+            };
 
             const generateGif = async () => {
                 if (!window.GIF || generatedImages.length === 0) return;
                 setGifStatus('processing');
+                let workerUrl = null;
+                let fitCanvas = null;
                 try {
                     const workerResponse = await fetch('https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js');
+                    if (!workerResponse.ok) throw new Error('Failed to fetch GIF worker');
                     const workerBlob = await workerResponse.blob();
-                    const workerUrl = URL.createObjectURL(workerBlob);
-                    const gif = new window.GIF({ workers: 2, quality: 10, workerScript: workerUrl, width: generatedImages[0].width, height: generatedImages[0].height });
+                    workerUrl = URL.createObjectURL(workerBlob);
+
+                    // 1ページ目基準のサイズに収めつつ、縦横混在ページもアスペクト比維持で中央フィット描画
+                    const frameW = Math.round(generatedImages[0].width);
+                    const frameH = Math.round(generatedImages[0].height);
+                    const gif = new window.GIF({
+                        workers: 2,
+                        quality: 10,
+                        workerScript: workerUrl,
+                        width: frameW,
+                        height: frameH
+                    });
+
+                    fitCanvas = document.createElement('canvas');
+                    fitCanvas.width = frameW;
+                    fitCanvas.height = frameH;
+                    const fitCtx = fitCanvas.getContext('2d');
+
                     for (const imgData of generatedImages) {
-                        const img = new Image(); img.src = imgData.dataUrl;
-                        await new Promise(resolve => { img.complete ? resolve() : img.onload = resolve; });
-                        gif.addFrame(img, { delay: gifInterval * 1000 });
+                        const img = new Image();
+                        img.src = imgData.blobUrl;
+                        await new Promise((resolve, reject) => {
+                            if (img.complete && img.naturalWidth > 0) resolve();
+                            else {
+                                img.onload = resolve;
+                                img.onerror = reject;
+                            }
+                        });
+
+                        fitCtx.fillStyle = '#ffffff';
+                        fitCtx.fillRect(0, 0, frameW, frameH);
+                        const ratio = Math.min(frameW / imgData.width, frameH / imgData.height);
+                        const drawW = imgData.width * ratio;
+                        const drawH = imgData.height * ratio;
+                        const drawX = (frameW - drawW) / 2;
+                        const drawY = (frameH - drawH) / 2;
+                        fitCtx.drawImage(img, drawX, drawY, drawW, drawH);
+
+                        gif.addFrame(fitCanvas, { copy: true, delay: gifInterval * 1000 });
                     }
-                    gif.on('finished', (blob) => { downloadFileLocal(blob, 'animation.gif'); setGifStatus('complete'); URL.revokeObjectURL(workerUrl); });
+
+                    gif.on('finished', (blob) => {
+                        downloadFileLocal(blob, 'animation.gif');
+                        setGifStatus('complete');
+                        if (workerUrl) URL.revokeObjectURL(workerUrl);
+                        releaseCanvas(fitCanvas);
+                    });
                     gif.render();
-                } catch (e) { setGifStatus('error'); }
+                } catch (e) {
+                    console.error("GIF Error:", e);
+                    if (workerUrl) URL.revokeObjectURL(workerUrl);
+                    releaseCanvas(fitCanvas);
+                    setGifStatus('error');
+                    showToast(t.gif + ': ' + t.error, 'error');
+                }
             };
+
             const generatePptx = async () => {
                 if (!window.PptxGenJS || generatedImages.length === 0) return;
                 setPptxStatus('processing');
@@ -1242,46 +1621,130 @@
                     const pptx = new window.PptxGenJS();
                     const firstImg = generatedImages[0];
                     const ratio = firstImg.width / firstImg.height;
-                    if (Math.abs(ratio - 16/9) < 0.1) pptx.layout = 'LAYOUT_16x9';
-                    else if (Math.abs(ratio - 4/3) < 0.1) pptx.layout = 'LAYOUT_4x3';
-                    else { pptx.defineLayout({ name: 'CUSTOM', width: 10, height: 10 / ratio }); pptx.layout = 'CUSTOM'; }
+                    if (Math.abs(ratio - 16 / 9) < 0.1) pptx.layout = 'LAYOUT_16x9';
+                    else if (Math.abs(ratio - 4 / 3) < 0.1) pptx.layout = 'LAYOUT_4x3';
+                    else {
+                        pptx.defineLayout({ name: 'CUSTOM', width: 10, height: 10 / ratio });
+                        pptx.layout = 'CUSTOM';
+                    }
                     for (const imgData of generatedImages) {
                         const slide = pptx.addSlide();
-                        slide.addImage({ data: imgData.dataUrl, x: 0, y: 0, w: '100%', h: '100%' });
+                        const dataUrl = await blobToDataUrl(imgData.blob);
+                        slide.addImage({ data: dataUrl, x: 0, y: 0, w: '100%', h: '100%' });
                     }
                     await pptx.writeFile({ fileName: 'slides.pptx' });
                     setPptxStatus('complete');
-                } catch (e) { setPptxStatus('error'); }
+                } catch (e) {
+                    console.error("PPTX Error:", e);
+                    setPptxStatus('error');
+                    showToast(t.pptx + ': ' + t.error, 'error');
+                }
             };
+
             const generateLongImage = async () => {
                 if (generatedImages.length === 0) return;
                 setLongImageStatus('processing');
+                let canvas = null;
                 try {
-                    const maxWidth = Math.max(...generatedImages.map(img => img.width));
-                    const totalHeight = generatedImages.reduce((sum, img) => sum + img.height, 0);
-                    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
-                    canvas.width = maxWidth; canvas.height = totalHeight; ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width, canvas.height);
+                    const rawMaxWidth = Math.max(...generatedImages.map(img => img.width));
+                    const rawTotalHeight = generatedImages.reduce((sum, img) => sum + img.height, 0);
+
+                    // ブラウザのCanvasサイズ上限（16,384px付近・総面積）による白紙クラッシュを防止
+                    const MAX_CANVAS_DIM = 16000;
+                    const MAX_CANVAS_AREA = 64000000; // 約6,400万ピクセル安全域
+                    let scale = Math.min(1, MAX_CANVAS_DIM / rawMaxWidth, MAX_CANVAS_DIM / rawTotalHeight);
+                    if (rawMaxWidth * scale * rawTotalHeight * scale > MAX_CANVAS_AREA) {
+                        scale = Math.min(scale, Math.sqrt(MAX_CANVAS_AREA / (rawMaxWidth * rawTotalHeight)));
+                    }
+
+                    const finalWidth = Math.max(1, Math.floor(rawMaxWidth * scale));
+                    const finalHeight = Math.max(1, Math.floor(rawTotalHeight * scale));
+
+                    canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = finalWidth;
+                    canvas.height = finalHeight;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
                     let currentY = 0;
                     for (const imgData of generatedImages) {
-                        const img = new Image(); img.src = imgData.dataUrl;
-                        await new Promise(resolve => { img.complete ? resolve() : img.onload = resolve; });
-                        const x = (maxWidth - imgData.width) / 2;
-                        ctx.drawImage(img, x, currentY); currentY += imgData.height;
+                        const img = new Image();
+                        img.src = imgData.blobUrl;
+                        await new Promise((resolve, reject) => {
+                            if (img.complete && img.naturalWidth > 0) resolve();
+                            else {
+                                img.onload = resolve;
+                                img.onerror = reject;
+                            }
+                        });
+                        const drawW = imgData.width * scale;
+                        const drawH = imgData.height * scale;
+                        const x = (finalWidth - drawW) / 2;
+                        ctx.drawImage(img, x, currentY, drawW, drawH);
+                        currentY += drawH;
                     }
-                    canvas.toBlob(b => { if(b){ downloadFileLocal(b, 'long.png'); setLongImageStatus('complete'); } else setLongImageStatus('error'); }, 'image/png');
-                } catch(e) { setLongImageStatus('error'); }
+
+                    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                    releaseCanvas(canvas);
+                    if (blob) {
+                        downloadFileLocal(blob, 'long.png');
+                        setLongImageStatus('complete');
+                        if (scale < 1) {
+                            showToast(t.long_png_resized, 'info');
+                        }
+                    } else {
+                        setLongImageStatus('error');
+                        showToast(t.long_png + ': ' + t.error, 'error');
+                    }
+                } catch (e) {
+                    console.error("Long PNG Error:", e);
+                    releaseCanvas(canvas);
+                    setLongImageStatus('error');
+                    showToast(t.long_png + ': ' + t.error, 'error');
+                }
+            };
+
+            // Tab slider accurate positioning (4 equal slots inside p-1 padding)
+            const getTabSliderLeft = () => {
+                if (mode === 'pro_merge') return '4px';
+                if (mode === 'simple_merge') return 'calc(4px + (100% - 8px) * 0.25)';
+                if (mode === 'split') return 'calc(4px + (100% - 8px) * 0.5)';
+                return 'calc(4px + (100% - 8px) * 0.75)';
             };
 
             return (
-                <div className={`relative min-h-screen font-sans p-4 md:p-6 flex flex-col items-center justify-start md:justify-center safe-pb selection:bg-blue-500/30 selection:text-blue-600 dark:selection:text-blue-100`}>
-                    
+                <div className="relative min-h-screen font-sans p-4 md:p-6 flex flex-col items-center justify-start md:justify-center safe-pb selection:bg-blue-500/30 selection:text-blue-600 dark:selection:text-blue-100">
+
                     <input type="file" ref={fileInputRef} className="hidden" accept=".pdf" multiple={mode !== 'convert' && mode !== 'split'} onChange={handleFileSelect} />
+
+                    {/* Toast Notification Banner */}
+                    {toast && (
+                        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] w-[92%] max-w-md animate-fade-in-up">
+                            <div className={
+                                'flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border backdrop-blur-md text-xs md:text-sm font-bold ' +
+                                (toast.type === 'info'
+                                    ? 'bg-blue-600/95 border-blue-400/40 text-white'
+                                    : 'bg-red-600/95 border-red-400/40 text-white')
+                            }>
+                                <AlertTriangle className="w-4 h-4 shrink-0" />
+                                <span className="flex-1 leading-snug">{toast.message}</span>
+                                <button
+                                    onClick={() => setToast(null)}
+                                    className="p-1 rounded hover:bg-white/20 transition-colors shrink-0"
+                                    aria-label="Close"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Background */}
                     <div className="fixed inset-0 pointer-events-none overflow-hidden">
-                        <div className={`absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full blur-[100px] animate-aurora-1 opacity-50 dark:opacity-100 ${mode==='convert' ? 'bg-indigo-300/30 dark:bg-indigo-600/20' : mode==='simple_merge' ? 'bg-emerald-300/30 dark:bg-emerald-600/20' : mode==='split' ? 'bg-orange-300/30 dark:bg-orange-600/20' : 'bg-blue-300/30 dark:bg-blue-600/20'}`}></div>
-                        <div className={`absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full blur-[100px] animate-aurora-2 opacity-50 dark:opacity-100 ${mode==='convert' ? 'bg-cyan-300/30 dark:bg-cyan-600/20' : mode==='simple_merge' ? 'bg-teal-300/30 dark:bg-teal-600/20' : mode==='split' ? 'bg-rose-300/30 dark:bg-rose-600/20' : 'bg-indigo-300/30 dark:bg-indigo-600/20'}`}></div>
-                        <div className="absolute inset-0 opacity-[0.05] dark:opacity-[0.03] bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]"></div>
+                        <div className={'absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full blur-[100px] animate-aurora-1 opacity-50 dark:opacity-100 ' + (mode === 'convert' ? 'bg-indigo-300/30 dark:bg-indigo-600/20' : mode === 'simple_merge' ? 'bg-emerald-300/30 dark:bg-emerald-600/20' : mode === 'split' ? 'bg-orange-300/30 dark:bg-orange-600/20' : 'bg-blue-300/30 dark:bg-blue-600/20')}></div>
+                        <div className={'absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full blur-[100px] animate-aurora-2 opacity-50 dark:opacity-100 ' + (mode === 'convert' ? 'bg-cyan-300/30 dark:bg-cyan-600/20' : mode === 'simple_merge' ? 'bg-teal-300/30 dark:bg-teal-600/20' : mode === 'split' ? 'bg-rose-300/30 dark:bg-rose-600/20' : 'bg-indigo-300/30 dark:bg-indigo-600/20')}></div>
+                        <div className="absolute inset-0 opacity-60 dark:opacity-40 bg-procedural-dots"></div>
                     </div>
 
                     <div className="w-full max-w-6xl space-y-6 relative z-10 flex flex-col md:h-full md:max-h-[95vh]">
@@ -1289,8 +1752,8 @@
                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 shrink-0 relative">
                             <div className="text-center md:text-left space-y-2 flex-1">
                                 <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/60 dark:bg-white/5 border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-[0_0_15px_rgba(255,255,255,0.05)] backdrop-blur-md">
-                                    <Sparkles className={`w-3.5 h-3.5 ${mode==='convert' ? 'text-cyan-600 dark:text-cyan-300' : mode==='simple_merge' ? 'text-emerald-600 dark:text-emerald-300' : mode==='split' ? 'text-orange-600 dark:text-orange-300' : 'text-blue-600 dark:text-blue-300'}`} />
-                                    <span className={`text-[11px] uppercase tracking-[0.2em] font-bold ${mode==='convert' ? 'text-cyan-700 dark:text-cyan-300/90' : mode==='simple_merge' ? 'text-emerald-700 dark:text-emerald-300/90' : mode==='split' ? 'text-orange-700 dark:text-orange-300/90' : 'text-blue-700 dark:text-blue-300/90'}`}>PDF All-in-One Pro</span>
+                                    <Sparkles className={'w-3.5 h-3.5 ' + (mode === 'convert' ? 'text-cyan-600 dark:text-cyan-300' : mode === 'simple_merge' ? 'text-emerald-600 dark:text-emerald-300' : mode === 'split' ? 'text-orange-600 dark:text-orange-300' : 'text-blue-600 dark:text-blue-300')} />
+                                    <span className={'text-[11px] uppercase tracking-[0.2em] font-bold ' + (mode === 'convert' ? 'text-cyan-700 dark:text-cyan-300/90' : mode === 'simple_merge' ? 'text-emerald-700 dark:text-emerald-300/90' : mode === 'split' ? 'text-orange-700 dark:text-orange-300/90' : 'text-blue-700 dark:text-blue-300/90')}>PDF All-in-One Pro</span>
                                 </div>
                                 {status !== 'complete' && (
                                     <h1 className="text-2xl md:text-4xl font-extrabold tracking-tight text-slate-800 dark:text-white leading-tight drop-shadow-sm dark:drop-shadow-xl">
@@ -1306,7 +1769,7 @@
                             <div className="absolute top-0 right-0 md:relative flex items-center gap-2">
                                 {/* Language Dropdown */}
                                 <div className="relative">
-                                    <button onClick={() => setShowLangMenu(!showLangMenu)} className="p-2 rounded-full bg-white/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 transition-all shadow-sm">
+                                    <button onClick={() => setShowLangMenu(!showLangMenu)} className="p-2.5 rounded-full bg-white/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 transition-all shadow-sm" aria-label={t.lang_sel}>
                                         <Globe className="w-4 h-4" />
                                     </button>
                                     {showLangMenu && (
@@ -1314,10 +1777,10 @@
                                             <div className="fixed inset-0 z-40" onClick={() => setShowLangMenu(false)}></div>
                                             <div className="absolute right-0 top-full mt-2 w-32 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-100 dark:border-white/10 py-1 z-50 overflow-hidden">
                                                 {LANG_OPTIONS.map((opt) => (
-                                                    <button 
+                                                    <button
                                                         key={opt.code}
                                                         onClick={() => { setLang(opt.code); setShowLangMenu(false); }}
-                                                        className={`w-full text-left px-4 py-2 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-700 ${lang === opt.code ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'text-slate-600 dark:text-slate-300'}`}
+                                                        className={'w-full text-left px-4 py-2 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-700 ' + (lang === opt.code ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'text-slate-600 dark:text-slate-300')}
                                                     >
                                                         {opt.label}
                                                     </button>
@@ -1326,9 +1789,9 @@
                                         </>
                                     )}
                                 </div>
-                                
+
                                 {/* Theme Toggle */}
-                                <button onClick={toggleTheme} className="p-2 rounded-full bg-white/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 transition-all shadow-sm">
+                                <button onClick={toggleTheme} className="p-2.5 rounded-full bg-white/50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 transition-all shadow-sm" aria-label="Toggle Theme">
                                     {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                                 </button>
                             </div>
@@ -1337,14 +1800,14 @@
                         {/* Tabs */}
                         {status === 'idle' && (
                             <div className="flex justify-center shrink-0">
-                                <div className="bg-white/40 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-white/10 flex w-full max-w-3xl relative backdrop-blur-md shadow-sm px-4">
-                                    <div className={`absolute top-1 bottom-1 rounded-lg transition-all duration-300 ease-out shadow-md ${mode==='convert' ? 'bg-cyan-600' : mode==='simple_merge' ? 'bg-emerald-600' : mode==='split' ? 'bg-orange-500' : 'bg-blue-600'}`} 
-                                        style={{ 
-                                            width: 'calc(25% - 8px)', // 左右padding(4px*2)を考慮して25%幅に近づける
-                                            left: mode === 'pro_merge' ? '4px' : 
-                                                  mode === 'simple_merge' ? '25%' : 
-                                                  mode === 'split' ? '50%' : '75%' 
-                                        }}></div>
+                                <div className="bg-white/40 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-white/10 flex w-full max-w-3xl relative backdrop-blur-md shadow-sm">
+                                    <div
+                                        className={'absolute top-1 bottom-1 rounded-lg transition-all duration-300 ease-out shadow-md ' + (mode === 'convert' ? 'bg-cyan-600' : mode === 'simple_merge' ? 'bg-emerald-600' : mode === 'split' ? 'bg-orange-500' : 'bg-blue-600')}
+                                        style={{
+                                            width: 'calc((100% - 8px) / 4)',
+                                            left: getTabSliderLeft()
+                                        }}
+                                    ></div>
                                     <TabBtn m="pro_merge" icon={Layers} label={t.tab_pro} />
                                     <TabBtn m="simple_merge" icon={Merge} label={t.tab_simple} />
                                     <TabBtn m="split" icon={Scissors} label={t.tab_split} />
@@ -1354,11 +1817,12 @@
                         )}
 
                         {/* Main Card */}
-                        <div className={`flex-1 bg-white/80 dark:bg-white/5 backdrop-blur-2xl rounded-[2rem] shadow-xl dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.36)] border border-white/50 dark:border-white/10 flex flex-col relative transition-all duration-500 mb-4 md:mb-0 
-                            ${status==='complete' ? 'max-h-[90vh] overflow-y-auto overflow-x-hidden' : 'overflow-hidden'} 
-                            ${mode==='pro_merge' && files.length>0 ? 'min-h-[60vh]' : 'min-h-[300px]'}`}
-                        >
-                            
+                        <div className={
+                            'flex-1 bg-white/80 dark:bg-white/5 backdrop-blur-2xl rounded-[2rem] shadow-xl dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.36)] border border-white/50 dark:border-white/10 flex flex-col relative transition-all duration-500 mb-4 md:mb-0 ' +
+                            (status === 'complete' ? 'max-h-[90vh] overflow-y-auto overflow-x-hidden ' : 'overflow-hidden ') +
+                            (mode === 'pro_merge' && files.length > 0 ? 'min-h-[60vh]' : 'min-h-[300px]')
+                        }>
+
                             {/* Pro Merge Editor UI */}
                             {mode === 'pro_merge' && pageItems.length > 0 && status === 'idle' && (
                                 <div className="flex flex-col h-full absolute inset-0">
@@ -1366,22 +1830,22 @@
                                     <div className="bg-slate-50/80 dark:bg-slate-900/40 border-b border-slate-200 dark:border-white/5 p-3 flex flex-wrap gap-2 justify-between items-center shrink-0">
                                         <div className="flex items-center gap-2 md:gap-4">
                                             <div className="text-xs text-slate-500 dark:text-slate-400 font-mono bg-slate-200 dark:bg-black/20 px-2 py-1 rounded">
-                                                {pageItems.filter(p=>!p.deleted).length}p
+                                                {activePageCount}p
                                             </div>
                                             <div className="hidden md:flex text-[10px] text-slate-500 gap-3">
                                                 <span className="flex items-center gap-1"><GripVertical className="w-3 h-3"/> {t.move}</span>
                                                 <span className="flex items-center gap-1"><RotateCw className="w-3 h-3"/> {t.rotate}</span>
                                             </div>
                                         </div>
-                                        
+
                                         <div className="flex items-center gap-2 ml-auto">
                                             {/* Page Number Settings Button */}
-                                            <button 
+                                            <button
                                                 onClick={() => {
-                                                    setAddPageNumbers(true); 
+                                                    setAddPageNumbers(true);
                                                     setShowPageSettings(!showPageSettings);
-                                                }} 
-                                                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all ${addPageNumbers ? 'bg-slate-200 dark:bg-slate-700 border-blue-500/50 text-blue-600 dark:text-blue-300' : 'bg-white dark:bg-slate-800/50 border-slate-200 dark:border-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}
+                                                }}
+                                                className={'flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all ' + (addPageNumbers ? 'bg-slate-200 dark:bg-slate-700 border-blue-500/50 text-blue-600 dark:text-blue-300' : 'bg-white dark:bg-slate-800/50 border-slate-200 dark:border-white/5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700')}
                                                 title={t.page_num_btn}
                                             >
                                                 <Hash className="w-4 h-4" />
@@ -1392,103 +1856,126 @@
                                             <button onClick={triggerFileSelect} className="text-xs bg-slate-600 hover:bg-slate-500 dark:bg-slate-700 dark:hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1 shadow-sm">
                                                 <Plus className="w-3 h-3" /> {t.add_files}
                                             </button>
-                                            <button onClick={startProcessing} className="text-xs bg-blue-600 hover:bg-blue-500 text-white font-bold px-4 py-1.5 rounded-lg shadow-lg shadow-blue-500/20 dark:shadow-blue-900/20 transition-all flex items-center gap-1">
+                                            <button
+                                                onClick={startProcessing}
+                                                disabled={activePageCount === 0}
+                                                className="text-xs bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold px-4 py-1.5 rounded-lg shadow-lg shadow-blue-500/20 dark:shadow-blue-900/20 transition-all flex items-center gap-1"
+                                            >
                                                 <Download className="w-3 h-3" /> {t.save}
                                             </button>
                                         </div>
                                     </div>
-                                    
-                                    {/* Page Number Settings Panel */}
-                                    {showPageSettings && (
-                                        <div className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-white/10 p-4 animate-fade-in-up shrink-0 shadow-xl z-20">
-                                            <div className="flex justify-between items-center mb-3">
-                                                <div className="flex items-center gap-3">
-                                                    <h3 className="text-sm font-bold text-slate-700 dark:text-white flex items-center gap-2"><Hash className="w-4 h-4 text-blue-500 dark:text-blue-400"/> {t.page_num_title}</h3>
-                                                    <div className="flex items-center gap-2 bg-slate-200 dark:bg-black/20 px-2 py-1 rounded-lg">
-                                                        <label htmlFor="page-num-toggle" className="text-[10px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">{t.enable}</label>
-                                                        <div className="relative inline-block w-8 h-4 align-middle select-none transition duration-200 ease-in">
-                                                            <input type="checkbox" name="page-num-toggle" id="page-num-toggle" checked={addPageNumbers} onChange={(e) => setAddPageNumbers(e.target.checked)} className="toggle-checkbox absolute block w-4 h-4 rounded-full bg-white border-4 appearance-none cursor-pointer transition-all duration-300 ease-in-out"/>
-                                                            <label htmlFor="page-num-toggle" className={`toggle-label block overflow-hidden h-4 rounded-full cursor-pointer transition-colors duration-300 ${addPageNumbers ? 'bg-blue-600' : 'bg-slate-400 dark:bg-slate-700'}`}></label>
+
+                                    {/* Grid Area Wrapper (Overlay Page Settings for Mobile Usability) */}
+                                    <div className="relative flex-1 min-h-0 overflow-hidden">
+                                        {/* Page Number Settings Panel (Overlay) */}
+                                        {showPageSettings && (
+                                            <div className="absolute inset-x-0 top-0 max-h-full overflow-y-auto bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-md border-b border-slate-200 dark:border-white/10 p-4 animate-fade-in-up shadow-2xl z-30">
+                                                <div className="flex justify-between items-center mb-3">
+                                                    <div className="flex items-center gap-3">
+                                                        <h3 className="text-sm font-bold text-slate-700 dark:text-white flex items-center gap-2"><Hash className="w-4 h-4 text-blue-500 dark:text-blue-400"/> {t.page_num_title}</h3>
+                                                        <div className="flex items-center gap-2 bg-slate-200 dark:bg-black/20 px-2 py-1 rounded-lg">
+                                                            <label htmlFor="page-num-toggle" className="text-[10px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">{t.enable}</label>
+                                                            <div className="relative inline-block w-8 h-4 align-middle select-none transition duration-200 ease-in">
+                                                                <input type="checkbox" name="page-num-toggle" id="page-num-toggle" checked={addPageNumbers} onChange={(e) => setAddPageNumbers(e.target.checked)} className="toggle-checkbox absolute block w-4 h-4 rounded-full bg-white border-4 appearance-none cursor-pointer transition-all duration-300 ease-in-out"/>
+                                                                <label htmlFor="page-num-toggle" className={'toggle-label block overflow-hidden h-4 rounded-full cursor-pointer transition-colors duration-300 ' + (addPageNumbers ? 'bg-blue-600' : 'bg-slate-400 dark:bg-slate-700')}></label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <button onClick={() => setShowPageSettings(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/10 transition-colors" aria-label="Close"><X className="w-4 h-4"/></button>
+                                                </div>
+
+                                                <div className={'grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4 transition-opacity duration-300 ' + (!addPageNumbers ? 'opacity-50 pointer-events-none' : 'opacity-100')}>
+                                                    <div className="flex flex-col gap-1">
+                                                        <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.format}</label>
+                                                        <select value={pageNumFormat} onChange={(e) => setPageNumFormat(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none">
+                                                            <option value="simple">1</option>
+                                                            <option value="hyphen">- 1 -</option>
+                                                            <option value="slash_total">1 / 10</option>
+                                                            <option value="p_slash_total">1p / 10p</option>
+                                                        </select>
+                                                    </div>
+                                                    <div className="flex flex-col gap-1">
+                                                        <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.size}</label>
+                                                        <select value={pageNumFontSize} onChange={(e) => setPageNumFontSize(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none">
+                                                            <option value="small">{t.font_sm}</option>
+                                                            <option value="medium">{t.font_md}</option>
+                                                            <option value="large">{t.font_lg}</option>
+                                                        </select>
+                                                    </div>
+                                                    <div className="flex flex-col gap-1">
+                                                        <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.start_page}</label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            value={pageNumStartPage}
+                                                            onChange={(e) => setPageNumStartPage(e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                                            onBlur={() => { if (!pageNumStartPage || Number(pageNumStartPage) < 1) setPageNumStartPage(1); }}
+                                                            className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none"
+                                                        />
+                                                    </div>
+                                                    <div className="flex flex-col gap-1">
+                                                        <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.start_num}</label>
+                                                        <input
+                                                            type="number"
+                                                            min="1"
+                                                            value={pageNumStartNum}
+                                                            onChange={(e) => setPageNumStartNum(e.target.value === '' ? '' : Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                                            onBlur={() => { if (!pageNumStartNum || Number(pageNumStartNum) < 1) setPageNumStartNum(1); }}
+                                                            className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none"
+                                                        />
+                                                    </div>
+                                                    <div className="flex flex-col gap-1 col-span-2 md:col-span-1">
+                                                        <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.position}</label>
+                                                        <div className="flex gap-2">
+                                                            <select value={pageNumPosV} onChange={(e) => setPageNumPosV(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none flex-1">
+                                                                <option value="top">{t.pos_top}</option>
+                                                                <option value="top_edge">{t.pos_top_edge}</option>
+                                                                <option value="bottom">{t.pos_btm}</option>
+                                                                <option value="bottom_edge">{t.pos_btm_edge}</option>
+                                                            </select>
+                                                            <select value={pageNumPosH} onChange={(e) => setPageNumPosH(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none flex-1">
+                                                                <option value="left">{t.pos_left}</option>
+                                                                <option value="center">{t.pos_center}</option>
+                                                                <option value="right">{t.pos_right}</option>
+                                                            </select>
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <button onClick={() => setShowPageSettings(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white"><X className="w-4 h-4"/></button>
-                                            </div>
-                                            
-                                            <div className={`grid grid-cols-2 md:grid-cols-5 gap-4 transition-opacity duration-300 ${!addPageNumbers ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
-                                                <div className="flex flex-col gap-1">
-                                                    <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.format}</label>
-                                                    <select value={pageNumFormat} onChange={(e) => setPageNumFormat(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none">
-                                                        <option value="simple">1</option>
-                                                        <option value="hyphen">- 1 -</option>
-                                                        <option value="slash_total">1 / 10</option>
-                                                        <option value="p_slash_total">1p / 10p</option>
-                                                    </select>
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.size}</label>
-                                                    <select value={pageNumFontSize} onChange={(e) => setPageNumFontSize(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none">
-                                                        <option value="small">{t.font_sm}</option>
-                                                        <option value="medium">{t.font_md}</option>
-                                                        <option value="large">{t.font_lg}</option>
-                                                    </select>
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.start_page}</label>
-                                                    <input type="number" min="1" value={pageNumStartPage} onChange={(e) => setPageNumStartPage(Number(e.target.value))} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none" />
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.start_num}</label>
-                                                    <input type="number" min="1" value={pageNumStartNum} onChange={(e) => setPageNumStartNum(Number(e.target.value))} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none" />
-                                                </div>
-                                                <div className="flex flex-col gap-1">
-                                                    <label className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t.position}</label>
-                                                    <div className="flex gap-2">
-                                                        <select value={pageNumPosV} onChange={(e) => setPageNumPosV(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none flex-1">
-                                                            <option value="top">{t.pos_top}</option>
-                                                            <option value="top_edge">{t.pos_top_edge}</option>
-                                                            <option value="bottom">{t.pos_btm}</option>
-                                                            <option value="bottom_edge">{t.pos_btm_edge}</option>
-                                                        </select>
-                                                        <select value={pageNumPosH} onChange={(e) => setPageNumPosH(e.target.value)} className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 text-xs rounded p-1.5 text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none flex-1">
-                                                            <option value="left">{t.pos_left}</option>
-                                                            <option value="center">{t.pos_center}</option>
-                                                            <option value="right">{t.pos_right}</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Grid Area */}
-                                    <div className="flex-1 overflow-y-auto p-2 md:p-4 bg-slate-50 dark:bg-slate-900/20 scroll-smooth">
-                                        {isParsing && (
-                                            <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-100/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-b-[2rem]">
-                                                <Loader2 className="w-8 h-8 text-blue-500 dark:text-blue-400 animate-spin mb-2" />
-                                                <p className="text-sm font-bold text-slate-700 dark:text-white">Loading...</p>
                                             </div>
                                         )}
-                                        <div className="preview-grid pb-20">
-                                            {pageItems.map((item, index) => (
-                                                <DraggableThumbnail 
-                                                    key={item.id}
-                                                    pageItem={item}
-                                                    index={index}
-                                                    onRotate={toggleRotate}
-                                                    onDelete={toggleDelete}
-                                                    onDragStart={onDragStart}
-                                                    onDragEnter={onDragEnter}
-                                                    onDragEnd={onDragEnd}
-                                                    t={t}
-                                                />
-                                            ))}
-                                            <button onClick={triggerFileSelect} className="flex flex-col items-center justify-center min-h-[150px] border-2 border-dashed border-slate-300 dark:border-white/10 rounded-lg text-slate-400 dark:text-slate-500 hover:text-blue-500 dark:hover:text-blue-300 hover:border-blue-400 dark:hover:border-blue-500/30 hover:bg-slate-100 dark:hover:bg-white/5 transition-all gap-2 group">
-                                                <div className="p-3 bg-slate-200 dark:bg-slate-800/50 rounded-full group-hover:bg-blue-500 group-hover:text-white transition-colors">
-                                                    <Plus className="w-6 h-6" />
+
+                                        {/* Grid Area */}
+                                        <div className="h-full overflow-y-auto p-2 md:p-4 bg-slate-50 dark:bg-slate-900/20 scroll-smooth">
+                                            {isParsing && (
+                                                <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-slate-100/80 dark:bg-slate-900/80 backdrop-blur-sm rounded-b-[2rem]">
+                                                    <Loader2 className="w-8 h-8 text-blue-500 dark:text-blue-400 animate-spin mb-2" />
+                                                    <p className="text-sm font-bold text-slate-700 dark:text-white">Loading...</p>
                                                 </div>
-                                                <span className="text-xs font-bold">{t.add_files}</span>
-                                            </button>
+                                            )}
+                                            <div className="preview-grid pb-20">
+                                                {pageItems.map((item, index) => (
+                                                    <DraggableThumbnail
+                                                        key={item.id}
+                                                        pageItem={item}
+                                                        index={index}
+                                                        totalCount={pageItems.length}
+                                                        onRotate={toggleRotate}
+                                                        onDelete={toggleDelete}
+                                                        onMove={movePageItem}
+                                                        onDragStart={onDragStart}
+                                                        onDragEnter={onDragEnter}
+                                                        onDragEnd={onDragEnd}
+                                                        t={t}
+                                                    />
+                                                ))}
+                                                <button onClick={triggerFileSelect} className="flex flex-col items-center justify-center min-h-[150px] border-2 border-dashed border-slate-300 dark:border-white/10 rounded-lg text-slate-400 dark:text-slate-500 hover:text-blue-500 dark:hover:text-blue-300 hover:border-blue-400 dark:hover:border-blue-500/30 hover:bg-slate-100 dark:hover:bg-white/5 transition-all gap-2 group">
+                                                    <div className="p-3 bg-slate-200 dark:bg-slate-800/50 rounded-full group-hover:bg-blue-500 group-hover:text-white transition-colors">
+                                                        <Plus className="w-6 h-6" />
+                                                    </div>
+                                                    <span className="text-xs font-bold">{t.add_files}</span>
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1496,11 +1983,11 @@
 
                             {/* Drop Zone (Initial or Add) */}
                             {((status === 'idle' && files.length === 0 && pageItems.length === 0)) && (
-                                <div 
+                                <div
                                     onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} onClick={triggerFileSelect}
-                                    className={`flex-1 flex flex-col items-center justify-center p-8 md:p-12 text-center cursor-pointer group transition-all duration-300 ${isDragging ? 'bg-blue-50 dark:bg-blue-500/10' : 'hover:bg-slate-50 dark:hover:bg-white/5'}`}
+                                    className={'flex-1 flex flex-col items-center justify-center p-8 md:p-12 text-center cursor-pointer group transition-all duration-300 ' + (isDragging ? 'bg-blue-50 dark:bg-blue-500/10' : 'hover:bg-slate-50 dark:hover:bg-white/5')}
                                 >
-                                    <div className={`w-16 h-16 md:w-20 md:h-20 mb-6 rounded-3xl flex items-center justify-center border border-slate-200 dark:border-white/10 transition-all duration-500 shadow-sm ${isDragging ? 'bg-blue-500 text-white scale-110 rotate-3' : 'bg-slate-100 dark:bg-slate-800/50 text-slate-400 dark:text-slate-300 group-hover:scale-105'}`}>
+                                    <div className={'w-16 h-16 md:w-20 md:h-20 mb-6 rounded-3xl flex items-center justify-center border border-slate-200 dark:border-white/10 transition-all duration-500 shadow-sm ' + (isDragging ? 'bg-blue-500 text-white scale-110 rotate-3' : 'bg-slate-100 dark:bg-slate-800/50 text-slate-400 dark:text-slate-300 group-hover:scale-105')}>
                                         {mode === 'pro_merge' ? <Layers className="w-8 h-8 md:w-10 md:h-10" /> : mode === 'simple_merge' ? <Merge className="w-8 h-8 md:w-10 md:h-10" /> : mode === 'split' ? <Scissors className="w-8 h-8 md:w-10 md:h-10" /> : <Images className="w-8 h-8 md:w-10 md:h-10" />}
                                     </div>
                                     <p className="text-lg md:text-xl font-bold text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-white transition-colors">{t.drop_title}</p>
@@ -1511,29 +1998,29 @@
                                 </div>
                             )}
 
-                             {/* Standard List UI (Simple Merge / Split / Convert) - Only if files selected */}
-                             {status === 'idle' && files.length > 0 && mode !== 'pro_merge' && (
+                            {/* Standard List UI (Simple Merge / Split) - Excluded in Convert mode to prevent dead-end UI */}
+                            {status === 'idle' && files.length > 0 && mode !== 'pro_merge' && mode !== 'convert' && (
                                 <div className="flex-1 p-4 md:p-6 flex flex-col min-h-0">
-                                     {/* Split Settings */}
+                                    {/* Split Settings */}
                                     {mode === 'split' && (
                                         <div className="flex justify-center mb-4 shrink-0">
                                             <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-2 rounded-lg border border-slate-200 dark:border-white/10 shadow-sm">
                                                 <span className="text-xs font-bold px-2 text-slate-600 dark:text-slate-300">{t.split_unit}:</span>
-                                                <input 
-                                                    type="number" min="1" 
+                                                <input
+                                                    type="number" min="1"
                                                     max={totalPages > 0 ? totalPages : undefined}
-                                                    value={splitCount} 
+                                                    value={splitCount}
                                                     onChange={(e) => {
-                                                        let val = parseInt(e.target.value);
-                                                        if (isNaN(val)) val = 1;
+                                                        let val = parseInt(e.target.value, 10);
+                                                        if (isNaN(val) || val < 1) val = 1;
                                                         if (totalPages > 0 && val > totalPages) val = totalPages;
                                                         setSplitCount(val);
                                                     }}
-                                                    className="bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 text-sm rounded px-2 py-1 w-16 text-center focus:outline-none border border-slate-300 dark:border-transparent" 
+                                                    className="bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 text-sm rounded px-2 py-1 w-16 text-center focus:outline-none border border-slate-300 dark:border-transparent"
                                                 />
                                                 <span className="text-xs text-slate-500 px-2">
-                                                    / {totalPages}p 
-                                                    {totalPages > 0 && splitCount > 0 && ` (~${Math.ceil(totalPages/splitCount)} ${t.split_suffix})`}
+                                                    / {totalPages}p
+                                                    {totalPages > 0 && splitCount > 0 ? (' (~' + Math.ceil(totalPages / splitCount) + ' ' + t.split_suffix + ')') : ''}
                                                 </span>
                                             </div>
                                         </div>
@@ -1548,17 +2035,17 @@
                                                 <span className="text-[10px] text-slate-500 shrink-0">{getFileSizeMB(f.size)} MB</span>
                                                 {mode === 'simple_merge' && (
                                                     <div className="flex gap-1 shrink-0">
-                                                        <button onClick={(e)=>{e.stopPropagation();moveFile(i,'up')}} disabled={i===0} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded disabled:opacity-30 text-slate-500"><ArrowUp className="w-3 h-3"/></button>
-                                                        <button onClick={(e)=>{e.stopPropagation();moveFile(i,'down')}} disabled={i===files.length-1} className="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded disabled:opacity-30 text-slate-500"><ArrowDown className="w-3 h-3"/></button>
+                                                        <button onClick={(e) => { e.stopPropagation(); moveFile(i, 'up'); }} disabled={i === 0} className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded disabled:opacity-30 text-slate-500"><ArrowUp className="w-3.5 h-3.5"/></button>
+                                                        <button onClick={(e) => { e.stopPropagation(); moveFile(i, 'down'); }} disabled={i === files.length - 1} className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded disabled:opacity-30 text-slate-500"><ArrowDown className="w-3.5 h-3.5"/></button>
                                                     </div>
                                                 )}
-                                                <button onClick={(e)=>{e.stopPropagation();removeFile(i)}} className="p-2 hover:bg-red-100 dark:hover:bg-red-500/20 text-slate-400 hover:text-red-500 dark:hover:text-red-400 rounded-lg transition-colors shrink-0"><Trash2 className="w-4 h-4"/></button>
+                                                <button onClick={(e) => { e.stopPropagation(); removeFile(i); }} className="p-2 hover:bg-red-100 dark:hover:bg-red-500/20 text-slate-400 hover:text-red-500 dark:hover:text-red-400 rounded-lg transition-colors shrink-0"><Trash2 className="w-4 h-4"/></button>
                                             </div>
                                         ))}
 
                                         {/* Simple Merge Add Button - Inside scroll area */}
                                         {mode === 'simple_merge' && (
-                                            <div 
+                                            <div
                                                 onClick={triggerFileSelect}
                                                 onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}
                                                 className="mt-2 p-4 border-2 border-dashed border-slate-300 dark:border-white/10 rounded-xl flex items-center justify-center gap-2 text-slate-500 hover:text-blue-500 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5 hover:border-blue-400 dark:hover:border-white/20 transition-all cursor-pointer touch-manipulation"
@@ -1572,11 +2059,11 @@
                                     {/* Action Button - Fixed at bottom */}
                                     <div className="mt-4 pt-2 shrink-0">
                                         <button onClick={startProcessing} className="w-full py-3 md:py-4 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl shadow-lg transition-all transform hover:-translate-y-0.5 active:scale-95">
-                                            {mode === 'split' ? t.exec_split : `${t.exec_merge} (${files.length})`}
+                                            {mode === 'split' ? t.exec_split : (t.exec_merge + ' (' + files.length + ')')}
                                         </button>
                                     </div>
                                 </div>
-                             )}
+                            )}
 
                             {/* Processing View */}
                             {status === 'processing' && (
@@ -1584,7 +2071,7 @@
                                     <div className="relative w-24 h-24 mb-8">
                                         <svg className="w-full h-full rotate-[-90deg]" viewBox="0 0 100 100">
                                             <circle className="text-slate-200 dark:text-slate-800/50 stroke-current" strokeWidth="4" cx="50" cy="50" r="46" fill="transparent"></circle>
-                                            <circle className={`${mode==='convert' ? 'text-cyan-500 dark:text-cyan-400' : 'text-blue-500 dark:text-blue-400'} stroke-current transition-all duration-300`} strokeWidth="4" strokeLinecap="round" cx="50" cy="50" r="46" fill="transparent" strokeDasharray={`${289.02 * (progress / 100)} 289.02`}></circle>
+                                            <circle className={(mode === 'convert' ? 'text-cyan-500 dark:text-cyan-400' : 'text-blue-500 dark:text-blue-400') + ' stroke-current transition-all duration-300'} strokeWidth="4" strokeLinecap="round" cx="50" cy="50" r="46" fill="transparent" strokeDasharray={(289.02 * (progress / 100)) + ' 289.02'}></circle>
                                         </svg>
                                         <div className="absolute inset-0 flex items-center justify-center"><span className="text-2xl font-bold text-slate-700 dark:text-white">{progress}%</span></div>
                                     </div>
@@ -1596,7 +2083,7 @@
                             {/* Complete View */}
                             {status === 'complete' && (
                                 <div className="flex-1 flex flex-col items-center justify-center p-6 md:p-8 w-full max-w-2xl mx-auto animate-fade-in-up">
-                                    
+
                                     {mode === 'convert' ? (
                                         <div className="w-full">
                                             <div className="text-center mb-6">
@@ -1630,13 +2117,19 @@
                                                 </button>
 
                                                 {/* PPTX */}
-                                                <button onClick={generatePptx} disabled={pptxStatus === 'processing'} className="group relative p-4 md:p-6 bg-slate-50 dark:bg-slate-800/40 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-[1.5rem] hover:bg-white dark:hover:bg-slate-700/60 hover:border-orange-400/50 dark:hover:border-orange-500/30 transition-all duration-300 text-left overflow-hidden shadow-md dark:shadow-lg disabled:opacity-50">
+                                                <button onClick={generatePptx} disabled={pptxStatus === 'processing'} className={'group relative p-4 md:p-6 bg-slate-50 dark:bg-slate-800/40 backdrop-blur-xl border rounded-[1.5rem] hover:bg-white dark:hover:bg-slate-700/60 hover:border-orange-400/50 dark:hover:border-orange-500/30 transition-all duration-300 text-left overflow-hidden shadow-md dark:shadow-lg disabled:opacity-50 ' + (pptxStatus === 'error' ? 'border-red-400 dark:border-red-500/60' : 'border-slate-200 dark:border-white/10')}>
                                                     <div className="flex flex-col h-full justify-between relative z-10 gap-4">
                                                         <div className="flex justify-between items-start">
                                                             <div className="p-2 bg-orange-100 dark:bg-orange-500/20 rounded-lg text-orange-600 dark:text-orange-300 border border-orange-200 dark:border-orange-500/20">
                                                                 {pptxStatus === 'processing' ? <Loader2 className="w-5 h-5 animate-spin" /> : <Presentation className="w-5 h-5" />}
                                                             </div>
-                                                            {pptxStatus === 'complete' ? <div className="text-emerald-500 dark:text-emerald-400 p-1"><CheckCircle2 className="w-5 h-5" /></div> : <div className="bg-slate-200 dark:bg-white/5 p-1.5 rounded-full"><Download className="w-4 h-4 text-slate-500" /></div>}
+                                                            {pptxStatus === 'complete' ? (
+                                                                <div className="text-emerald-500 dark:text-emerald-400 p-1"><CheckCircle2 className="w-5 h-5" /></div>
+                                                            ) : pptxStatus === 'error' ? (
+                                                                <div className="text-red-500 dark:text-red-400 p-1 flex items-center gap-1 text-[10px] font-bold"><AlertTriangle className="w-4 h-4" /> ERR</div>
+                                                            ) : (
+                                                                <div className="bg-slate-200 dark:bg-white/5 p-1.5 rounded-full"><Download className="w-4 h-4 text-slate-500" /></div>
+                                                            )}
                                                         </div>
                                                         <div>
                                                             <h4 className="text-base md:text-lg font-bold text-slate-800 dark:text-white mb-0.5">{t.pptx}</h4>
@@ -1648,13 +2141,16 @@
                                                 {/* GIF & Long PNG Container - Vertical on Mobile */}
                                                 <div className="flex flex-col gap-4">
                                                     {/* GIF */}
-                                                    <div className="p-4 bg-slate-50 dark:bg-slate-800/40 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-[1.5rem] flex items-center justify-between shadow-md dark:shadow-none">
+                                                    <div className={'p-4 bg-slate-50 dark:bg-slate-800/40 backdrop-blur-xl border rounded-[1.5rem] flex items-center justify-between shadow-md dark:shadow-none ' + (gifStatus === 'error' ? 'border-red-400 dark:border-red-500/60' : 'border-slate-200 dark:border-white/10')}>
                                                         <div className="flex items-center gap-3">
                                                             <div className="p-2 bg-fuchsia-100 dark:bg-fuchsia-500/20 rounded-lg text-fuchsia-600 dark:text-fuchsia-300 border border-fuchsia-200 dark:border-fuchsia-500/20">
                                                                 {gifStatus === 'processing' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Film className="w-4 h-4" />}
                                                             </div>
                                                             <div className="flex flex-col">
-                                                                <h4 className="text-sm font-bold text-slate-800 dark:text-white">{t.gif}</h4>
+                                                                <h4 className="text-sm font-bold text-slate-800 dark:text-white flex items-center gap-1.5">
+                                                                    {t.gif}
+                                                                    {gifStatus === 'error' && <AlertTriangle className="w-3.5 h-3.5 text-red-500" />}
+                                                                </h4>
                                                                 <select value={gifInterval} onChange={(e) => setGifInterval(Number(e.target.value))} disabled={gifStatus === 'processing'} className="text-[10px] bg-white dark:bg-black/30 border border-slate-300 dark:border-white/10 rounded mt-1 text-slate-600 dark:text-slate-300 w-fit">
                                                                     <option value={0.5}>0.5s</option><option value={1.0}>1.0s</option><option value={2.0}>2.0s</option>
                                                                     <option value={3.0}>3.0s</option><option value={5.0}>5.0s</option>
@@ -1663,12 +2159,12 @@
                                                             </div>
                                                         </div>
                                                         <button onClick={generateGif} disabled={gifStatus === 'processing'} className="text-[10px] font-bold bg-white dark:bg-white/5 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/5 px-3 py-2 rounded-full hover:bg-fuchsia-500 hover:text-white transition-all">
-                                                            {gifStatus === 'complete' ? 'RETRY' : 'CREATE'}
+                                                            {gifStatus === 'complete' || gifStatus === 'error' ? 'RETRY' : 'CREATE'}
                                                         </button>
                                                     </div>
 
                                                     {/* Long PNG */}
-                                                    <button onClick={generateLongImage} disabled={longImageStatus === 'processing'} className="p-4 bg-slate-50 dark:bg-slate-800/40 backdrop-blur-xl border border-slate-200 dark:border-white/10 rounded-[1.5rem] flex items-center justify-between text-left disabled:opacity-50 shadow-md dark:shadow-none hover:bg-white dark:hover:bg-slate-800 transition-colors">
+                                                    <button onClick={generateLongImage} disabled={longImageStatus === 'processing'} className={'p-4 bg-slate-50 dark:bg-slate-800/40 backdrop-blur-xl border rounded-[1.5rem] flex items-center justify-between text-left disabled:opacity-50 shadow-md dark:shadow-none hover:bg-white dark:hover:bg-slate-800 transition-colors ' + (longImageStatus === 'error' ? 'border-red-400 dark:border-red-500/60' : 'border-slate-200 dark:border-white/10')}>
                                                         <div className="flex items-center gap-3">
                                                             <div className="p-2 bg-blue-100 dark:bg-blue-500/20 rounded-lg text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-500/20">
                                                                 {longImageStatus === 'processing' ? <Loader2 className="w-4 h-4 animate-spin" /> : <ScrollText className="w-4 h-4" />}
@@ -1679,7 +2175,13 @@
                                                             </div>
                                                         </div>
                                                         <div>
-                                                            {longImageStatus === 'complete' ? <div className="text-emerald-500 dark:text-emerald-400"><CheckCircle2 className="w-5 h-5" /></div> : <div className="bg-slate-200 dark:bg-white/5 p-1.5 rounded-full"><Download className="w-4 h-4 text-slate-500" /></div>}
+                                                            {longImageStatus === 'complete' ? (
+                                                                <div className="text-emerald-500 dark:text-emerald-400"><CheckCircle2 className="w-5 h-5" /></div>
+                                                            ) : longImageStatus === 'error' ? (
+                                                                <div className="text-red-500 dark:text-red-400 flex items-center gap-1 text-[10px] font-bold"><AlertTriangle className="w-4 h-4" /> ERR</div>
+                                                            ) : (
+                                                                <div className="bg-slate-200 dark:bg-white/5 p-1.5 rounded-full"><Download className="w-4 h-4 text-slate-500" /></div>
+                                                            )}
                                                         </div>
                                                     </button>
                                                 </div>
@@ -1691,7 +2193,7 @@
                                             <div className="w-16 h-16 bg-blue-100 dark:bg-blue-500/20 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-400 mb-6 border border-blue-200 dark:border-blue-500/20 shadow-lg mx-auto"><CheckCircle2 className="w-8 h-8"/></div>
                                             <h2 className="text-2xl font-bold text-slate-800 dark:text-white mb-2">{t.complete}</h2>
                                             <p className="text-slate-500 dark:text-slate-400 mb-8 text-sm">
-                                                {mode === 'split' ? `${resultCount} ${t.generated_files}` : t.process_success}
+                                                {mode === 'split' ? (resultCount + ' ' + t.generated_files) : t.process_success}
                                             </p>
                                             <div className="w-full bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 border border-slate-200 dark:border-white/5 mb-8 flex items-center gap-4 text-left shadow-sm">
                                                 <div className="p-3 bg-slate-200 dark:bg-slate-800 rounded-lg text-blue-500 dark:text-blue-400"><FileIcon className="w-6 h-6"/></div>
@@ -1707,18 +2209,18 @@
                                 </div>
                             )}
 
-                             {/* Error View */}
-                             {status === 'error' && (
+                            {/* Error View */}
+                            {status === 'error' && (
                                 <div className="flex-1 flex flex-col items-center justify-center p-8 text-center min-h-[300px]">
                                     <div className="w-16 h-16 bg-red-100 dark:bg-red-900/20 border border-red-200 dark:border-red-500/20 text-red-500 rounded-2xl flex items-center justify-center mb-4"><AlertTriangle className="w-8 h-8"/></div>
                                     <h3 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">{t.error}</h3>
                                     <p className="text-slate-500 mb-6 text-sm">{errorMsg}</p>
-                                    <button onClick={()=>setStatus('idle')} className="px-6 py-2 bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-white rounded-xl hover:bg-slate-300 dark:hover:bg-white/20 transition-all text-sm font-bold">{t.back}</button>
+                                    <button onClick={handleBackFromError} className="px-6 py-2 bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-white rounded-xl hover:bg-slate-300 dark:hover:bg-white/20 transition-all text-sm font-bold">{t.back}</button>
                                 </div>
                             )}
 
-                             {/* Protect Alert Modal */}
-                             {(protectAlert || isRasterizing) && (
+                            {/* Protect Alert Modal */}
+                            {(protectAlert || isRasterizing) && (
                                 <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
                                     <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-white/10 w-full max-w-md overflow-hidden animate-fade-in-up">
                                         <div className="p-6 text-center">
@@ -1727,12 +2229,12 @@
                                                     <div className="relative w-16 h-16 mb-4">
                                                         <svg className="w-full h-full rotate-[-90deg]" viewBox="0 0 100 100">
                                                             <circle className="text-slate-200 dark:text-slate-700 stroke-current" strokeWidth="6" cx="50" cy="50" r="44" fill="transparent"></circle>
-                                                            <circle className="text-blue-500 dark:text-blue-400 stroke-current transition-all duration-300" strokeWidth="6" strokeLinecap="round" cx="50" cy="50" r="44" fill="transparent" strokeDasharray={`${276.46 * (rasterizeProgress / 100)} 276.46`}></circle>
+                                                            <circle className="text-blue-500 dark:text-blue-400 stroke-current transition-all duration-300" strokeWidth="6" strokeLinecap="round" cx="50" cy="50" r="44" fill="transparent" strokeDasharray={(276.46 * (rasterizeProgress / 100)) + ' 276.46'}></circle>
                                                         </svg>
                                                         <div className="absolute inset-0 flex items-center justify-center text-xs font-bold">{rasterizeProgress}%</div>
                                                     </div>
                                                     <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-1">{t.rasterizing}</h3>
-                                                    <p className="text-xs text-slate-500">{protectAlert?.filename}</p>
+                                                    <p className="text-xs text-slate-500 truncate max-w-full px-2">{rasterizingFilename}</p>
                                                 </div>
                                             ) : (
                                                 <div className="flex flex-col items-center">
@@ -1740,18 +2242,18 @@
                                                         <AlertTriangle className="w-6 h-6" />
                                                     </div>
                                                     <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-2">{t.protect_title}</h3>
-                                                    <p className="text-sm text-slate-600 dark:text-slate-300 mb-1">{protectAlert.filename}</p>
+                                                    <p className="text-sm text-slate-600 dark:text-slate-300 mb-1 break-all">{protectAlert.filename}</p>
                                                     <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 leading-relaxed bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border border-slate-100 dark:border-white/5 text-left">
                                                         {t.protect_desc}
                                                     </p>
                                                     <div className="flex w-full gap-3">
-                                                        <button 
+                                                        <button
                                                             onClick={() => { protectAlert.resolve(false); setProtectAlert(null); }}
                                                             className="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 dark:border-white/10 text-slate-600 dark:text-slate-300 text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                                                         >
                                                             {t.btn_skip}
                                                         </button>
-                                                        <button 
+                                                        <button
                                                             onClick={() => { protectAlert.resolve(true); setProtectAlert(null); }}
                                                             className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold shadow-lg shadow-blue-500/30 transition-all transform active:scale-95"
                                                         >
@@ -1763,15 +2265,15 @@
                                         </div>
                                     </div>
                                 </div>
-                             )}
+                            )}
 
                         </div>
-                        
+
                         <div className="text-center pb-8 pt-4 opacity-60 hover:opacity-100 transition-opacity shrink-0 flex flex-col items-center gap-1">
-                             <p className="text-[10px] md:text-xs font-medium text-slate-600 dark:text-slate-500">Powered by <span className="text-blue-600/80 dark:text-blue-400/80">pdf-lib</span> & React.</p>
-                             <a href="https://note.com/majin_108/n/n21d838108820" target="_blank" rel="noopener noreferrer" className="text-sm md:text-base font-bold text-slate-500 hover:text-blue-500 dark:hover:text-blue-400 transition-colors mt-1">
+                            <p className="text-[10px] md:text-xs font-medium text-slate-600 dark:text-slate-500">Powered by <span className="text-blue-600/80 dark:text-blue-400/80">pdf-lib</span> & React.</p>
+                            <a href="https://note.com/majin_108/n/n21d838108820" target="_blank" rel="noopener noreferrer" className="text-sm md:text-base font-bold text-slate-500 hover:text-blue-500 dark:hover:text-blue-400 transition-colors mt-1">
                                 prompt by majin
-                             </a>
+                            </a>
                         </div>
                     </div>
                 </div>
