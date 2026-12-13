@@ -1379,7 +1379,7 @@
                 showToast(newStudents.length + '名のデータを取り込みました', 'success');
             };
 
-            const applySampleStudents = () => {
+            const applySampleStudents = async () => {
                 if (isLocked) return;
                 const sampleRoster = [
                     { name: '佐藤 陽翔', gender: 'boy' },
@@ -1455,8 +1455,19 @@
                         jobs: Array.isArray(prev.dutyConfig?.jobs)
                             ? prev.dutyConfig.jobs.map(j => j.fixedStudentId ? { ...j, fixedStudentId: null } : j)
                             : []
+                    },
+                    clubConfig: {
+                        clubs: [],
+                        lockedStudentIds: []
                     }
                 }));
+
+                // 旧生徒に紐づく孤立データ（当日健康観察・割り当て済み写真）を整理
+                storageRemove('classToolHealthDaily_' + activeSlot);
+                try {
+                    await saveToDB('assignedPhotos_' + activeSlot, {});
+                } catch (e) {}
+
                 setShowSampleConfirm(false);
                 showToast('デバッグ用のサンプル生徒30名（男15・女15）を入力しました', 'success');
             };
@@ -1532,7 +1543,7 @@
                                 settings: { school: '', teacher: '', gradeClass: '', ...(parsed.settings || {}) },
                                 students: normalizedStudents,
                                 seatConfig: nextSeatConfig,
-                                dutyConfig: { jobs: [], duration: 15, type: 'week', schedule: null, ...(parsed.dutyConfig || {}) },
+                                dutyConfig: { jobs: [], duration: 15, type: 'week', shift: 1, schedule: null, ...(parsed.dutyConfig || {}) },
                                 clubConfig: { clubs: [], lockedStudentIds: [], ...(parsed.clubConfig || {}) },
                                 healthConfig: normalizeHealthConfig(parsed.healthConfig)
                             });
@@ -1553,7 +1564,7 @@
                 <div className="space-y-6">
                     <ConfirmModal isOpen={!!deleteId} onClose={() => setDeleteId(null)} onConfirm={remove} message="本当に削除しますか？" />
                     <ConfirmModal isOpen={showResetConfirm} onClose={() => setShowResetConfirm(false)} onConfirm={() => { if (!isLocked) resetAll(); setShowResetConfirm(false); }} message={'注意：現在の枠のすべてのデータ（名簿、設定、班、健康観察）や【一時保存中の写真データ】も完全に消去されます。\n本当によろしいですか？'} />
-                    <ConfirmModal isOpen={showSampleConfirm} onClose={() => setShowSampleConfirm(false)} onConfirm={applySampleStudents} message={'現在の名簿をデバッグ用のサンプル生徒30名（男15・女15）で置き換えます。\nよろしいですか？'} />
+                    <ConfirmModal isOpen={showSampleConfirm} onClose={() => setShowSampleConfirm(false)} onConfirm={applySampleStudents} message={'現在の名簿をデバッグ用のサンプル生徒30名（男15・女15）で置き換えます。\n※旧名簿に紐づく班・当日健康観察・割当写真もリセットされます。\nよろしいですか？'} />
                     <PasteModal isOpen={isImportModalOpen} onClose={() => setImportModalOpen(false)} onImport={bulkImport} title="Excelから一括登録" placeholder={'氏名\n氏名\t性別\n...'} />
                     <PasswordModal isOpen={showPassModal} onClose={() => setShowPassModal(false)} onConfirm={handleLockAction} isLocking={!isLocked} />
 
@@ -2067,7 +2078,7 @@
                             <label className="text-sm font-bold text-gray-700" title="Enterまたは枠外クリックで反映">横 <input type="number" min="1" disabled={running} className="w-16 border rounded p-1 disabled:bg-gray-100" value={colsInput} onChange={e => setColsInput(e.target.value)} onBlur={() => handleConfigChange('cols', colsInput)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} /></label>
                             <label className="text-sm font-bold text-gray-700" title="Enterまたは枠外クリックで反映">縦 <input type="number" min="1" disabled={running} className="w-16 border rounded p-1 disabled:bg-gray-100" value={rowsInput} onChange={e => setRowsInput(e.target.value)} onBlur={() => handleConfigChange('rows', rowsInput)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} /></label>
 
-                            <Button onClick={shuffle} disabled={running || isShortage}><Icons.Shuffle /> スタート</Button>
+                            <Button onClick={shuffle} disabled={running || isShortage || studentCount === 0}><Icons.Shuffle /> スタート</Button>
                             <label className={'ml-2 flex items-center gap-1 text-sm font-bold text-gray-700 bg-white px-3 py-2 rounded-lg border shadow-sm ' + (running ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50')}>
                                 <input type="checkbox" disabled={running} checked={isAlternateGender} onChange={e => setIsAlternateGender(e.target.checked)} className="w-4 h-4 text-blue-600" />
                                 男女交互を強制
@@ -2097,6 +2108,9 @@
                                                 (isDisabled ? 'bg-gray-200 border-gray-300 opacity-60 ' : isBoy ? 'border-blue-300 ' : isGirl ? 'border-red-300 ' : 'border-gray-300 ') +
                                                 (running && !isDisabled ? 'bg-yellow-100' : '')}
                                         >
+                                            <span className="no-print absolute top-1 left-1.5 text-[10px] font-bold text-gray-400 select-none pointer-events-none">
+                                                {i + 1}
+                                            </span>
                                             {!running && (
                                                 <button
                                                     onClick={(e) => { e.stopPropagation(); toggleDisableSeat(i); }}
@@ -2125,6 +2139,12 @@
                 ? data.dutyConfig.jobs.map(j => ({ ...j, genderReq: j.genderReq || 'none', fixedStudentId: j.fixedStudentId || null }))
                 : [{ name: '黒板', count: 2, genderReq: 'none', fixedStudentId: null }];
 
+            const maxShift = Math.max(10, data.students.length);
+
+            const initialShift = (typeof data.dutyConfig.shift === 'number' && !isNaN(data.dutyConfig.shift))
+                ? Math.max(-maxShift, Math.min(maxShift, Math.trunc(data.dutyConfig.shift)))
+                : 1;
+
             const [duties, setDuties] = useState(initialDuties);
             const [schedule, setSchedule] = useState(() => (
                 data.dutyConfig && data.dutyConfig.schedule && Array.isArray(data.dutyConfig.schedule.slots) && Array.isArray(data.dutyConfig.schedule.weeks)
@@ -2132,8 +2152,22 @@
                     : null
             ));
             const [importOpen, setImportOpen] = useState(false);
-            const [shiftVal, setShiftVal] = useState(1);
+            const [shiftVal, setShiftVal] = useState(initialShift);
+            const [durationDraft, setDurationDraft] = useState(String(data.dutyConfig.duration || 15));
+            const [shiftDraft, setShiftDraft] = useState(String(initialShift));
             const [countDrafts, setCountDrafts] = useState({});
+
+            useEffect(() => {
+                setDurationDraft(String(data.dutyConfig.duration || 15));
+            }, [data.dutyConfig.duration]);
+
+            useEffect(() => {
+                if (shiftVal > maxShift || shiftVal < -maxShift) {
+                    const clamped = Math.max(-maxShift, Math.min(maxShift, shiftVal));
+                    setShiftVal(clamped);
+                    setShiftDraft(String(clamped));
+                }
+            }, [maxShift, shiftVal]);
 
             useEffect(() => {
                 setData(prev => ({
@@ -2141,10 +2175,45 @@
                     dutyConfig: {
                         ...prev.dutyConfig,
                         jobs: duties,
+                        shift: shiftVal,
                         schedule
                     }
                 }));
-            }, [duties, schedule]);
+            }, [duties, shiftVal, schedule]);
+
+            const commitDurationDraft = (raw) => {
+                const parsed = parseInt(String(raw).trim(), 10);
+                if (isNaN(parsed)) {
+                    const fallback = data.dutyConfig.duration || 15;
+                    setDurationDraft(String(fallback));
+                    return fallback;
+                }
+                const clamped = Math.max(1, Math.min(50, parsed));
+                setDurationDraft(String(clamped));
+                setData(prev => ({ ...prev, dutyConfig: { ...prev.dutyConfig, duration: clamped } }));
+                return clamped;
+            };
+
+            const commitShiftDraft = (raw) => {
+                const trimmed = String(raw).trim();
+                const parsed = parseInt(trimmed, 10);
+                if (trimmed === '' || trimmed === '-' || isNaN(parsed)) {
+                    setShiftDraft(String(shiftVal));
+                    return shiftVal;
+                }
+                const clamped = Math.max(-maxShift, Math.min(maxShift, parsed));
+                setShiftVal(clamped);
+                setShiftDraft(String(clamped));
+                return clamped;
+            };
+
+            const stepShift = (delta) => {
+                const base = parseInt(String(shiftDraft).trim(), 10);
+                const cur = isNaN(base) ? shiftVal : base;
+                const next = Math.max(-maxShift, Math.min(maxShift, cur + delta));
+                setShiftVal(next);
+                setShiftDraft(String(next));
+            };
 
             const usedStudentIds = new Set(
                 duties.filter(d => (d.genderReq === 'fixed' || d.genderReq === 'exempt') && d.fixedStudentId).map(d => d.fixedStudentId)
@@ -2207,6 +2276,9 @@
             };
 
             const generate = (sortType) => {
+                const effectiveWeeks = commitDurationDraft(durationDraft);
+                const effectiveShift = commitShiftDraft(shiftDraft);
+
                 if (data.students.length === 0) return showToast('生徒がいません', 'error');
                 if (rosterCounts.boy < dutyCounts.boy) return showToast('男子が不足しています', 'error');
                 if (rosterCounts.girl < dutyCounts.girl) return showToast('女子が不足しています', 'error');
@@ -2243,6 +2315,10 @@
                         }
                     }
                 });
+
+                if (slotsInfo.length === 0) {
+                    return showToast('有効な係り・当番がありません', 'error');
+                }
 
                 // 最小重み二部マッチング（ハンガリアン法：R <= C の最適割り当てを厳密に算出）
                 const solveMinCostAssignment = (costMatrix) => {
@@ -2341,7 +2417,7 @@
                     jobStreak[s.id] = 0;
                 });
 
-                const weeks = data.dutyConfig.duration || 10;
+                const weeks = effectiveWeeks || 10;
                 const newSchedule = [];
                 let consecutiveSameJobCount = 0;
 
@@ -2365,7 +2441,7 @@
                         const N = sourceList.length;
                         const K = targetSlots.length;
                         const baseStart = N > 0
-                            ? (wIdx * K + Math.floor((wIdx * K) / N) * shiftVal)
+                            ? (wIdx * K + Math.floor((wIdx * K) / N) * effectiveShift)
                             : 0;
 
                         const costMatrix = targetSlots.map((slot, sIdx) => {
@@ -2417,8 +2493,8 @@
                         const K = noneSlots.length;
                         const baseStart = N > 0
                             ? (K === N
-                                ? wIdx * (shiftVal !== 0 ? shiftVal : 1)
-                                : (wIdx * K + Math.floor((wIdx * K) / N) * shiftVal))
+                                ? wIdx * (effectiveShift !== 0 ? effectiveShift : 1)
+                                : (wIdx * K + Math.floor((wIdx * K) / N) * effectiveShift))
                             : 0;
 
                         const costMatrix = noneSlots.map((slot, sIdx) => {
@@ -2705,11 +2781,17 @@
                                     min="1"
                                     max="50"
                                     className="w-16 border rounded p-1.5 text-center bg-white"
-                                    value={data.dutyConfig.duration || 15}
+                                    value={durationDraft}
                                     onChange={e => {
-                                        const val = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1));
-                                        setData(prev => ({ ...prev, dutyConfig: { ...prev.dutyConfig, duration: val } }));
+                                        const raw = e.target.value;
+                                        setDurationDraft(raw);
+                                        const parsed = parseInt(raw, 10);
+                                        if (raw !== '' && !isNaN(parsed) && parsed >= 1 && parsed <= 50) {
+                                            setData(prev => ({ ...prev, dutyConfig: { ...prev.dutyConfig, duration: parsed } }));
+                                        }
                                     }}
+                                    onBlur={() => commitDurationDraft(durationDraft)}
+                                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
                                 />
                             </label>
                             <select
@@ -2722,20 +2804,60 @@
                                 <option value="month">月ごと</option>
                                 <option value="turn">回ごと</option>
                             </select>
-                            <label className="text-sm font-bold text-gray-700 flex items-center gap-2" title="1周するごとに名簿順をずらす人数">
-                                ずらし
-                                <input
-                                    type="number"
-                                    min="-10"
-                                    max="10"
-                                    className="w-16 border rounded p-1.5 text-center bg-white"
-                                    value={shiftVal}
-                                    onChange={e => {
-                                        const v = parseInt(e.target.value, 10);
-                                        setShiftVal(isNaN(v) ? 0 : v);
-                                    }}
-                                />
-                            </label>
+                            <div className="text-sm font-bold text-gray-700 flex items-center gap-2" title={'1周するごとに名簿順をずらす人数（-' + maxShift + '〜' + maxShift + '）'}>
+                                <label htmlFor="duty-shift-input">ずらし</label>
+                                <div className="inline-flex items-center border rounded-lg overflow-hidden bg-white">
+                                    <button
+                                        type="button"
+                                        onClick={() => stepShift(-1)}
+                                        disabled={shiftVal <= -maxShift}
+                                        className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black disabled:opacity-40 cursor-pointer select-none"
+                                        title="1減らす"
+                                        aria-label="ずらしを1減らす"
+                                    >
+                                        −
+                                    </button>
+                                    <input
+                                        id="duty-shift-input"
+                                        type="text"
+                                        inputMode="numeric"
+                                        className="w-12 py-1.5 text-center bg-white border-x focus:outline-none"
+                                        value={shiftDraft}
+                                        onChange={e => {
+                                            const normalized = e.target.value
+                                                .replace(/[－ー−]/g, '-')
+                                                .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+                                            if (!/^-?\d*$/.test(normalized)) return;
+                                            setShiftDraft(normalized);
+                                            if (normalized === '' || normalized === '-') return;
+                                            const parsed = parseInt(normalized, 10);
+                                            if (!isNaN(parsed) && parsed >= -maxShift && parsed <= maxShift) {
+                                                setShiftVal(parsed);
+                                            }
+                                        }}
+                                        onBlur={() => commitShiftDraft(shiftDraft)}
+                                        onKeyDown={e => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                e.currentTarget.blur();
+                                            } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                                                e.preventDefault();
+                                                stepShift(e.key === 'ArrowUp' ? 1 : -1);
+                                            }
+                                        }}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => stepShift(1)}
+                                        disabled={shiftVal >= maxShift}
+                                        className="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black disabled:opacity-40 cursor-pointer select-none"
+                                        title="1増やす"
+                                        aria-label="ずらしを1増やす"
+                                    >
+                                        ＋
+                                    </button>
+                                </div>
+                            </div>
                             <div className="flex flex-wrap gap-2 ml-auto">
                                 <Button variant="secondary" onClick={() => generate('asc')}>名簿順で作成</Button>
                                 <Button variant="secondary" onClick={() => generate('desc')}>逆順で作成</Button>
@@ -2983,7 +3105,10 @@
                 else showToast('振り分け完了（※NG条件を完全に回避できませんでした）', 'warning');
             };
 
-            const doPrint = () => handlePrint('print-target', showToast);
+            const doPrint = () => {
+                if (groups.length === 0) return showToast('印刷する班がありません', 'error');
+                handlePrint('print-target', showToast);
+            };
             const doExcel = () => {
                 if (groups.length === 0) return showToast('出力する班がありません', 'error');
                 const rows = [groups.map(g => g.name)];
@@ -3012,7 +3137,7 @@
                         className={'relative pr-8 p-2 rounded shadow mb-2 text-sm border transition-all ' + bgClass + ' ' + (isLocked ? 'ring-2 ring-gray-500 font-bold opacity-90' : 'cursor-grab hover:opacity-80')}
                     >
                         <span className="truncate block">{s.name}</span>
-                        <button onClick={(e) => toggleLock(e, s.id)} className={'absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-full hover:bg-gray-200 cursor-pointer ' + (isLocked ? 'text-gray-800' : 'text-gray-400')} title={isLocked ? '固定解除' : '班長として固定'}>
+                        <button onClick={(e) => toggleLock(e, s.id)} className={'no-print absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-full hover:bg-gray-200 cursor-pointer ' + (isLocked ? 'text-gray-800' : 'text-gray-400')} title={isLocked ? '固定解除' : '班長として固定'}>
                             {isLocked ? <Icons.Lock size={14} /> : <Icons.Unlock size={14} />}
                         </button>
                     </div>
@@ -3204,6 +3329,7 @@
             const clearAllPhotos = async () => {
                 setPhotos({});
                 setStockPhotos([]);
+                setSelectedStockIndex(null);
                 await saveToDB('assignedPhotos_' + activeSlot, {});
                 await saveToDB('stockPhotos_' + activeSlot, []);
                 setShowClearConfirm(false);
@@ -3386,7 +3512,7 @@
                     <Card
                         title="2. 児童の写真割り当て"
                         subtitle={isNoStudents ? '※名簿タブで生徒を登録してください' : 'プレビュー用グリッド'}
-                        action={(!isNoStudents && (registeredCount > 0 || stockPhotos.length > 0)) && (
+                        action={(registeredCount > 0 || stockPhotos.length > 0) && (
                             <Button variant="danger" className="text-xs py-1" onClick={() => setShowClearConfirm(true)}><Icons.Trash /> 写真リセット</Button>
                         )}
                     >
@@ -3515,6 +3641,12 @@
             const stepTimerRef = useRef(null);
 
             const autoBackTimerRef = useRef(null);
+
+            const getStudentDisplayName = (student, index) => (
+                student && student.name && String(student.name).trim()
+                    ? String(student.name).trim()
+                    : ('児童' + (index + 1))
+            );
 
             const clearStepTimer = () => {
                 if (stepTimerRef.current) {
@@ -3700,7 +3832,7 @@
                     date: currentDate,
                     studentId: selectedStudent.student.id,
                     studentNo: selectedStudent.index + 1,
-                    studentName: selectedStudent.student.name || ('児童' + (selectedStudent.index + 1)),
+                    studentName: getStudentDisplayName(selectedStudent.student, selectedStudent.index),
                     gradeClass: data.settings.gradeClass || '',
                     hasWarning,
                     answersList,
@@ -3805,7 +3937,7 @@
                         const latestInfo = studentInfoMap.get(rec.studentId);
                         const latestNo = latestInfo ? (latestInfo.index + 1) : rec.studentNo;
                         const latestName = latestInfo
-                            ? (latestInfo.student.name || ('児童' + (latestInfo.index + 1)))
+                            ? getStudentDisplayName(latestInfo.student, latestInfo.index)
                             : rec.studentName;
                         const rebuiltAnswers = rec.answersMap
                             ? activeQuestions.map(q => (rec.answersMap[q.id] !== undefined ? String(rec.answersMap[q.id]) : ''))
@@ -4033,7 +4165,7 @@
                                 <Icons.CheckCircle size={56} />
                             </div>
                             <h2 className="text-3xl sm:text-4xl font-black text-emerald-700 mb-3">
-                                {selectedStudent.student.name} さん<br />ありがとう！
+                                {getStudentDisplayName(selectedStudent.student, selectedStudent.index)} さん<br />ありがとう！
                             </h2>
                             <p className="text-lg font-bold text-gray-600 mb-6">きょうの けんこうかんさつ が おわったよ！</p>
                             <button
@@ -4075,7 +4207,7 @@
                                 </button>
                                 <div className="text-center">
                                     <span className="inline-block bg-sky-100 text-sky-800 px-3 py-1 rounded-full font-black text-sm sm:text-base">
-                                        {selectedStudent.index + 1}ばん {selectedStudent.student.name} さん
+                                        {selectedStudent.index + 1}ばん {getStudentDisplayName(selectedStudent.student, selectedStudent.index)} さん
                                     </span>
                                 </div>
                                 <div className="font-black text-sky-700 text-base">
@@ -4157,7 +4289,7 @@
                                                 </span>
                                             )}
                                         </div>
-                                        <div className="text-lg sm:text-xl font-black truncate">{s.name || ('児童' + (idx + 1))}</div>
+                                        <div className="text-lg sm:text-xl font-black truncate">{getStudentDisplayName(s, idx)}</div>
                                     </button>
                                 );
                             })}
@@ -4171,14 +4303,13 @@
                     title={'本日の健康観察チェック（' + todayStr + '）'}
                     subtitle={'回答済み: ' + doneCount + ' / ' + data.students.length + '名 ｜ 要確認: ' + warnCount + '名'}
                     action={
-                       <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-2">
                             {unsyncedCount > 0 && (
                                 <Button variant="warning" disabled={isResending} onClick={handleResendUnsynced}>
                                     <Icons.Send size={16} /> {isResending ? '再送信中...' : ('未送信 ' + unsyncedCount + '件を再送')}
                                 </Button>
                             )}
                             <Button variant="secondary" onClick={() => handlePrint('health-today-print', showToast, { orientation: 'landscape' })}>
-
                                 <Icons.Printer size={16} /> 印刷
                             </Button>
                         </div>
@@ -4247,7 +4378,7 @@
                                                                 delete next[s.id];
                                                                 return { ...prev, records: next };
                                                             });
-                                                            showToast(s.name + 'さんの当日入力をやり直し可能にしました', 'info');
+                                                            showToast(getStudentDisplayName(s, idx) + 'さんの当日入力をやり直し可能にしました', 'info');
                                                         }}
                                                         className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
                                                     >
@@ -4387,7 +4518,6 @@
                         title={'2. 子ども向け質問のカスタマイズ（表示中 ' + activeQuestions.length + '問 ／ 登録 ' + allQuestions.length + ' / 最大' + MAX_HEALTH_QUESTIONS + '問）'}
                         subtitle="質問の追加・並び替え・ON/OFF・選択肢と「要確認」フラグを自由に編集できます。※GASの週別・月別・年別・個人別サマリーは初期4問（Q1:体調 / Q2:天気 / Q3:宿題 / Q4:相談）の列順を前提に自動集計します。"
                         action={
-
                             <div className="flex flex-wrap gap-2">
                                 <Button
                                     variant="secondary"
@@ -4515,7 +4645,6 @@
                                                 <option value="consult">相談イラスト（2択）</option>
                                             </select>
                                         </div>
-
                                     </div>
 
                                     <div className="space-y-2">
@@ -4665,7 +4794,7 @@
                                     <Icons.CheckCircle size={40} />
                                 </div>
                                 <h3 className="text-2xl font-black text-gray-800 mb-2">
-                                    {alreadyDoneModal.student.name} さんは<br />きょうの 入力ずみ だよ！
+                                    {getStudentDisplayName(alreadyDoneModal.student, alreadyDoneModal.index)} さんは<br />きょうの 入力ずみ だよ！
                                 </h3>
                                 <p className="text-sm font-bold text-gray-600 mb-6">
                                     {healthConfig.allowKidOverwrite
@@ -4797,7 +4926,7 @@
                     settings: { school: '', teacher: '', gradeClass: '' },
                     students: [],
                     seatConfig: { rows: 5, cols: 6, disabledSeats: [], layoutIds: [] },
-                    dutyConfig: { jobs: [], duration: 15, type: 'week', schedule: null },
+                    dutyConfig: { jobs: [], duration: 15, type: 'week', shift: 1, schedule: null },
                     clubConfig: { clubs: [], lockedStudentIds: [] },
                     healthConfig: normalizeHealthConfig(null)
                 };
@@ -4920,7 +5049,7 @@
                     settings: { school: '', teacher: '', gradeClass: '' },
                     students: [],
                     seatConfig: { rows: 5, cols: 6, disabledSeats: [], layoutIds: [] },
-                    dutyConfig: { jobs: [], duration: 15, type: 'week', schedule: null },
+                    dutyConfig: { jobs: [], duration: 15, type: 'week', shift: 1, schedule: null },
                     clubConfig: { clubs: [], lockedStudentIds: [] },
                     healthConfig: normalizeHealthConfig(null)
                 };
@@ -4937,7 +5066,6 @@
 
                 showToast('枠' + activeSlot + ' のすべてのデータを初期化しました', 'success');
             };
-
 
             return (
                 <div className="min-h-screen pb-20 relative">
@@ -5061,5 +5189,3 @@
     </script>
 </body>
 </html>
-
-
