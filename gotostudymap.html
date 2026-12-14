@@ -20,7 +20,7 @@
     <!-- Phosphor Icons -->
     <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
 
-    <style>
+    <style id="app-custom-style">
         body {
             font-family: 'M PLUS Rounded 1c', sans-serif;
             background-color: #f0fdf4;
@@ -82,11 +82,26 @@
         .toggle-checkbox:checked + .toggle-label { background-color: #22c55e; }
         .toggle-label { background-color: #d1d5db; transition: all 0.2s ease; }
 
+        /* GPS現在地パルスマーカー */
+        .gps-pulse-dot {
+            width: 18px; height: 18px;
+            background-color: #2563eb;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7);
+            animation: gpsPulse 2s infinite;
+        }
+        @keyframes gpsPulse {
+            0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7); }
+            70% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+        }
+
         /* 印刷モード (縦向き・横向きレスポンシブ対応) */
         #print-area { display: none; }
         @media print {
             body { background: white; height: auto !important; overflow: visible !important; display: block !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            header, .bg-yellow-50, #list-drawer, #detail-modal, #create-modal, #data-modal, #btn-target-mode, .leaflet-control-container, #rotation-control, #toast-notification, #layer-controls {
+            header, .bg-yellow-50, #base-school-modal, #list-drawer, #detail-modal, #create-modal, #data-modal, #info-modal, #search-modal, #target-ui, #btn-target-mode, #map-action-buttons, #top-map-controls, #measure-panel, .leaflet-control-container, #rotation-control, #toast-notification, #layer-controls {
                 display: none !important;
             }
             #map {
@@ -140,7 +155,7 @@
                 <button onclick="executePrint()" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="地図を印刷する">
                     <i class="ph-bold ph-printer text-lg md:text-xl"></i>
                 </button>
-                <button id="btn-toggle-layer" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="航空写真きりかえ">
+                <button id="btn-toggle-layer" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="地図きりかえ（標準→航空写真→世界→OSM）">
                     <i id="icon-layer" class="ph-bold ph-images text-lg md:text-xl"></i>
                 </button>
                <button onclick="openDataModal()" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="データ管理・バックアップ">
@@ -167,18 +182,26 @@
 
     <!-- 地図コンテナ (HTMLの順序を変更: 印刷時に地図が先に出るようにする) -->
     <div id="map" class="flex-1 w-full z-10 relative bg-green-50">
-        <!-- オリジナルスポット作成ボタン -->
-        <button id="btn-target-mode" onclick="enterTargetMode()" class="absolute bottom-48 right-4 z-[1000] bg-yellow-400 hover:bg-yellow-500 text-yellow-900 shadow-xl rounded-full w-14 h-14 flex items-center justify-center border-2 border-yellow-200 active:scale-95 transition-transform" title="新しく写真をとって追加する">
-            <i class="ph-bold ph-plus text-3xl"></i>
-        </button>
-
+        <!-- 地図右側の操作ボタン群 (GPS / きょり計測 / スポット追加) -->
+        <div id="map-action-buttons" class="absolute bottom-44 right-4 z-[1000] flex flex-col items-end gap-2.5">
+            <button id="btn-gps-locate" onclick="locateCurrentPosition()" class="bg-white hover:bg-blue-50 text-blue-600 shadow-lg rounded-full w-12 h-12 flex items-center justify-center border-2 border-blue-200 active:scale-95 transition-all" title="いまここ！（現在地へ移動）">
+                <i id="icon-gps" class="ph-bold ph-navigation-arrow text-2xl"></i>
+            </button>
+            <button id="btn-measure-mode" onclick="toggleMeasureMode()" class="relative bg-white hover:bg-indigo-50 text-indigo-600 shadow-lg rounded-full w-12 h-12 flex items-center justify-center border-2 border-indigo-200 active:scale-95 transition-all" title="ルートのきょり＆あるく時間をはかる（最大30点）">
+                <i class="ph-bold ph-ruler text-2xl"></i>
+                <span id="measure-btn-badge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1 bg-indigo-600 text-white text-[10px] font-bold rounded-full border-2 border-white flex items-center justify-center shadow">0</span>
+            </button>
+            <button id="btn-target-mode" onclick="enterTargetMode()" class="bg-yellow-400 hover:bg-yellow-500 text-yellow-900 shadow-xl rounded-full w-14 h-14 flex items-center justify-center border-2 border-yellow-200 active:scale-95 transition-transform" title="新しく写真をとって追加する">
+                <i class="ph-bold ph-plus text-3xl"></i>
+            </button>
+        </div>
 
         <!-- ターゲットUI (スナイパーモード) -->
         <div id="target-ui" class="absolute inset-0 z-[1010] pointer-events-none hidden">
             <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 mt-[-20px]">
                 <i class="ph-duotone ph-crosshair text-6xl text-red-500 drop-shadow-md"></i>
             </div>
-            <div class="absolute bottom-8 left-1/2 transform -translate-x-1/2 pointer-events-auto bg-white/95 p-4 rounded-2xl shadow-2xl border border-gray-200 flex flex-col items-center gap-3 w-80 max-w-[90vw] backdrop-blur-sm">
+            <div id="target-ui-card" class="absolute bottom-8 left-1/2 transform -translate-x-1/2 pointer-events-auto bg-white/95 p-4 rounded-2xl shadow-2xl border border-gray-200 flex flex-col items-center gap-3 w-80 max-w-[90vw] backdrop-blur-sm">
                 <div class="text-sm font-bold text-gray-800 flex items-center gap-2"><i class="ph-fill ph-navigation-arrow text-red-500"></i> 地図を動かして場所を合わせよう</div>
                 <div class="flex gap-2 w-full">
                     <button onclick="cancelTargetMode()" class="flex-1 py-3 bg-gray-200 rounded-xl font-bold text-gray-700 active:scale-95 transition-transform">やめる</button>
@@ -187,13 +210,41 @@
             </div>
         </div>
 
-        <!-- 回転コントローラー -->
-        <div id="rotation-control" class="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-white/95 backdrop-blur-sm px-6 py-3 rounded-full shadow-xl z-[1000] hidden flex-col items-center gap-1 border-2 border-green-400 w-[90%] max-w-sm transition-all">
-            <div class="text-xs font-bold text-gray-700 flex justify-between w-full px-2">
-                <span class="flex items-center gap-1"><i class="ph-bold ph-arrows-clockwise text-green-600"></i> わくを回す</span>
-                <span id="rotation-value" class="text-green-600">0°</span>
+        <!-- 地図左上コントロール群 (回転コントローラー / きょり計測パネル) -->
+        <div id="top-map-controls" class="absolute top-3 left-3 z-[1000] flex flex-col items-start gap-2 w-72 max-w-[calc(100vw-5.5rem)] pointer-events-none">
+            <!-- 回転コントローラー -->
+            <div id="rotation-control" class="hidden pointer-events-auto bg-white/95 backdrop-blur-sm px-4 py-2.5 rounded-2xl shadow-xl flex flex-col items-center gap-1.5 border-2 border-green-400 w-full transition-all">
+                <div class="text-xs font-bold text-gray-700 flex justify-between w-full px-1">
+                    <span class="flex items-center gap-1"><i class="ph-bold ph-arrows-clockwise text-green-600"></i> わくを回す</span>
+                    <span id="rotation-value" class="text-green-600">0°</span>
+                </div>
+                <input type="range" id="rotation-slider" min="0" max="360" value="0" class="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-green-500 touch-none">
             </div>
-            <input type="range" id="rotation-slider" min="0" max="360" value="0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-green-500">
+
+            <!-- 多点ルートのきょり＆あるく時間 計測パネル -->
+            <div id="measure-panel" class="hidden pointer-events-auto bg-white/95 backdrop-blur-sm px-3.5 py-3 rounded-2xl shadow-xl flex flex-col gap-2 border-2 border-indigo-400 w-full transition-all">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-indigo-700 flex items-center gap-1.5">
+                        <i class="ph-bold ph-ruler text-base"></i> きょり＆じかん
+                        <span id="measure-count-badge" class="text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">0 / 30</span>
+                    </span>
+                    <button onclick="exitMeasureMode(false)" class="text-[11px] font-bold bg-gray-100 hover:bg-gray-200 text-gray-600 px-2.5 py-1 rounded-lg active:scale-95 transition-colors">おわる</button>
+                </div>
+                <div id="measure-status" class="text-xs font-bold text-gray-700 bg-indigo-50/70 rounded-xl px-3 py-2 leading-relaxed">
+                    地図やピンをタップして点を追加しよう（最大30点）
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-measure-undo" onclick="undoMeasurePoint()" disabled class="flex-1 py-1.5 px-2 text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg active:scale-95 transition-colors flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="ph-bold ph-arrow-u-up-left"></i> 1つ消す
+                    </button>
+                    <button id="btn-measure-clear" onclick="resetMeasurePoints()" disabled class="flex-1 py-1.5 px-2 text-[11px] font-bold bg-red-50 hover:bg-red-100 text-red-600 rounded-lg active:scale-95 transition-colors flex items-center justify-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="ph-bold ph-trash"></i> 全部消す
+                    </button>
+                </div>
+                <button id="btn-measure-from-school" onclick="useBaseSchoolAsMeasureStart()" class="hidden w-full py-2 bg-orange-100 hover:bg-orange-200 text-orange-800 font-bold rounded-xl text-xs flex items-center justify-center gap-1 active:scale-95 transition-colors">
+                    <i class="ph-fill ph-graduation-cap"></i> きょてん校を1つ目にする
+                </button>
+            </div>
         </div>
 
         <!-- レイヤートグルスイッチ -->
@@ -319,6 +370,35 @@
                 <button onclick="switchTab('my')" id="tab-my" class="flex-1 py-2 text-sm font-bold bg-green-100 text-green-600 rounded-t-lg border-b border-green-200 hover:bg-green-50 transition-colors flex items-center justify-center gap-1"><i class="ph-fill ph-star"></i> マイ</button>
             </div>
         </div>
+
+        <!-- スポット絞り込み＆近い順並び替えバー -->
+        <div id="list-filter-bar" class="p-2.5 bg-white border-b border-green-100 flex flex-col gap-2 flex-shrink-0">
+            <div class="relative flex items-center">
+                <i class="ph-bold ph-magnifying-glass text-gray-400 absolute left-3 text-sm pointer-events-none"></i>
+                <input type="text" id="list-search-input" class="w-full pl-8 pr-8 py-2 text-xs font-bold bg-gray-50 border border-gray-200 rounded-xl focus:border-green-500 focus:bg-white focus:outline-none" placeholder="なまえ・メモでしぼりこみ...">
+                <button id="btn-clear-list-search" onclick="clearListSearch()" class="hidden absolute right-2 text-gray-400 hover:text-gray-600 p-1 rounded-full" title="クリア">
+                    <i class="ph-bold ph-x-circle text-base"></i>
+                </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <select id="list-category-filter" class="flex-1 py-1.5 px-2 text-[11px] font-bold bg-gray-50 border border-gray-200 rounded-lg text-gray-700 focus:border-green-500 focus:outline-none">
+                    <option value="all">すべての種類</option>
+                    <option value="がっこう">がっこう</option>
+                    <option value="しぜん">しぜん</option>
+                    <option value="れきし・ぶんか">れきし・ぶんか</option>
+                    <option value="おかいもの">おかいもの</option>
+                    <option value="のりもの">のりもの</option>
+                    <option value="その他">その他・オリジナル</option>
+                </select>
+                <button id="btn-sort-distance" onclick="toggleDistanceSort()" class="py-1.5 px-2.5 text-[11px] font-bold bg-gray-100 hover:bg-green-100 text-gray-700 border border-gray-200 rounded-lg flex items-center gap-1 active:scale-95 transition-colors flex-shrink-0" title="きょてん校から近い順に並べ替え">
+                    <i class="ph-bold ph-arrows-down-up"></i> <span id="sort-distance-label">近い順</span>
+                </button>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-gray-500 px-0.5">
+                <span id="list-result-count">0件</span>
+                <span id="list-distance-hint" class="hidden text-green-600 font-bold">きょてん校から近い順</span>
+            </div>
+        </div>
         
         <div id="spot-list-school" class="flex-1 overflow-y-auto p-2 pb-24 touch-pan-y bg-gray-50"></div>
         <div id="spot-list-famous" class="flex-1 overflow-y-auto p-2 pb-24 touch-pan-y bg-gray-50 hidden"></div>
@@ -359,10 +439,10 @@
                 
                 <!-- 説明文エリア (テキストエリアを広く確保) -->
                 <div class="bg-yellow-50 rounded-xl p-4 border border-yellow-200 text-gray-700 leading-relaxed text-sm shadow-inner relative group">
-                    <p id="modal-description" class="min-h-[4rem] whitespace-pre-wrap"></p>
+                    <p id="modal-description" class="min-h-[4rem] pr-8 whitespace-pre-wrap"></p>
                     <textarea id="modal-description-edit" class="hidden w-full min-h-[8rem] p-2 rounded-lg border-2 border-yellow-400 bg-white resize-none focus:outline-none" placeholder="ここになにか発見したことをメモできるよ！"></textarea>
                     
-                    <button id="btn-edit-desc" class="hidden absolute top-2 right-2 text-gray-400 hover:text-green-600 p-1 bg-white/80 rounded shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button id="btn-edit-desc" class="hidden absolute top-2 right-2 text-gray-500 hover:text-green-600 p-1.5 bg-white/90 rounded shadow-sm opacity-90 hover:opacity-100 transition-opacity" title="メモをへんしゅう">
                         <i class="ph-bold ph-pencil-simple text-lg"></i>
                     </button>
                     <button id="btn-save-desc" class="hidden absolute top-2 right-2 text-white font-bold bg-green-500 hover:bg-green-600 px-3 py-1.5 rounded-lg text-xs shadow-md">
@@ -390,6 +470,15 @@
                 <!-- カメラ領域 (撮る・選ぶに分割) -->
                 <div class="relative w-full h-40 flex-shrink-0 bg-gray-100 rounded-xl border-2 border-dashed border-gray-300 overflow-hidden transition-colors">
                     <img id="create-preview" src="" class="absolute inset-0 w-full h-full object-cover hidden">
+                    
+                    <div id="create-reselect-buttons" class="hidden absolute bottom-2 right-2 flex gap-1.5 z-10">
+                        <button onclick="document.getElementById('camera-input-capture').click()" class="bg-black/60 text-white px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 hover:bg-black/80 transition-colors shadow-md">
+                            <i class="ph-bold ph-camera"></i> 撮り直す
+                        </button>
+                        <button onclick="document.getElementById('camera-input-file').click()" class="bg-black/60 text-white px-2.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 hover:bg-black/80 transition-colors shadow-md">
+                            <i class="ph-bold ph-image"></i> 選び直す
+                        </button>
+                    </div>
                     
                     <div id="create-placeholder" class="absolute inset-0 flex p-2 gap-2">
                         <button onclick="document.getElementById('camera-input-capture').click()" class="flex-1 flex flex-col items-center justify-center bg-white rounded-xl shadow-sm hover:bg-green-50 hover:text-green-600 transition-colors border border-gray-200 active:scale-95">
@@ -556,7 +645,7 @@
                         </button>
                     </div>
                 </div>
-                <p class="text-[10px] text-gray-500 text-right mt-1">※OpenStreetMapの検索機能を利用します</p>
+                <p class="text-[10px] text-gray-500 text-right mt-1">※国土地理院・OpenStreetMapの検索機能を利用します</p>
             </div>
         </div>
     </div>
@@ -567,14 +656,26 @@
         /* =========================================================================
            1. 基本ユーティリティと IndexedDB (ストレージ・メモリ管理)
         ========================================================================= */
+        function escapeHtml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        let toastTimer = null;
         function showToast(message) {
             const toast = document.getElementById('toast-notification');
-            document.getElementById('toast-message').innerHTML = message;
+            document.getElementById('toast-message').textContent = message;
             toast.classList.remove('-translate-y-[-150%]', 'opacity-0');
             toast.classList.add('translate-y-0', 'opacity-100');
-            setTimeout(() => {
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
                 toast.classList.remove('translate-y-0', 'opacity-100');
                 toast.classList.add('-translate-y-[-150%]', 'opacity-0');
+                toastTimer = null;
             }, 4000);
         }
 
@@ -884,29 +985,120 @@
         /* =========================================================================
            3. 地図とレイヤー制御
         ========================================================================= */
-        const map = L.map('map', { zoomControl: false, tap: false });
-        const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-        const photoLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', { maxZoom: 18 });
-        
-        let isPhotoLayer = false;
-        document.getElementById('btn-toggle-layer').addEventListener('click', (e) => {
-            isPhotoLayer = !isPhotoLayer;
-            const btn = e.currentTarget; const icon = document.getElementById('icon-layer');
-            if (isPhotoLayer) {
-                map.removeLayer(osmLayer); map.addLayer(photoLayer);
-                btn.classList.replace('bg-white/20', 'bg-white'); btn.classList.replace('text-white', 'text-green-600');
-                icon.classList.replace('ph-images', 'ph-map-trifold');
+        const map = L.map('map', { zoomControl: false, attributionControl: false, tap: false });
+        L.control.attribution({ position: 'bottomleft' }).addTo(map);
+
+        const gsiStdLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+            maxNativeZoom: 18,
+            maxZoom: 19,
+            attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>'
+        }).addTo(map);
+        const photoLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+            maxNativeZoom: 18,
+            maxZoom: 19,
+            attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>'
+        });
+        const worldLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            subdomains: 'abcd',
+            maxNativeZoom: 19,
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+        });
+        const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxNativeZoom: 19,
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+        });
+
+        const baseMapLayers = [gsiStdLayer, photoLayer, worldLayer, osmLayer];
+        let currentLayerMode = 0; // 0: 標準地図(地理院), 1: 航空写真(地理院), 2: 世界地図(CARTO), 3: OpenStreetMap
+
+        function setMapLayer(mode, showNotice) {
+            const nextMode = ((mode % baseMapLayers.length) + baseMapLayers.length) % baseMapLayers.length;
+            baseMapLayers.forEach((layer, idx) => {
+                if (idx === nextMode) {
+                    if (!map.hasLayer(layer)) map.addLayer(layer);
+                } else if (map.hasLayer(layer)) {
+                    map.removeLayer(layer);
+                }
+            });
+            currentLayerMode = nextMode;
+
+            const btn = document.getElementById('btn-toggle-layer');
+            const icon = document.getElementById('icon-layer');
+            btn.classList.remove('bg-white/20', 'bg-white', 'bg-blue-100', 'bg-amber-100', 'text-white', 'text-green-600', 'text-blue-700', 'text-amber-700');
+            icon.classList.remove('ph-images', 'ph-globe', 'ph-compass', 'ph-map-trifold');
+
+            if (nextMode === 0) {
+                btn.classList.add('bg-white/20', 'text-white');
+                icon.classList.add('ph-images');
+                btn.title = '次へ: 航空写真';
+                if (showNotice) showToast('🗺️ 標準地図（国土地理院）にしました');
+            } else if (nextMode === 1) {
+                btn.classList.add('bg-white', 'text-green-600');
+                icon.classList.add('ph-globe');
+                btn.title = '次へ: 世界地図（CARTO）';
+                if (showNotice) showToast('🛰️ 航空写真にしました');
+            } else if (nextMode === 2) {
+                btn.classList.add('bg-blue-100', 'text-blue-700');
+                icon.classList.add('ph-compass');
+                btn.title = '次へ: OpenStreetMap';
+                if (showNotice) showToast('🌍 世界地図（CARTO）にしました');
             } else {
-                map.removeLayer(photoLayer); map.addLayer(osmLayer);
-                btn.classList.replace('bg-white', 'bg-white/20'); btn.classList.replace('text-green-600', 'text-white');
-                icon.classList.replace('ph-map-trifold', 'ph-images');
+                btn.classList.add('bg-amber-100', 'text-amber-700');
+                icon.classList.add('ph-map-trifold');
+                btn.title = '次へ: 標準地図（国土地理院）';
+                if (showNotice) showToast('🧭 OpenStreetMapにしました');
             }
+        }
+
+        document.getElementById('btn-toggle-layer').addEventListener('click', () => {
+            setMapLayer(currentLayerMode + 1, true);
         });
 
         const schoolLayerGroup = L.layerGroup().addTo(map);
         const famousLayerGroup = L.layerGroup().addTo(map);
         const mySpotLayerGroup = L.layerGroup().addTo(map);
         const areaLayers = L.layerGroup().addTo(map);
+        const measureLayerGroup = L.layerGroup();
+        const gpsLayerGroup = L.layerGroup().addTo(map);
+
+        // 地図上の操作UIから地図ドラッグ・クリックへのイベント伝播を遮断（スライダー操作時の地図移動防止）
+        function setupMapOverlayGuards() {
+            const guardIds = ['top-map-controls', 'rotation-control', 'measure-panel', 'layer-controls', 'map-action-buttons', 'target-ui-card'];
+            guardIds.forEach((id) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                L.DomEvent.disableClickPropagation(el);
+                L.DomEvent.disableScrollPropagation(el);
+                ['pointerdown', 'mousedown', 'touchstart', 'dblclick'].forEach((evtName) => {
+                    el.addEventListener(evtName, (ev) => { ev.stopPropagation(); }, { passive: true });
+                });
+            });
+
+            const slider = document.getElementById('rotation-slider');
+            if (slider) {
+                let isSliderDragging = false;
+                const lockMapDrag = (ev) => {
+                    ev.stopPropagation();
+                    isSliderDragging = true;
+                    if (map && map.dragging) map.dragging.disable();
+                };
+                const unlockMapDrag = () => {
+                    if (!isSliderDragging) return;
+                    isSliderDragging = false;
+                    if (map && map.dragging) map.dragging.enable();
+                };
+                slider.addEventListener('pointerdown', lockMapDrag, { passive: true });
+                slider.addEventListener('mousedown', lockMapDrag, { passive: true });
+                slider.addEventListener('touchstart', lockMapDrag, { passive: true });
+                window.addEventListener('pointerup', unlockMapDrag, { passive: true });
+                window.addEventListener('pointercancel', unlockMapDrag, { passive: true });
+                window.addEventListener('mouseup', unlockMapDrag, { passive: true });
+                window.addEventListener('touchend', unlockMapDrag, { passive: true });
+            }
+        }
+        setupMapOverlayGuards();
 
         document.getElementById('toggle-famous').addEventListener('change', (e) => {
             if(e.target.checked) map.addLayer(famousLayerGroup); else map.removeLayer(famousLayerGroup);
@@ -922,6 +1114,9 @@
            4. 初期化と拠点モーダル
         ========================================================================= */
         function initApp() {
+            map.whenReady(() => {
+                loadMeasurePoints();
+            });
             const savedSchoolId = safeStorageGet('explore_base_school_id', null);
             if (!savedSchoolId) showSchoolSelectionModal(false);
             else {
@@ -956,8 +1151,9 @@
             SCHOOL_DATA.forEach(school => {
                 const btn = document.createElement('button');
                 btn.className = "w-full text-left p-4 mb-3 bg-white border-2 border-green-200 rounded-xl hover:border-green-500 hover:bg-green-50 active:scale-[0.98] transition-all flex items-center gap-4 shadow-sm";
-                btn.innerHTML = `<div class="w-12 h-12 rounded-full bg-orange-400 text-white flex items-center justify-center flex-shrink-0"><i class="ph-bold ${school.categoryIcon} text-2xl"></i></div>
-                                 <div><div class="font-bold text-gray-800 text-lg">${school.title}</div></div>`;
+                btn.innerHTML =
+                    '<div class="w-12 h-12 rounded-full bg-orange-400 text-white flex items-center justify-center flex-shrink-0"><i class="ph-bold ' + escapeHtml(school.categoryIcon) + ' text-2xl"></i></div>' +
+                    '<div><div class="font-bold text-gray-800 text-lg">' + escapeHtml(school.title) + '</div></div>';
                 btn.onclick = () => {
                     safeStorageSet('explore_base_school_id', school.id);
                     currentBaseSchool = school;
@@ -976,10 +1172,14 @@
         };
 
         function createIcon(color, iconName, isMySpot = false) {
-            const borderStyle = isMySpot ? 'border-4 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.6)]' : 'border-3 border-gray-800 shadow-md';
+            const safeColor = escapeHtml(color || '#eab308');
+            const safeIcon = escapeHtml(iconName || 'ph-star');
+            const pinStyle = isMySpot
+                ? 'border-color: ' + safeColor + '; box-shadow: 0 0 0 3px #facc15, 0 0 15px rgba(250,204,21,0.7);'
+                : 'border-color: ' + safeColor + ';';
             return L.divIcon({
                 className: 'custom-marker',
-                html: `<div class="marker-pin ${borderStyle}" style="border-color: ${color}"><div class="marker-icon" style="color: ${color}"><i class="ph-fill ${iconName}"></i></div></div>`,
+                html: '<div class="marker-pin" style="' + pinStyle + '"><div class="marker-icon" style="color: ' + safeColor + '"><i class="ph-fill ' + safeIcon + '"></i></div></div>',
                 iconSize: [36, 36], iconAnchor: [18, 36]
             });
         }
@@ -987,74 +1187,224 @@
         /* =========================================================================
            5. スポット描画エンジン (Hybrid Rendering)
         ========================================================================= */
+        let currentListTab = 'school';
+        let listSearchQuery = '';
+        let listCategoryFilter = 'all';
+        let sortByDistance = false;
+        let lastListCounts = { school: 0, famous: 0, my: 0 };
+
+        function getDistanceFromBase(lat, lng) {
+            if (!currentBaseSchool || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+            return L.latLng(currentBaseSchool.lat, currentBaseSchool.lng).distanceTo(L.latLng(lat, lng));
+        }
+
+        function formatDistanceLabel(meters) {
+            if (meters === null || !Number.isFinite(meters)) return '';
+            if (meters < 15) return 'きょてん';
+            if (meters < 1000) return '約' + Math.round(meters) + 'm';
+            return '約' + (meters / 1000).toFixed(1) + 'km';
+        }
+
+        function matchesListFilter(spot) {
+            if (listCategoryFilter !== 'all') {
+                if (listCategoryFilter === 'その他') {
+                    if (spot.category !== 'その他' && spot.category !== 'オリジナル') return false;
+                } else if (spot.category !== listCategoryFilter) {
+                    return false;
+                }
+            }
+            const q = listSearchQuery.trim().toLowerCase();
+            if (q) {
+                const titleStr = String(spot.title || '').toLowerCase();
+                const descStr = String(spot.customDescription || spot.description || '').toLowerCase();
+                const catStr = String(spot.category || '').toLowerCase();
+                if (titleStr.indexOf(q) === -1 && descStr.indexOf(q) === -1 && catStr.indexOf(q) === -1) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function updateListCountDisplay() {
+            const countEl = document.getElementById('list-result-count');
+            if (countEl) {
+                countEl.textContent = (lastListCounts[currentListTab] || 0) + '件表示';
+            }
+        }
+
+        function handleSpotMarkerClick(spot, isMySpot) {
+            if (isMeasureMode) {
+                addMeasurePoint(L.latLng(spot.lat, spot.lng), spot.title || '');
+                return;
+            }
+            openModal(spot, isMySpot);
+        }
+
         function renderAllSpots() {
             schoolLayerGroup.clearLayers();
             famousLayerGroup.clearLayers();
             mySpotLayerGroup.clearLayers();
-            document.getElementById('spot-list-school').innerHTML = '';
-            document.getElementById('spot-list-famous').innerHTML = '';
-            document.getElementById('my-spots-container').innerHTML = '';
 
             SCHOOL_DATA.forEach(school => {
                 const marker = L.marker([school.lat, school.lng], { icon: createIcon(school.categoryColor, school.categoryIcon), zIndexOffset: (currentBaseSchool && currentBaseSchool.id === school.id) ? 1000 : 0 }).addTo(schoolLayerGroup);
-                marker.on('click', () => openModal(school, false));
-                createListItem(school, 'spot-list-school', false);
+                marker.on('click', () => handleSpotMarkerClick(school, false));
             });
 
             FAMOUS_SPOT_DATA.forEach(spot => {
                 const marker = L.marker([spot.lat, spot.lng], { icon: createIcon(spot.categoryColor, spot.categoryIcon) }).addTo(famousLayerGroup);
-                marker.on('click', () => openModal(spot, false));
-                createListItem(spot, 'spot-list-famous', false);
+                marker.on('click', () => handleSpotMarkerClick(spot, false));
             });
 
-            const myEmptyMsg = document.getElementById('my-spots-empty');
-            if (mySpotsState.length === 0) myEmptyMsg.classList.remove('hidden');
-            else {
-                myEmptyMsg.classList.add('hidden');
-                mySpotsState.forEach(mySpot => {
-                    if (mySpot.type === 'reference') {
-                        const originalSpot = [...SCHOOL_DATA, ...FAMOUS_SPOT_DATA].find(s => s.id === mySpot.originalId);
-                        if (originalSpot) {
-                            const mergedSpot = { ...originalSpot, customDescription: mySpot.customDescription, mySpotId: mySpot.id };
-                            const marker = L.marker([mergedSpot.lat, mergedSpot.lng], { icon: createIcon(mergedSpot.categoryColor, mergedSpot.categoryIcon, true) }).addTo(mySpotLayerGroup);
-                            marker.on('click', () => openModal(mergedSpot, true));
-                            createListItem(mergedSpot, 'my-spots-container', true, mySpot.id);
-                        }
-                    } else if (mySpot.type === 'custom') {
-                        const customSpot = { 
-                            ...mySpot, 
-                            category: mySpot.category || "オリジナル", 
-                            categoryColor: mySpot.categoryColor || "#eab308", 
-                            categoryIcon: mySpot.categoryIcon || "ph-star" 
-                        };
-                        const marker = L.marker([customSpot.lat, customSpot.lng], { icon: createIcon(customSpot.categoryColor, customSpot.categoryIcon, true) }).addTo(mySpotLayerGroup);
-                        marker.on('click', () => openModal(customSpot, true));
-                        createListItem(customSpot, 'my-spots-container', true, mySpot.id);
+            mySpotsState.forEach(mySpot => {
+                if (mySpot.type === 'reference') {
+                    const originalSpot = [...SCHOOL_DATA, ...FAMOUS_SPOT_DATA].find(s => s.id === mySpot.originalId);
+                    if (originalSpot) {
+                        const mergedSpot = { ...originalSpot, customDescription: mySpot.customDescription, mySpotId: mySpot.id };
+                        const isBase = (currentBaseSchool && mergedSpot.id === currentBaseSchool.id);
+                        const marker = L.marker([mergedSpot.lat, mergedSpot.lng], { icon: createIcon(mergedSpot.categoryColor, mergedSpot.categoryIcon, true), zIndexOffset: isBase ? 1050 : 500 }).addTo(mySpotLayerGroup);
+                        marker.on('click', () => handleSpotMarkerClick(mergedSpot, true));
                     }
-                });
-            }
+                } else if (mySpot.type === 'custom') {
+                    if (!Number.isFinite(mySpot.lat) || !Number.isFinite(mySpot.lng)) return;
+                    const customSpot = { 
+                        ...mySpot, 
+                        category: mySpot.category || "オリジナル", 
+                        categoryColor: mySpot.categoryColor || "#eab308", 
+                        categoryIcon: mySpot.categoryIcon || "ph-star" 
+                    };
+                    const marker = L.marker([customSpot.lat, customSpot.lng], { icon: createIcon(customSpot.categoryColor, customSpot.categoryIcon, true), zIndexOffset: 500 }).addTo(mySpotLayerGroup);
+                    marker.on('click', () => handleSpotMarkerClick(customSpot, true));
+                }
+            });
+
+            renderSpotLists();
         }
 
-        function createListItem(spot, containerId, isMySpot, mySpotId = null) {
+        function renderSpotLists() {
+            const schoolContainer = document.getElementById('spot-list-school');
+            const famousContainer = document.getElementById('spot-list-famous');
+            const myContainer = document.getElementById('my-spots-container');
+            const myEmptyMsg = document.getElementById('my-spots-empty');
+
+            schoolContainer.innerHTML = '';
+            famousContainer.innerHTML = '';
+            myContainer.innerHTML = '';
+
+            const buildSortedEntries = (list) => {
+                const entries = list.filter(item => matchesListFilter(item.spot)).map(item => ({
+                    spot: item.spot,
+                    isMySpot: item.isMySpot,
+                    mySpotId: item.mySpotId,
+                    dist: getDistanceFromBase(item.spot.lat, item.spot.lng)
+                }));
+                if (sortByDistance && currentBaseSchool) {
+                    entries.sort((a, b) => {
+                        const da = a.dist !== null ? a.dist : Infinity;
+                        const db = b.dist !== null ? b.dist : Infinity;
+                        return da - db;
+                    });
+                }
+                return entries;
+            };
+
+            const schoolEntries = buildSortedEntries(SCHOOL_DATA.map(s => ({ spot: s, isMySpot: false, mySpotId: null })));
+            const famousEntries = buildSortedEntries(FAMOUS_SPOT_DATA.map(s => ({ spot: s, isMySpot: false, mySpotId: null })));
+
+            const resolvedMySpots = [];
+            mySpotsState.forEach(mySpot => {
+                if (mySpot.type === 'reference') {
+                    const originalSpot = [...SCHOOL_DATA, ...FAMOUS_SPOT_DATA].find(s => s.id === mySpot.originalId);
+                    if (originalSpot) {
+                        resolvedMySpots.push({
+                            spot: { ...originalSpot, customDescription: mySpot.customDescription, mySpotId: mySpot.id },
+                            isMySpot: true,
+                            mySpotId: mySpot.id
+                        });
+                    }
+                } else if (mySpot.type === 'custom' && Number.isFinite(mySpot.lat) && Number.isFinite(mySpot.lng)) {
+                    resolvedMySpots.push({
+                        spot: {
+                            ...mySpot,
+                            category: mySpot.category || "オリジナル",
+                            categoryColor: mySpot.categoryColor || "#eab308",
+                            categoryIcon: mySpot.categoryIcon || "ph-star"
+                        },
+                        isMySpot: true,
+                        mySpotId: mySpot.id
+                    });
+                }
+            });
+            const myEntries = buildSortedEntries(resolvedMySpots);
+
+            if (schoolEntries.length === 0) {
+                schoolContainer.innerHTML = '<div class="text-center py-8 text-gray-400 text-xs font-bold">条件にあう学校がありません</div>';
+            } else {
+                schoolEntries.forEach(entry => createListItem(entry.spot, 'spot-list-school', false, null, entry.dist));
+            }
+
+            if (famousEntries.length === 0) {
+                famousContainer.innerHTML = '<div class="text-center py-8 text-gray-400 text-xs font-bold">条件にあうスポットがありません</div>';
+            } else {
+                famousEntries.forEach(entry => createListItem(entry.spot, 'spot-list-famous', false, null, entry.dist));
+            }
+
+            if (mySpotsState.length === 0) {
+                myEmptyMsg.classList.remove('hidden');
+            } else {
+                myEmptyMsg.classList.add('hidden');
+                if (myEntries.length === 0) {
+                    myContainer.innerHTML = '<div class="text-center py-8 text-gray-400 text-xs font-bold">条件にあうマイスポットがありません</div>';
+                } else {
+                    myEntries.forEach(entry => createListItem(entry.spot, 'my-spots-container', true, entry.mySpotId, entry.dist));
+                }
+            }
+
+            lastListCounts = {
+                school: schoolEntries.length,
+                famous: famousEntries.length,
+                my: myEntries.length
+            };
+            updateListCountDisplay();
+        }
+
+        function createListItem(spot, containerId, isMySpot, mySpotId = null, distMeters = null) {
             const container = document.getElementById(containerId);
             const item = document.createElement('div');
             item.className = "p-3 mb-2 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center gap-3 cursor-pointer hover:bg-green-50 active:bg-green-100 transition-colors relative overflow-hidden";
             
-            let deleteBtnHTML = '';
-            if (isMySpot) {
-                deleteBtnHTML = `<button onclick="event.stopPropagation(); requestRemoveMySpot('${mySpotId}')" class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"><i class="ph-bold ph-trash"></i></button>`;
+            const safeColor = escapeHtml(spot.categoryColor || '#eab308');
+            const safeIcon = escapeHtml(spot.categoryIcon || 'ph-star');
+            const safeTitle = escapeHtml(spot.title);
+            const safeCategory = escapeHtml(spot.category);
+            const distText = formatDistanceLabel(distMeters);
+            const distBadgeHTML = distText
+                ? '<span class="text-[10px] font-bold text-green-700 bg-green-100 px-1.5 py-0.5 rounded-full flex-shrink-0">' + escapeHtml(distText) + '</span>'
+                : '';
+
+            item.innerHTML =
+                '<div class="w-10 h-10 rounded-full flex items-center justify-center text-white flex-shrink-0" style="background-color: ' + safeColor + '">' +
+                    '<i class="ph-bold ' + safeIcon + ' text-xl"></i>' +
+                '</div>' +
+                '<div class="pr-8 min-w-0 flex-1">' +
+                    '<h3 class="font-bold text-sm text-gray-800 line-clamp-1">' + safeTitle + '</h3>' +
+                    '<div class="flex items-center gap-1.5 mt-0.5 flex-wrap">' +
+                        '<p class="text-[11px] text-gray-500 font-bold" style="color: ' + safeColor + '">' + safeCategory + '</p>' +
+                        distBadgeHTML +
+                    '</div>' +
+                '</div>';
+
+            if (isMySpot && mySpotId) {
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors';
+                delBtn.innerHTML = '<i class="ph-bold ph-trash"></i>';
+                delBtn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    requestRemoveMySpot(mySpotId);
+                });
+                item.appendChild(delBtn);
             }
 
-            item.innerHTML = `
-                <div class="w-10 h-10 rounded-full flex items-center justify-center text-white flex-shrink-0" style="background-color: ${spot.categoryColor}">
-                    <i class="ph-bold ${spot.categoryIcon} text-xl"></i>
-                </div>
-                <div class="pr-8">
-                    <h3 class="font-bold text-sm text-gray-800 line-clamp-1">${spot.title}</h3>
-                    <p class="text-[11px] text-gray-500 font-bold mt-0.5" style="color: ${spot.categoryColor}">${spot.category}</p>
-                </div>
-                ${deleteBtnHTML}
-            `;
             item.addEventListener('click', () => {
                 closeDrawer();
                 map.setView([spot.lat, spot.lng], 16, { animate: true });
@@ -1064,6 +1414,7 @@
         }
 
         function switchTab(tabId) {
+            currentListTab = tabId;
             const tabs = { school: 'tab-school', famous: 'tab-famous', my: 'tab-my' };
             const lists = { school: 'spot-list-school', famous: 'spot-list-famous', my: 'spot-list-my' };
             Object.keys(tabs).forEach(key => {
@@ -1076,7 +1427,55 @@
                     l.classList.add('hidden');
                 }
             });
+            const catSelect = document.getElementById('list-category-filter');
+            if (listCategoryFilter !== 'all' || (catSelect && catSelect.value !== 'all')) {
+                listCategoryFilter = 'all';
+                if (catSelect) catSelect.value = 'all';
+                renderSpotLists();
+            } else {
+                updateListCountDisplay();
+            }
         }
+
+        document.getElementById('list-search-input').addEventListener('input', (e) => {
+            listSearchQuery = e.target.value;
+            const clearBtn = document.getElementById('btn-clear-list-search');
+            if (listSearchQuery.length > 0) clearBtn.classList.remove('hidden');
+            else clearBtn.classList.add('hidden');
+            renderSpotLists();
+        });
+
+        document.getElementById('list-category-filter').addEventListener('change', (e) => {
+            listCategoryFilter = e.target.value;
+            renderSpotLists();
+        });
+
+        window.clearListSearch = function() {
+            const input = document.getElementById('list-search-input');
+            input.value = '';
+            listSearchQuery = '';
+            document.getElementById('btn-clear-list-search').classList.add('hidden');
+            renderSpotLists();
+            input.focus();
+        };
+
+        window.toggleDistanceSort = function() {
+            if (!currentBaseSchool) {
+                showToast('さきにきょてん校を選んでください');
+                return;
+            }
+            sortByDistance = !sortByDistance;
+            const btn = document.getElementById('btn-sort-distance');
+            const hint = document.getElementById('list-distance-hint');
+            if (sortByDistance) {
+                btn.className = "py-1.5 px-2.5 text-[11px] font-bold bg-green-500 text-white border border-green-600 rounded-lg flex items-center gap-1 active:scale-95 transition-colors flex-shrink-0 shadow-sm";
+                hint.classList.remove('hidden');
+            } else {
+                btn.className = "py-1.5 px-2.5 text-[11px] font-bold bg-gray-100 hover:bg-green-100 text-gray-700 border border-gray-200 rounded-lg flex items-center gap-1 active:scale-95 transition-colors flex-shrink-0";
+                hint.classList.add('hidden');
+            }
+            renderSpotLists();
+        };
 
         /* =========================================================================
            6. モーダル・詳細機能 (メモリ解放・写真変更・編集)
@@ -1092,29 +1491,37 @@
         function closeDrawer() { drawer.classList.add('translate-x-full'); }
         
         function generatePlaceholderImage(title, bgColor) {
-            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="100%" height="100%" fill="${bgColor}20" /><text x="50%" y="45%" font-family="sans-serif" font-size="50" fill="${bgColor}" text-anchor="middle" font-weight="bold">📷 NO IMAGE</text><text x="50%" y="60%" font-family="sans-serif" font-size="20" fill="#333" text-anchor="middle">「${title}」の写真を</text><text x="50%" y="70%" font-family="sans-serif" font-size="20" fill="#333" text-anchor="middle">とりにいこう！</text></svg>`;
-            return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+            const safeTitle = escapeHtml(title);
+            const safeBg = escapeHtml(bgColor || '#eab308');
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="100%" height="100%" fill="' + safeBg + '20" /><text x="50%" y="45%" font-family="sans-serif" font-size="50" fill="' + safeBg + '" text-anchor="middle" font-weight="bold">📷 NO IMAGE</text><text x="50%" y="60%" font-family="sans-serif" font-size="20" fill="#333" text-anchor="middle">「' + safeTitle + '」の写真を</text><text x="50%" y="70%" font-family="sans-serif" font-size="20" fill="#333" text-anchor="middle">とりにいこう！</text></svg>';
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
         }
 
         async function openModal(spot, openedFromMySpot) {
-            currentActiveSpot = spot;
-            document.getElementById('modal-title').textContent = spot.title;
-            document.getElementById('modal-category-badge').innerHTML = `<i class="ph-fill ${spot.categoryIcon}" style="color:${spot.categoryColor}"></i> ${spot.category}`;
+            currentActiveSpot = Object.assign({}, spot);
+            document.getElementById('modal-title').textContent = currentActiveSpot.title;
+            document.getElementById('modal-category-badge').innerHTML = '<i class="ph-fill ' + escapeHtml(currentActiveSpot.categoryIcon) + '" style="color:' + escapeHtml(currentActiveSpot.categoryColor) + '"></i> ' + escapeHtml(currentActiveSpot.category);
             
             const img = document.getElementById('modal-image');
             img.src = ""; 
             if (activeObjectURL) { URL.revokeObjectURL(activeObjectURL); activeObjectURL = null; }
 
-            // 既存スポット(参照型)の場合、すでに写真が登録されているかチェック
+            // 既存スポット(参照型)の場合、すでにマイスポット登録・写真・編集メモがあるか最新状態を引き当てる
             let spotImageId = null;
-            if (spot.type === 'custom') {
-                spotImageId = spot.imageId;
+            let targetMySpot = null;
+            if (currentActiveSpot.type === 'custom') {
+                spotImageId = currentActiveSpot.imageId;
             } else {
-                const targetMySpot = mySpotsState.find(my => my.type === 'reference' && my.originalId === (spot.originalId || spot.id));
-                if (targetMySpot && targetMySpot.imageId) {
-                    spotImageId = targetMySpot.imageId;
-                    currentActiveSpot.imageId = spotImageId;
+                targetMySpot = mySpotsState.find(my => my.type === 'reference' && my.originalId === (currentActiveSpot.originalId || currentActiveSpot.id));
+                if (targetMySpot) {
                     currentActiveSpot.mySpotId = targetMySpot.id;
+                    if (targetMySpot.customDescription !== undefined) {
+                        currentActiveSpot.customDescription = targetMySpot.customDescription;
+                    }
+                    if (targetMySpot.imageId) {
+                        spotImageId = targetMySpot.imageId;
+                        currentActiveSpot.imageId = spotImageId;
+                    }
                 }
             }
 
@@ -1122,10 +1529,10 @@
                 try {
                     const blob = await getImageFromDB(spotImageId);
                     if (blob) { activeObjectURL = URL.createObjectURL(blob); img.src = activeObjectURL; }
-                    else img.src = spot.imageUrl ? spot.imageUrl : generatePlaceholderImage(spot.title, spot.categoryColor);
-                } catch(e) { img.src = spot.imageUrl ? spot.imageUrl : generatePlaceholderImage(spot.title, spot.categoryColor); }
+                    else img.src = currentActiveSpot.imageUrl ? currentActiveSpot.imageUrl : generatePlaceholderImage(currentActiveSpot.title, currentActiveSpot.categoryColor);
+                } catch(e) { img.src = currentActiveSpot.imageUrl ? currentActiveSpot.imageUrl : generatePlaceholderImage(currentActiveSpot.title, currentActiveSpot.categoryColor); }
             } else {
-                img.src = spot.imageUrl ? spot.imageUrl : generatePlaceholderImage(spot.title, spot.categoryColor);
+                img.src = currentActiveSpot.imageUrl ? currentActiveSpot.imageUrl : generatePlaceholderImage(currentActiveSpot.title, currentActiveSpot.categoryColor);
             }
 
             const descEl = document.getElementById('modal-description');
@@ -1134,7 +1541,7 @@
             const editArea = document.getElementById('modal-description-edit');
             
             descEl.classList.remove('hidden'); editArea.classList.add('hidden'); saveBtn.classList.add('hidden');
-            descEl.textContent = spot.customDescription || spot.description || "説明がありません。";
+            descEl.textContent = currentActiveSpot.customDescription || currentActiveSpot.description || "説明がありません。";
             
             const toggleBtn = document.getElementById('btn-toggle-myspot');
             const btnText = document.getElementById('myspot-btn-text');
@@ -1143,27 +1550,25 @@
             const editImgBtns = document.getElementById('edit-image-buttons');
             editImgBtns.classList.remove('hidden'); // 全てのスポットで常にカメラボタンを表示
 
-            if (spot.type === 'custom') {
+            if (currentActiveSpot.type === 'custom') {
                 editBtn.classList.remove('hidden');
-                editBtn.onclick = () => startEditDescription(spot.customDescription || spot.description);
+                editBtn.onclick = () => startEditDescription(currentActiveSpot.customDescription || currentActiveSpot.description);
                 
                 toggleBtn.className = "w-full bg-red-100 hover:bg-red-200 text-red-700 font-bold py-3 rounded-xl transition-colors shadow-sm flex justify-center items-center gap-2 active:scale-[0.98]";
                 icon.className = "ph-bold ph-trash text-lg"; btnText.textContent = "このスポットを消す";
-                toggleBtn.onclick = () => { requestRemoveMySpot(spot.id); closeModal(); };
+                toggleBtn.onclick = () => { requestRemoveMySpot(currentActiveSpot.id); closeModal(); };
             } else {
-                const targetMySpot = mySpotsState.find(my => my.type === 'reference' && my.originalId === (spot.originalId || spot.id));
-                
                 if (targetMySpot || openedFromMySpot) {
                     editBtn.classList.remove('hidden');
-                    editBtn.onclick = () => startEditDescription(spot.customDescription || spot.description);
+                    editBtn.onclick = () => startEditDescription(currentActiveSpot.customDescription || currentActiveSpot.description);
                     toggleBtn.className = "w-full bg-red-100 hover:bg-red-200 text-red-700 font-bold py-3 rounded-xl transition-colors shadow-sm flex justify-center items-center gap-2 active:scale-[0.98]";
                     icon.className = "ph-bold ph-trash text-lg"; btnText.textContent = "マイスポットから外す";
-                    toggleBtn.onclick = () => { requestRemoveMySpot(targetMySpot ? targetMySpot.id : spot.mySpotId); closeModal(); };
+                    toggleBtn.onclick = () => { requestRemoveMySpot(targetMySpot ? targetMySpot.id : currentActiveSpot.mySpotId); closeModal(); };
                 } else {
                     editBtn.classList.add('hidden');
                     toggleBtn.className = "w-full bg-yellow-400 hover:bg-yellow-500 text-yellow-900 font-bold py-3 rounded-xl transition-colors shadow-md flex justify-center items-center gap-2 active:scale-[0.98]";
                     icon.className = "ph-bold ph-star text-lg"; btnText.textContent = "マイスポットに追加";
-                    toggleBtn.onclick = () => { addReferenceToMySpot(spot.id); closeModal(); };
+                    toggleBtn.onclick = () => { addReferenceToMySpot(currentActiveSpot.id); closeModal(); };
                 }
             }
 
@@ -1194,6 +1599,10 @@
                     ctx.drawImage(img, 0, 0, w, h);
                     
                     canvas.toBlob(async (blob) => {
+                        if (!blob) {
+                            showToast("❌ 写真の変換に失敗しました。");
+                            return;
+                        }
                         const btns = document.getElementById('edit-image-buttons');
                         btns.style.opacity = '0.5'; btns.style.pointerEvents = 'none';
 
@@ -1237,7 +1646,9 @@
                             if (isNewReference) {
                                 showToast("📸 写真を登録し、マイスポットに追加しました！");
                                 renderAllSpots();
-                                openModal(currentActiveSpot, true); // ボタン状態を更新するためリロード
+                                if (!modal.classList.contains('hidden') && !modal.classList.contains('opacity-0')) {
+                                    openModal(currentActiveSpot, true); // ボタン状態を更新するためリロード
+                                }
                             } else {
                                 showToast("📸 写真を変更しました！");
                                 renderAllSpots(); 
@@ -1268,17 +1679,25 @@
 
             saveBtn.onclick = () => {
                 const newText = editArea.value.trim();
-                descEl.textContent = newText || "説明がありません。";
+                let displayText = newText || "説明がありません。";
                 
                 if (currentActiveSpot) {
                     const mySpotId = currentActiveSpot.mySpotId || currentActiveSpot.id;
                     const spotIndex = mySpotsState.findIndex(s => s.id === mySpotId);
                     if (spotIndex !== -1) {
                         mySpotsState[spotIndex].customDescription = newText;
+                        currentActiveSpot.customDescription = newText;
+                        if (mySpotsState[spotIndex].type === 'custom') {
+                            mySpotsState[spotIndex].description = newText;
+                            currentActiveSpot.description = newText;
+                        } else if (!newText) {
+                            displayText = currentActiveSpot.description || "説明がありません。";
+                        }
                         safeStorageSet('explore_my_spots', mySpotsState);
                         renderAllSpots();
                     }
                 }
+                descEl.textContent = displayText;
                 editArea.classList.add('hidden'); saveBtn.classList.add('hidden');
                 descEl.classList.remove('hidden'); editBtn.classList.remove('hidden');
             };
@@ -1302,7 +1721,7 @@
         async function requestRemoveMySpot(mySpotId) {
             const spotToRemove = mySpotsState.find(my => my.id === mySpotId);
             if (!spotToRemove) return;
-            if (spotToRemove.type === 'custom' && spotToRemove.imageId) await deleteImageFromDB(spotToRemove.imageId);
+            if (spotToRemove.imageId) await deleteImageFromDB(spotToRemove.imageId);
             mySpotsState = mySpotsState.filter(my => my.id !== mySpotId);
             safeStorageSet('explore_my_spots', mySpotsState);
             showToast("🗑️ スポットを削除しました。"); renderAllSpots();
@@ -1312,18 +1731,348 @@
            7. オリジナルスポット作成 (スナイパーモード入力監視付き)
         ========================================================================= */
         let activeCreateBlob = null;
+        let activeCreatePreviewURL = null;
         let createLocation = null;
 
         function enterTargetMode() {
             closeDrawer();
+            if (isMeasureMode) exitMeasureMode(false, true);
             document.getElementById('target-ui').classList.remove('hidden');
-            document.getElementById('btn-target-mode').classList.add('hidden');
+            document.getElementById('map-action-buttons').classList.add('hidden');
         }
 
         function cancelTargetMode() {
             document.getElementById('target-ui').classList.add('hidden');
-            document.getElementById('btn-target-mode').classList.remove('hidden');
+            document.getElementById('map-action-buttons').classList.remove('hidden');
         }
+
+        window.startCreateSpotAtLocation = function(lat, lng) {
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+            map.closePopup();
+            createLocation = L.latLng(lat, lng);
+            openCreateModal();
+        };
+
+        /* =========================================================================
+           7-B. 多点ルートのきょり＆あるく時間計測 / GPS現在地機能
+        ========================================================================= */
+        const MAX_MEASURE_POINTS = 30;
+        const MEASURE_STORAGE_KEY = 'explore_measure_points';
+        let isMeasureMode = false;
+        let measurePoints = [];
+        let isLocatingGPS = false;
+
+        function saveMeasurePoints() {
+            const serialized = measurePoints.map(pt => ({
+                lat: pt.latlng.lat,
+                lng: pt.latlng.lng,
+                label: pt.label || ''
+            }));
+            safeStorageSet(MEASURE_STORAGE_KEY, serialized);
+        }
+
+        function loadMeasurePoints() {
+            const saved = safeStorageGet(MEASURE_STORAGE_KEY, []);
+            if (!Array.isArray(saved) || saved.length === 0) {
+                updateMeasureUI();
+                return;
+            }
+            const restored = [];
+            for (let i = 0; i < saved.length && restored.length < MAX_MEASURE_POINTS; i++) {
+                const item = saved[i];
+                if (!item || typeof item !== 'object') continue;
+                const lat = Number(item.lat);
+                const lng = Number(item.lng);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+                restored.push({
+                    latlng: L.latLng(lat, lng),
+                    label: typeof item.label === 'string' ? item.label : ''
+                });
+            }
+            measurePoints = restored;
+            if (isMeasureMode) renderMeasureGraphics();
+            updateMeasureUI();
+        }
+
+        function formatDurationMinutes(totalMinutes) {
+            const mins = Math.max(1, Math.round(totalMinutes));
+            if (mins < 60) return '約' + mins + '分';
+            const hours = Math.floor(mins / 60);
+            const rem = mins % 60;
+            return rem === 0 ? ('約' + hours + '時間') : ('約' + hours + '時間' + rem + '分');
+        }
+
+        function calcMeasureTotalMeters() {
+            let total = 0;
+            for (let i = 1; i < measurePoints.length; i++) {
+                total += measurePoints[i - 1].latlng.distanceTo(measurePoints[i].latlng);
+            }
+            return total;
+        }
+
+        function renderMeasureGraphics() {
+            measureLayerGroup.clearLayers();
+            if (!isMeasureMode) {
+                if (map.hasLayer(measureLayerGroup)) map.removeLayer(measureLayerGroup);
+                return;
+            }
+            if (!map.hasLayer(measureLayerGroup)) map.addLayer(measureLayerGroup);
+            const count = measurePoints.length;
+
+            if (count >= 2) {
+                const latlngs = measurePoints.map(pt => pt.latlng);
+                L.polyline(latlngs, {
+                    color: '#4f46e5',
+                    weight: 4,
+                    dashArray: '8, 8',
+                    opacity: 0.9
+                }).addTo(measureLayerGroup);
+            }
+
+            measurePoints.forEach((pt, idx) => {
+                let bg = '#4f46e5';
+                if (idx === 0) bg = '#16a34a';
+                else if (idx === count - 1) bg = '#db2777';
+
+                const badgeIcon = L.divIcon({
+                    className: 'custom-measure-marker',
+                    html: '<div style="width:22px;height:22px;border-radius:50%;background:' + bg + ';color:#fff;font-weight:bold;font-size:11px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,0.35);">' + (idx + 1) + '</div>',
+                    iconSize: [22, 22],
+                    iconAnchor: [11, 11]
+                });
+                L.marker(pt.latlng, { icon: badgeIcon, interactive: false, zIndexOffset: 1100 + idx }).addTo(measureLayerGroup);
+            });
+
+            if (count >= 2) {
+                const totalMeters = calcMeasureTotalMeters();
+                const distLabel = totalMeters < 1000 ? (Math.round(totalMeters) + ' m') : ((totalMeters / 1000).toFixed(2) + ' km');
+                const lastLatLng = measurePoints[count - 1].latlng;
+                const labelIcon = L.divIcon({
+                    className: 'custom-measure-label',
+                    html: '<div style="display:inline-block;white-space:nowrap;background:rgba(79,70,229,0.95);color:#fff;font-weight:bold;font-size:12px;padding:3px 9px;border-radius:9999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.3);transform:translate(-50%,-150%);">合計 ' + escapeHtml(distLabel) + '</div>',
+                    iconSize: [0, 0]
+                });
+                L.marker(lastLatLng, { icon: labelIcon, interactive: false, zIndexOffset: 1180 }).addTo(measureLayerGroup);
+            }
+        }
+
+        function updateMeasureUI() {
+            const statusEl = document.getElementById('measure-status');
+            const schoolBtn = document.getElementById('btn-measure-from-school');
+            const countBadge = document.getElementById('measure-count-badge');
+            const btnBadge = document.getElementById('measure-btn-badge');
+            const undoBtn = document.getElementById('btn-measure-undo');
+            const clearBtn = document.getElementById('btn-measure-clear');
+            if (!statusEl || !schoolBtn) return;
+
+            const count = measurePoints.length;
+            if (countBadge) countBadge.textContent = count + ' / ' + MAX_MEASURE_POINTS;
+            if (btnBadge) {
+                if (count > 0) {
+                    btnBadge.textContent = String(count);
+                    btnBadge.classList.remove('hidden', 'bg-indigo-600', 'bg-pink-500');
+                    btnBadge.classList.add(isMeasureMode ? 'bg-pink-500' : 'bg-indigo-600');
+                } else {
+                    btnBadge.classList.add('hidden');
+                }
+            }
+            if (undoBtn) undoBtn.disabled = (count === 0);
+            if (clearBtn) clearBtn.disabled = (count === 0);
+
+            if (count === 0) {
+                statusEl.innerHTML = '地図やスポットピンをタップして点を追加しよう（最大' + MAX_MEASURE_POINTS + '点）';
+                if (currentBaseSchool) schoolBtn.classList.remove('hidden');
+                else schoolBtn.classList.add('hidden');
+            } else if (count === 1) {
+                const startLabel = measurePoints[0].label ? ('①「' + escapeHtml(measurePoints[0].label) + '」から ') : '①を選びました。';
+                statusEl.innerHTML = startLabel + '次の場所をタップして道をつなごう！';
+                schoolBtn.classList.add('hidden');
+            } else {
+                schoolBtn.classList.add('hidden');
+                const totalMeters = calcMeasureTotalMeters();
+                const distStr = totalMeters < 1000 ? (Math.round(totalMeters) + ' m') : ((totalMeters / 1000).toFixed(2) + ' km');
+                const walkStr = formatDurationMinutes(totalMeters / 80); // 分速80m
+                const carStr = formatDurationMinutes((totalMeters / 1000) / 40 * 60); // 時速40km
+                const lastPoint = measurePoints[count - 1];
+                const lastLabelHtml = lastPoint.label
+                    ? '<div class="text-[10px] text-indigo-700 mt-1 truncate">さいごの点: ' + escapeHtml(lastPoint.label) + '</div>'
+                    : '';
+                const hintText = count >= MAX_MEASURE_POINTS
+                    ? '上限の' + MAX_MEASURE_POINTS + '点になりました'
+                    : '続けてタップすると道のりをのばせます';
+
+                statusEl.innerHTML =
+                    '<div class="flex items-center justify-between gap-2 text-sm text-indigo-800 mb-1">' +
+                        '<span>合計きょり（' + (count - 1) + '区間）</span>' +
+                        '<span class="text-base font-bold">' + escapeHtml(distStr) + '</span>' +
+                    '</div>' +
+                    '<div class="flex items-center justify-between gap-2 text-[11px] text-gray-600">' +
+                        '<span>🚶 あるき: <b class="text-gray-800">' + escapeHtml(walkStr) + '</b></span>' +
+                        '<span>🚗 くるま: <b class="text-gray-800">' + escapeHtml(carStr) + '</b></span>' +
+                    '</div>' +
+                    lastLabelHtml +
+                    '<div class="text-[10px] text-gray-500 mt-1">' + escapeHtml(hintText) + '</div>';
+            }
+        }
+
+        function addMeasurePoint(latlng, label) {
+            if (!latlng) return;
+            if (measurePoints.length >= MAX_MEASURE_POINTS) {
+                showToast('📏 点は最大' + MAX_MEASURE_POINTS + '個までです（1つ消すか全部消してね）');
+                return;
+            }
+            measurePoints.push({ latlng: latlng, label: label || '' });
+            saveMeasurePoints();
+            renderMeasureGraphics();
+            updateMeasureUI();
+        }
+
+        window.toggleMeasureMode = function() {
+            if (isMeasureMode) exitMeasureMode(false, false);
+            else enterMeasureMode();
+        };
+
+        function enterMeasureMode() {
+            closeDrawer();
+            cancelTargetMode();
+            isMeasureMode = true;
+
+            const btn = document.getElementById('btn-measure-mode');
+            btn.className = "relative bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg rounded-full w-12 h-12 flex items-center justify-center border-2 border-indigo-200 ring-4 ring-indigo-300/60 active:scale-95 transition-all";
+            document.getElementById('measure-panel').classList.remove('hidden');
+            map.getContainer().style.cursor = 'crosshair';
+            renderMeasureGraphics();
+            updateMeasureUI();
+            if (measurePoints.length > 0) {
+                showToast('📏 保存中のルート（' + measurePoints.length + '点）を再表示しました');
+            } else {
+                showToast('📏 道にそって地図やピンをタップしよう（最大' + MAX_MEASURE_POINTS + '点）');
+            }
+        }
+
+        window.exitMeasureMode = function(clearDrawings, silent) {
+            isMeasureMode = false;
+            const btn = document.getElementById('btn-measure-mode');
+            btn.className = "relative bg-white hover:bg-indigo-50 text-indigo-600 shadow-lg rounded-full w-12 h-12 flex items-center justify-center border-2 border-indigo-200 active:scale-95 transition-all";
+            document.getElementById('measure-panel').classList.add('hidden');
+            map.getContainer().style.cursor = '';
+            measureLayerGroup.clearLayers();
+            if (map.hasLayer(measureLayerGroup)) map.removeLayer(measureLayerGroup);
+            if (clearDrawings === true) {
+                measurePoints = [];
+                saveMeasurePoints();
+            } else if (!silent && measurePoints.length > 0) {
+                showToast('📏 ルートを保存して非表示にしました（定規ボタンで再表示できます）');
+            }
+            updateMeasureUI();
+        };
+
+        window.undoMeasurePoint = function() {
+            if (measurePoints.length === 0) return;
+            measurePoints.pop();
+            saveMeasurePoints();
+            renderMeasureGraphics();
+            updateMeasureUI();
+        };
+
+        window.resetMeasurePoints = function() {
+            if (measurePoints.length === 0) return;
+            measurePoints = [];
+            measureLayerGroup.clearLayers();
+            saveMeasurePoints();
+            updateMeasureUI();
+            showToast('🗑️ ルートを全部消しました');
+        };
+
+        window.useBaseSchoolAsMeasureStart = function() {
+            if (!currentBaseSchool) {
+                showToast('きょてん校が設定されていません');
+                return;
+            }
+            measurePoints = [{
+                latlng: L.latLng(currentBaseSchool.lat, currentBaseSchool.lng),
+                label: currentBaseSchool.title
+            }];
+            saveMeasurePoints();
+            renderMeasureGraphics();
+            updateMeasureUI();
+            map.panTo([currentBaseSchool.lat, currentBaseSchool.lng], { animate: true });
+        };
+
+        map.on('click', (e) => {
+            if (!isMeasureMode) return;
+            addMeasurePoint(e.latlng, '');
+        });
+
+        window.locateCurrentPosition = function() {
+            if (isLocatingGPS) return;
+            if (!navigator.geolocation) {
+                showToast('❌ この端末では現在地機能が使えません');
+                return;
+            }
+
+            isLocatingGPS = true;
+            const icon = document.getElementById('icon-gps');
+            icon.className = 'ph-bold ph-spinner animate-spin text-2xl';
+            showToast('📡 いまの場所をさがしています...');
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    isLocatingGPS = false;
+                    icon.className = 'ph-bold ph-navigation-arrow text-2xl';
+
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    const acc = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 50;
+
+                    gpsLayerGroup.clearLayers();
+                    L.circle([lat, lng], {
+                        radius: Math.min(Math.max(acc, 10), 500),
+                        color: '#2563eb',
+                        fillColor: '#3b82f6',
+                        fillOpacity: 0.15,
+                        weight: 1.5,
+                        interactive: false
+                    }).addTo(gpsLayerGroup);
+
+                    const gpsIcon = L.divIcon({
+                        className: 'custom-gps-marker',
+                        html: '<div class="gps-pulse-dot"></div>',
+                        iconSize: [18, 18],
+                        iconAnchor: [9, 9]
+                    });
+                    const gpsMarker = L.marker([lat, lng], { icon: gpsIcon, zIndexOffset: 1200 }).addTo(gpsLayerGroup);
+                    const popupHtml =
+                        '<div style="font-family:\'M PLUS Rounded 1c\',sans-serif;min-width:170px;">' +
+                            '<div style="font-weight:bold;color:#1d4ed8;font-size:13px;margin-bottom:4px;">📍 いまここ！</div>' +
+                            '<div style="font-size:11px;color:#4b5563;margin-bottom:8px;">誤差 約' + Math.round(acc) + 'm</div>' +
+                            '<button onclick="startCreateSpotAtLocation(' + lat + ',' + lng + ')" style="background:#facc15;color:#713f12;font-weight:bold;font-size:12px;padding:8px 10px;border-radius:10px;border:none;cursor:pointer;width:100%;">➕ ここにスポットをつくる</button>' +
+                        '</div>';
+                    gpsMarker.bindPopup(popupHtml);
+                    gpsMarker.on('click', () => {
+                        if (isMeasureMode) {
+                            gpsMarker.closePopup();
+                            addMeasurePoint(L.latLng(lat, lng), 'いまここ（現在地）');
+                        }
+                    });
+
+                    map.flyTo([lat, lng], Math.max(map.getZoom(), 16), { animate: true, duration: 1.2 });
+                    showToast('📍 現在地へ移動しました！青い丸からスポット追加もできます');
+                },
+                (err) => {
+                    isLocatingGPS = false;
+                    icon.className = 'ph-bold ph-navigation-arrow text-2xl';
+                    if (err && err.code === 1) {
+                        showToast('❌ 位置情報の許可が必要です（ブラウザ設定を確認してください）');
+                    } else if (err && err.code === 3) {
+                        showToast('❌ 現在地の取得がタイムアウトしました');
+                    } else {
+                        showToast('❌ 現在地を取得できませんでした');
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+            );
+        };
 
         function confirmTargetLocation() {
             createLocation = map.getCenter();
@@ -1341,11 +2090,19 @@
         document.getElementById('create-desc').addEventListener('input', checkCreateFormValidity);
 
         function openCreateModal() {
+            if (activeCreatePreviewURL) {
+                URL.revokeObjectURL(activeCreatePreviewURL);
+                activeCreatePreviewURL = null;
+            }
             document.getElementById('create-title').value = '';
             document.getElementById('create-desc').value = '';
             document.getElementById('create-preview').src = '';
             document.getElementById('create-preview').classList.add('hidden');
+            document.getElementById('create-reselect-buttons').classList.add('hidden');
             document.getElementById('create-placeholder').classList.remove('hidden');
+            
+            const defaultCat = document.querySelector('input[name="spot-category"][value="オリジナル|#eab308|ph-star"]');
+            if (defaultCat) defaultCat.checked = true;
             
             // ★修正ポイント4: ボタンの状態とテキストをリセット
             const btn = document.getElementById('btn-save-create');
@@ -1362,7 +2119,13 @@
         function closeCreateModal() {
             const createModal = document.getElementById('create-modal');
             createModal.classList.add('opacity-0');
-            setTimeout(() => createModal.classList.add('hidden'), 300);
+            setTimeout(() => {
+                createModal.classList.add('hidden');
+                if (activeCreatePreviewURL) {
+                    URL.revokeObjectURL(activeCreatePreviewURL);
+                    activeCreatePreviewURL = null;
+                }
+            }, 300);
         }
 
         window.handleCreateImage = function(e) {
@@ -1384,10 +2147,16 @@
                     ctx.drawImage(img, 0, 0, w, h);
                     
                     canvas.toBlob((blob) => {
+                        if (!blob) {
+                            showToast("❌ 画像の変換に失敗しました。");
+                            return;
+                        }
                         activeCreateBlob = blob;
-                        const url = URL.createObjectURL(blob);
-                        document.getElementById('create-preview').src = url;
+                        if (activeCreatePreviewURL) URL.revokeObjectURL(activeCreatePreviewURL);
+                        activeCreatePreviewURL = URL.createObjectURL(blob);
+                        document.getElementById('create-preview').src = activeCreatePreviewURL;
                         document.getElementById('create-preview').classList.remove('hidden');
+                        document.getElementById('create-reselect-buttons').classList.remove('hidden');
                         document.getElementById('create-placeholder').classList.add('hidden');
                         checkCreateFormValidity(); 
                     }, 'image/jpeg', 0.7);
@@ -1482,14 +2251,14 @@
 
             const icon = L.divIcon({
                 className: 'custom-area-marker',
-                html: `<div id="dynamic-shape" class="area-shape-inner ${cssClass}" style="border-color: ${borderColor}; background-color: ${bgColor}; background-image: ${bgImage}; background-size: ${bgSize}; background-position: top left;">${innerHTML}</div>`,
+                html: '<div id="dynamic-shape" class="area-shape-inner ' + cssClass + '" style="border-color: ' + borderColor + '; background-color: ' + bgColor + '; background-image: ' + bgImage + '; background-size: ' + bgSize + '; background-position: top left;">' + innerHTML + '</div>',
                 iconSize: [0, 0] 
             });
 
 
-            currentAreaMarker = L.marker(center, { icon: icon, draggable: true, zIndexOffset: 1000 }).addTo(map);
+            currentAreaMarker = L.marker(center, { icon: icon, draggable: true, zIndexOffset: 1000 }).addTo(areaLayers);
             currentAreaMarker.areaData = { width: wMeters, height: hMeters, rotation: 0 };
-            areaLayers.addLayer(currentAreaMarker);
+            updateAreaMarkerSize();
 
             map.flyTo(center, zoomLevel, { animate: true, duration: 1.5 });
             currentAreaMarker.on('drag', updateAreaMarkerSize);
@@ -1504,11 +2273,11 @@
                 el.style.width = px.pxW + 'px'; el.style.height = px.pxH + 'px';
                 el.style.marginLeft = -(px.pxW / 2) + 'px'; el.style.marginTop = -(px.pxH / 2) + 'px';
                 const inner = el.querySelector('#dynamic-shape');
-                if (inner) inner.style.transform = `rotate(${data.rotation}deg)`;
+                if (inner) inner.style.transform = 'rotate(' + data.rotation + 'deg)';
             }
         }
 
-        map.on('zoom', updateAreaMarkerSize); map.on('zoomend', updateAreaMarkerSize);
+        map.on('zoom', updateAreaMarkerSize); map.on('zoomend', updateAreaMarkerSize); map.on('moveend', updateAreaMarkerSize);
         document.getElementById('rotation-slider').addEventListener('input', (e) => {
             if (currentAreaMarker) {
                 const deg = e.target.value;
@@ -1555,7 +2324,7 @@
                 const exportData = [];
                 for (const spot of mySpotsState) {
                     let spotData = { ...spot };
-                    if (spot.type === 'custom' && spot.imageId) {
+                    if (spot.imageId) {
                         try {
                             const blob = await getImageFromDB(spot.imageId);
                             if (blob) spotData.imageData = await blobToBase64(blob);
@@ -1598,21 +2367,37 @@
             reader.onload = async (e) => {
                 try {
                     const data = JSON.parse(e.target.result);
+                    if (!Array.isArray(data)) throw new Error('Invalid JSON format');
                     let importedCount = 0;
                     for (const spot of data) {
-                        if (spot.imageData && spot.imageId) {
-                            const blob = await base64ToBlob(spot.imageData);
-                            await saveImageToDB(spot.imageId, blob);
-                            delete spot.imageData; 
+                        if (!spot || typeof spot !== 'object' || !spot.id) continue;
+                        if (mySpotsState.find(s => s.id === spot.id)) continue;
+                        if (spot.type === 'custom') {
+                            const latNum = Number(spot.lat);
+                            const lngNum = Number(spot.lng);
+                            if (!Number.isFinite(latNum) || !Number.isFinite(lngNum) || latNum < -90 || latNum > 90 || lngNum < -180 || lngNum > 180) {
+                                continue;
+                            }
+                            spot.lat = latNum;
+                            spot.lng = lngNum;
                         }
-                        if (!mySpotsState.find(s => s.id === spot.id)) {
-                            mySpotsState.push(spot);
-                            importedCount++;
+                        if (typeof spot.imageData === 'string' && spot.imageData.indexOf('data:image/') === 0 && spot.imageId) {
+                            try {
+                                const blob = await base64ToBlob(spot.imageData);
+                                await saveImageToDB(spot.imageId, blob);
+                            } catch (imgErr) {
+                                console.error("Image Restore Error", imgErr);
+                            }
+                            delete spot.imageData;
+                        } else if (spot.imageData) {
+                            delete spot.imageData;
                         }
+                        mySpotsState.push(spot);
+                        importedCount++;
                     }
                     safeStorageSet('explore_my_spots', mySpotsState);
                     renderAllSpots(); closeDataModal();
-                    showToast(`🔄 ${importedCount}件のスポットを復元しました！`);
+                    showToast('🔄 ' + importedCount + '件のスポットを復元しました！');
                 } catch(err) { showToast("❌ ファイルの読み込みに失敗しました"); }
             };
             reader.readAsText(file);
@@ -1620,6 +2405,55 @@
         }
 
         // --- CSV 処理 (Excel用テキスト) ---
+        function parseCSVRows(text) {
+            const cleanText = String(text || '').replace(/^\uFEFF/, '');
+            const rows = [];
+            let row = [];
+            let field = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < cleanText.length; i++) {
+                const ch = cleanText[i];
+                if (inQuotes) {
+                    if (ch === '"') {
+                        if (cleanText[i + 1] === '"') {
+                            field += '"';
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        field += ch;
+                    }
+                } else {
+                    if (ch === '"') {
+                        inQuotes = true;
+                    } else if (ch === ',') {
+                        row.push(field);
+                        field = '';
+                    } else if (ch === '\r') {
+                        if (cleanText[i + 1] === '\n') i++;
+                        row.push(field);
+                        rows.push(row);
+                        row = [];
+                        field = '';
+                    } else if (ch === '\n') {
+                        row.push(field);
+                        rows.push(row);
+                        row = [];
+                        field = '';
+                    } else {
+                        field += ch;
+                    }
+                }
+            }
+            if (field.length > 0 || row.length > 0) {
+                row.push(field);
+                rows.push(row);
+            }
+            return rows;
+        }
+
         function exportCSV(mode = 'download') {
             let csv = '\uFEFF';
             csv += "種類,なまえ,はっけんメモ,緯度(Lat),経度(Lng)\n";
@@ -1634,10 +2468,10 @@
                 } else { title = spot.title; }
 
                 desc = spot.customDescription || spot.description || "";
-                title = `"${title.replace(/"/g, '""')}"`;
-                desc = `"${desc.replace(/"/g, '""')}"`;
+                title = '"' + String(title || '').replace(/"/g, '""') + '"';
+                desc = '"' + String(desc || '').replace(/"/g, '""') + '"';
 
-                csv += `${typeStr},${title},${desc},${lat},${lng}\n`;
+                csv += typeStr + ',' + title + ',' + desc + ',' + lat + ',' + lng + '\n';
             });
 
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1663,32 +2497,32 @@
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {
-                    const lines = e.target.result.split('\n');
+                    const rows = parseCSVRows(e.target.result);
                     let importedCount = 0;
-                    for(let i = 1; i < lines.length; i++) {
-                        const line = lines[i].trim();
-                        if(!line) continue;
-                        
-                        const regex = /(?:\"([^\"]*(?:\"\"[^\"]*)*)\"|([^,]+))/g;
-                        let matches = []; let match;
-                        while (match = regex.exec(line)) {
-                            matches.push(match[1] ? match[1].replace(/\"\"/g, '\"') : match[2]);
+                    for (let i = 1; i < rows.length; i++) {
+                        const cols = rows[i];
+                        if (!cols || cols.length < 5) continue;
+                        const lat = parseFloat(cols[3]);
+                        const lng = parseFloat(cols[4]);
+                        if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                            continue;
                         }
-                        if(matches.length >= 5) {
-                            const newId = 'my_csv_' + Date.now() + '_' + i;
-                            mySpotsState.push({
-                                id: newId, type: 'custom',
-                                title: matches[1] || "無題",
-                                customDescription: matches[2] || "",
-                                lat: parseFloat(matches[3]), lng: parseFloat(matches[4]),
-                                imageId: null, createdAt: Date.now()
-                            });
-                            importedCount++;
-                        }
+                        const titleText = (cols[1] || '').trim() || "無題";
+                        const descText = cols[2] || "";
+                        const newId = 'my_csv_' + Date.now() + '_' + i;
+                        mySpotsState.push({
+                            id: newId, type: 'custom',
+                            title: titleText,
+                            description: descText,
+                            customDescription: descText,
+                            lat: lat, lng: lng,
+                            imageId: null, createdAt: Date.now()
+                        });
+                        importedCount++;
                     }
                     safeStorageSet('explore_my_spots', mySpotsState);
                     renderAllSpots(); closeDataModal();
-                    showToast(`📊 ${importedCount}件のデータを読み込みました！`);
+                    showToast('📊 ' + importedCount + '件のデータを読み込みました！');
                 } catch(err) { showToast("❌ CSVの読み込みに失敗しました"); }
             };
             reader.readAsText(file);
@@ -1703,39 +2537,135 @@
             URL.revokeObjectURL(url);
         }
 
-        // --- 印刷 Hack ---
+        // --- 印刷 Hack (通常ブラウザ・Canvasプレビュー両対応) ---
+        let printDialogOpened = false;
         window.addEventListener('beforeprint', () => {
-            if (map) { map.invalidateSize(); }
+            printDialogOpened = true;
+            if (map) {
+                const c = map.getCenter();
+                const z = map.getZoom();
+                map.invalidateSize({ animate: false });
+                map.setView(c, z, { animate: false });
+                updateAreaMarkerSize();
+            }
+        });
+        window.addEventListener('afterprint', () => {
+            if (map) {
+                map.invalidateSize();
+                updateAreaMarkerSize();
+            }
         });
 
-        window.executePrint = function() {
-            // プレビュー制限を完全に撤廃
-            const container = document.getElementById('print-list-container');
-            container.innerHTML = '';
-            
-            if(mySpotsState.length === 0) {
-                container.innerHTML = '<p style="color:#666;">まだマイスポットがありません。</p>';
-            } else {
-                mySpotsState.forEach(spot => {
-                    let title = "", desc = spot.customDescription || spot.description || "説明なし";
-                    if (spot.type === 'reference') {
-                        const ref = [...SCHOOL_DATA, ...FAMOUS_SPOT_DATA].find(s => s.id === spot.originalId);
-                        if(ref) title = ref.title;
-                    } else { title = spot.title; }
+        function buildPrintListHtml() {
+            if (mySpotsState.length === 0) {
+                return '<p style="color:#666;">まだマイスポットがありません。</p>';
+            }
+            let html = '';
+            mySpotsState.forEach(spot => {
+                let title = "", desc = spot.customDescription || spot.description || "説明なし";
+                if (spot.type === 'reference') {
+                    const ref = [...SCHOOL_DATA, ...FAMOUS_SPOT_DATA].find(s => s.id === spot.originalId);
+                    if (ref) title = ref.title;
+                } else {
+                    title = spot.title;
+                }
+                html +=
+                    '<div style="border: 1px solid #d1d5db; border-radius: 8px; padding: 12px; margin-bottom: 12px; page-break-inside: avoid;">' +
+                        '<h3 style="margin:0 0 4px 0; font-size:16px; color:#1f2937;">' + escapeHtml(title) + '</h3>' +
+                        '<p style="margin:0; font-size:12px; color:#4b5563; white-space:pre-wrap;">' + escapeHtml(desc) + '</p>' +
+                    '</div>';
+            });
+            return html;
+        }
 
-                    container.innerHTML += `
-                        <div style="border: 1px solid #d1d5db; border-radius: 8px; padding: 12px; margin-bottom: 12px; page-break-inside: avoid;">
-                            <h3 style="margin:0 0 4px 0; font-size:16px; color:#1f2937;">${title}</h3>
-                            <p style="margin:0; font-size:12px; color:#4b5563;">${desc}</p>
-                        </div>
-                    `;
-                });
+        window.executePrint = function() {
+            const listHtml = buildPrintListHtml();
+            const container = document.getElementById('print-list-container');
+            container.innerHTML = listHtml;
+
+            let isInIframe = false;
+            try { isInIframe = (window.self !== window.top); } catch (e) { isInIframe = true; }
+
+            // iframe内(Canvasプレビュー等)では別ウィンドウ経由のクローン印刷を優先試行
+            if (isInIframe) {
+                const printWin = window.open('', '_blank');
+                if (printWin) {
+                    const mapEl = document.getElementById('map');
+                    const mapPane = mapEl ? mapEl.querySelector('.leaflet-map-pane') : null;
+                    const mapW = mapEl ? (mapEl.clientWidth || 800) : 800;
+                    const mapH = mapEl ? (mapEl.clientHeight || 450) : 450;
+
+                    // 縦向き・横向きそれぞれの用紙幅へ見切れず収まる縮小倍率を自動計算
+                    const screenScale = Math.min(1, 920 / mapW);
+                    const screenW = Math.round(mapW * screenScale);
+                    const screenH = Math.round(mapH * screenScale);
+
+                    const portraitScale = Math.min(1, 680 / mapW, 580 / mapH);
+                    const portraitW = Math.round(mapW * portraitScale);
+                    const portraitH = Math.round(mapH * portraitScale);
+
+                    const landscapeScale = Math.min(1, 980 / mapW, 560 / mapH);
+                    const landscapeW = Math.round(mapW * landscapeScale);
+                    const landscapeH = Math.round(mapH * landscapeScale);
+
+                    const styleTag = document.getElementById('app-custom-style') || document.querySelector('head style');
+                    const customCss = styleTag ? styleTag.innerHTML : '';
+
+                    const docHtml =
+                        '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">' +
+                        '<title>印刷 - ごとうれっとう はっけんマップ</title>' +
+                        '<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>' +
+                        '<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></' + 'script>' +
+                        '<style>' + customCss +
+                        'body{background:#fff !important;height:auto !important;overflow:visible !important;padding:16px;font-family:"M PLUS Rounded 1c",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+                        '.print-toolbar{display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px;}' +
+                        '.print-toolbar button{padding:8px 16px;border-radius:10px;border:none;font-weight:bold;cursor:pointer;}' +
+                        '.print-map-frame{position:relative;width:' + screenW + 'px;height:' + screenH + 'px;max-width:100%;overflow:hidden;border:2px solid #333;margin:0 auto 20px auto;background:#f0fdf4;box-sizing:border-box;page-break-inside:avoid;}' +
+                        '.print-map-stage{position:relative;width:' + mapW + 'px;height:' + mapH + 'px;transform-origin:top left;transform:scale(' + screenScale + ');background:#f0fdf4;}' +
+                        '@media print{' +
+                            '.print-toolbar{display:none !important;}' +
+                            'body{padding:0 !important;}' +
+                            '.print-map-frame{width:' + portraitW + 'px !important;height:' + portraitH + 'px !important;margin:0 auto 14px auto !important;}' +
+                            '.print-map-stage{transform:scale(' + portraitScale + ') !important;}' +
+                        '}' +
+                        '@media print and (orientation: landscape){' +
+                            '.print-map-frame{width:' + landscapeW + 'px !important;height:' + landscapeH + 'px !important;}' +
+                            '.print-map-stage{transform:scale(' + landscapeScale + ') !important;}' +
+                        '}' +
+                        '</style></head><body>' +
+                        '<div class="print-toolbar">' +
+                            '<button onclick="window.print()" style="background:#22c55e;color:#fff;">🖨️ 印刷する</button>' +
+                            '<button onclick="window.close()" style="background:#e5e7eb;color:#374151;">閉じる</button>' +
+                        '</div>' +
+                        '<h1 style="font-size:20px;color:#166534;margin:0 0 12px 0;">ごとうれっとう はっけんマップ</h1>' +
+                        '<div class="print-map-frame"><div class="print-map-stage leaflet-container">' + (mapPane ? mapPane.outerHTML : '') + '</div></div>' +
+                        '<div>' +
+                            '<h2 style="font-size:20px;color:#166534;border-bottom:2px solid #166534;padding-bottom:6px;margin-bottom:12px;">🌟 わたしの「はっけん」スポット一覧</h2>' +
+                            listHtml +
+                        '</div>' +
+                        '<script>window.onload=function(){setTimeout(function(){window.print();},500);};</' + 'script>' +
+                        '</body></html>';
+
+                    printWin.document.open();
+                    printWin.document.write(docHtml);
+                    printWin.document.close();
+                    showToast('🖨️ 印刷用ページを開きました！');
+                    return;
+                }
             }
 
-            // タイルの読み込みとリサイズを促すため余裕を持たせる
+            // 通常ブラウザ（またはポップアップ制限時）は標準印刷を実行し、ブロック時は案内を表示
+            printDialogOpened = false;
             map.invalidateSize();
-            showToast("🖨️ 印刷の準備をしています...");
-            setTimeout(() => { window.print(); }, 800);
+            showToast('🖨️ 印刷画面を開きます...');
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => {
+                    if (!printDialogOpened && isInIframe) {
+                        showToast('⚠️ プレビュー画面では印刷が制限されます。HTMLをブラウザで直接開いて印刷してください');
+                    }
+                }, 900);
+            }, 400);
         };
 
         // --- 地名検索機能 (OpenStreetMap Nominatim API) ---
@@ -1782,32 +2712,90 @@
             btnExecuteSearch.innerHTML = '<i class="ph-bold ph-spinner animate-spin text-xl"></i>';
             btnExecuteSearch.disabled = true;
 
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+
             try {
-                // Nominatim APIへのリクエスト (Rate Limitに配慮し、シンプルな検索に留める)
-                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`, {
-                    headers: { 'Accept-Language': 'ja' }
-                });
-                
-                if (!response.ok) throw new Error('API Error');
-                
-                const data = await response.json();
-                
-                if (data && data.length > 0) {
-                    const lat = parseFloat(data[0].lat);
-                    const lon = parseFloat(data[0].lon);
-                    
+                let foundLat = null;
+                let foundLon = null;
+                let foundName = '';
+                let anySuccess = false;
+
+                // 1. まず国土地理院 住所検索APIで検索（国内地名に強くCanvas環境でも安定）
+                try {
+                    const gsiRes = await fetch('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(query), {
+                        signal: controller.signal
+                    });
+                    if (gsiRes.ok) {
+                        anySuccess = true;
+                        const gsiData = await gsiRes.json();
+                        if (Array.isArray(gsiData) && gsiData.length > 0 && gsiData[0].geometry && Array.isArray(gsiData[0].geometry.coordinates)) {
+                            const coords = gsiData[0].geometry.coordinates;
+                            const lon = parseFloat(coords[0]);
+                            const lat = parseFloat(coords[1]);
+                            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+                                foundLat = lat;
+                                foundLon = lon;
+                                foundName = (gsiData[0].properties && gsiData[0].properties.title) ? gsiData[0].properties.title : query;
+                            }
+                        }
+                    }
+                } catch (gsiErr) {
+                    if (gsiErr && gsiErr.name === 'AbortError') throw gsiErr;
+                    console.warn("GSI Search Fallback:", gsiErr);
+                }
+
+                // 2. 見つからない場合（海外地名など）は OpenStreetMap Nominatim API へフォールバック
+                if (foundLat === null || foundLon === null) {
+                    try {
+                        const osmRes = await fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + '&limit=1', {
+                            headers: { 'Accept-Language': 'ja' },
+                            signal: controller.signal
+                        });
+                        if (osmRes.ok) {
+                            anySuccess = true;
+                            const osmData = await osmRes.json();
+                            if (Array.isArray(osmData) && osmData.length > 0) {
+                                const lat = parseFloat(osmData[0].lat);
+                                const lon = parseFloat(osmData[0].lon);
+                                if (Number.isFinite(lat) && Number.isFinite(lon)) {
+                                    foundLat = lat;
+                                    foundLon = lon;
+                                    foundName = osmData[0].display_name ? osmData[0].display_name.split(',')[0] : query;
+                                }
+                            }
+                        }
+                    } catch (osmErr) {
+                        if (osmErr && osmErr.name === 'AbortError') throw osmErr;
+                        console.warn("OSM Search Error:", osmErr);
+                    }
+                }
+
+                if (foundLat !== null && foundLon !== null) {
                     closeSearchModal();
-                    
-                    // 地図を検索結果へアニメーション移動 (ズームレベルは街レベルまで汎用的に12を設定)
-                    map.flyTo([lat, lon], 12, { animate: true, duration: 2.0 });
-                    showToast(`✈️ 「${data[0].display_name.split(',')[0]}」へ移動しました！`);
-                } else {
+
+                    // 日本国外へ移動する場合は詳細表示のため世界地図（CARTO）へ自動切替
+                    const isOutsideJapan = (foundLat < 20 || foundLat > 46 || foundLon < 122 || foundLon > 154);
+                    if (isOutsideJapan && currentLayerMode !== 2) {
+                        setMapLayer(2, false);
+                    }
+
+                    map.flyTo([foundLat, foundLon], 12, { animate: true, duration: 2.0 });
+                    showToast('✈️ 「' + foundName + '」へ移動しました！');
+                } else if (anySuccess) {
                     showToast("❌ 見つかりませんでした");
+                } else {
+                    showToast("❌ 検索中にエラーが発生しました");
                 }
             } catch (error) {
                 console.error("Search Error:", error);
-                showToast("❌ 検索中にエラーが発生しました");
+                if (error && error.name === 'AbortError') {
+                    showToast("❌ 検索がタイムアウトしました");
+                } else {
+                    showToast("❌ 検索中にエラーが発生しました");
+                }
             } finally {
+                clearTimeout(timeoutId);
                 btnExecuteSearch.innerHTML = '<i class="ph-bold ph-magnifying-glass text-xl"></i>';
                 btnExecuteSearch.disabled = false;
             }
