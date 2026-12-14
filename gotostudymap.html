@@ -155,7 +155,7 @@
                 <button onclick="executePrint()" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="地図を印刷する">
                     <i class="ph-bold ph-printer text-lg md:text-xl"></i>
                 </button>
-                <button id="btn-toggle-layer" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="地図きりかえ（標準→航空写真→世界→OSM）">
+                <button id="btn-toggle-layer" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="地図きりかえ（標準→航空写真→OSM）">
                     <i id="icon-layer" class="ph-bold ph-images text-lg md:text-xl"></i>
                 </button>
                <button onclick="openDataModal()" class="w-9 h-9 md:w-10 md:h-10 bg-white/20 text-white rounded-full flex items-center justify-center hover:bg-white/30 transition-colors active:scale-95" title="データ管理・バックアップ">
@@ -998,20 +998,14 @@
             maxZoom: 19,
             attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">地理院タイル</a>'
         });
-        const worldLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            subdomains: 'abcd',
-            maxNativeZoom: 19,
-            maxZoom: 19,
-            attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
-        });
         const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxNativeZoom: 19,
             maxZoom: 19,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
         });
 
-        const baseMapLayers = [gsiStdLayer, photoLayer, worldLayer, osmLayer];
-        let currentLayerMode = 0; // 0: 標準地図(地理院), 1: 航空写真(地理院), 2: 世界地図(CARTO), 3: OpenStreetMap
+        const baseMapLayers = [gsiStdLayer, photoLayer, osmLayer];
+        let currentLayerMode = 0; // 0: 標準地図(地理院), 1: 航空写真(地理院), 2: OpenStreetMap
 
         function setMapLayer(mode, showNotice) {
             const nextMode = ((mode % baseMapLayers.length) + baseMapLayers.length) % baseMapLayers.length;
@@ -1026,8 +1020,8 @@
 
             const btn = document.getElementById('btn-toggle-layer');
             const icon = document.getElementById('icon-layer');
-            btn.classList.remove('bg-white/20', 'bg-white', 'bg-blue-100', 'bg-amber-100', 'text-white', 'text-green-600', 'text-blue-700', 'text-amber-700');
-            icon.classList.remove('ph-images', 'ph-globe', 'ph-compass', 'ph-map-trifold');
+            btn.classList.remove('bg-white/20', 'bg-white', 'bg-amber-100', 'text-white', 'text-green-600', 'text-amber-700');
+            icon.classList.remove('ph-images', 'ph-globe', 'ph-map-trifold');
 
             if (nextMode === 0) {
                 btn.classList.add('bg-white/20', 'text-white');
@@ -1037,18 +1031,13 @@
             } else if (nextMode === 1) {
                 btn.classList.add('bg-white', 'text-green-600');
                 icon.classList.add('ph-globe');
-                btn.title = '次へ: 世界地図（CARTO）';
-                if (showNotice) showToast('🛰️ 航空写真にしました');
-            } else if (nextMode === 2) {
-                btn.classList.add('bg-blue-100', 'text-blue-700');
-                icon.classList.add('ph-compass');
                 btn.title = '次へ: OpenStreetMap';
-                if (showNotice) showToast('🌍 世界地図（CARTO）にしました');
+                if (showNotice) showToast('🛰️ 航空写真にしました');
             } else {
                 btn.classList.add('bg-amber-100', 'text-amber-700');
                 icon.classList.add('ph-map-trifold');
                 btn.title = '次へ: 標準地図（国土地理院）';
-                if (showNotice) showToast('🧭 OpenStreetMapにしました');
+                if (showNotice) showToast('🌍 OpenStreetMapにしました');
             }
         }
 
@@ -2774,7 +2763,7 @@
                 if (foundLat !== null && foundLon !== null) {
                     closeSearchModal();
 
-                    // 日本国外へ移動する場合は詳細表示のため世界地図（CARTO）へ自動切替
+                    // 日本国外へ移動する場合は詳細表示のためOpenStreetMapへ自動切替
                     const isOutsideJapan = (foundLat < 20 || foundLat > 46 || foundLon < 122 || foundLon > 154);
                     if (isOutsideJapan && currentLayerMode !== 2) {
                         setMapLayer(2, false);
