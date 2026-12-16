@@ -1,0 +1,2947 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PST 連絡先エクストラクター | 大容量Outlook PSTから安全に連絡先を抽出</title>
+
+  <!-- Tailwind CSS (レスポンシブUIスタイリング用) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome 6.5.2 (バージョン固定・アイコン用) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <!-- Google Fonts (Inter + Noto Sans JP) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- encoding-japanese 2.0.0 (バージョン固定・従来の日本語Outlook用Shift-JIS CSV生成 / オフライン時はUTF-8 BOM自動フォールバック) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/encoding-japanese/2.0.0/encoding.min.js" defer></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              300: '#93c5fd',
+              500: '#0078d4',
+              600: '#0062ad',
+              700: '#004e8c'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* カスタムスクロールバーと微細なトランジション */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .drop-active {
+      border-color: #0078d4 !important;
+      background-color: #eff6ff !important;
+      transform: scale(1.005);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- =========================================================
+       ヘッダー
+       ========================================================= -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-md shrink-0">
+          <i class="fa-solid fa-address-book text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-bold text-slate-900 leading-tight">PST 連絡先エクストラクター</h1>
+          <p class="text-xs text-slate-500">5GB超の大容量Outlook PST対応・完全ローカル抽出</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200" title="ファイルは外部サーバーへ一切送信されません">
+          <i class="fa-solid fa-shield-halved"></i>
+          送信ゼロ・ブラウザ完結
+        </span>
+        <button id="btnOpenGuide" type="button" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+          <i class="fa-solid fa-circle-question text-brand-500"></i>
+          Outlook取込手順
+        </button>
+        <button id="btnOpenLog" type="button" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">
+          <i class="fa-solid fa-terminal"></i>
+          解析ログ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================
+       メインコンテンツ
+       ========================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- 1. ファイル選択＆解析設定カード -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+        <!-- ドラッグ＆ドロップ領域 -->
+        <div class="lg:col-span-7 flex flex-col">
+          <div id="dropZone"
+               class="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-2xl p-6 sm:p-8 text-center transition-all duration-200 hover:border-brand-500 hover:bg-brand-50/40 cursor-pointer relative">
+            <input id="fileInput" type="file" accept=".pst,.ost" class="hidden" />
+            <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-500 flex items-center justify-center mb-3">
+              <i class="fa-solid fa-file-arrow-up text-2xl"></i>
+            </div>
+            <p class="text-base sm:text-lg font-semibold text-slate-800">
+              Outlook の <span class="text-brand-600">.pst</span> ファイルをここにドロップ
+            </p>
+            <p class="text-xs sm:text-sm text-slate-500 mt-1">
+              またはボタンからファイルを選択（5GB以上の大容量PSTでもメモリ負荷を抑えて高速解析）
+            </p>
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button id="btnSelectFile" type="button" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold shadow-sm transition cursor-pointer">
+                <i class="fa-solid fa-folder-open mr-1.5"></i>ファイルを選択
+              </button>
+              <button id="btnLoadSample" type="button" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-xs sm:text-sm font-medium transition cursor-pointer">
+                <i class="fa-solid fa-flask mr-1.5 text-amber-500"></i>サンプルデータで試す
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 解析設定 & プライバシー説明 -->
+        <div class="lg:col-span-5 flex flex-col justify-between bg-slate-50 rounded-2xl border border-slate-200/80 p-5 space-y-4">
+          <div>
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-3">
+              <i class="fa-solid fa-sliders text-brand-500"></i>
+              解析モード設定
+            </h2>
+
+            <div class="space-y-2.5">
+              <label class="flex items-start gap-3 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-brand-300 transition">
+                <input type="radio" name="scanMode" value="fast" checked class="mt-1 w-4 h-4 text-brand-600 focus:ring-brand-500" />
+                <div class="text-xs sm:text-sm">
+                  <div class="font-semibold text-slate-800 flex flex-wrap items-center gap-2">
+                    高速フォルダ探索（推奨）
+                    <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-brand-100 text-brand-700">5GB超に最適</span>
+                  </div>
+                  <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    連絡先フォルダだけをBツリー検索で直接読み込みます。何十万通ものメールを丸ごと読み飛ばすため数秒で完了します。
+                  </p>
+                </div>
+              </label>
+
+              <label class="flex items-start gap-3 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-brand-300 transition">
+                <input type="radio" name="scanMode" value="deep" class="mt-1 w-4 h-4 text-brand-600 focus:ring-brand-500" />
+                <div class="text-xs sm:text-sm">
+                  <div class="font-semibold text-slate-800">全フォルダ徹底スキャン</div>
+                  <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                    特殊なフォルダ名やメールフォルダ内に紛れ込んだ連絡先も含め、すべてのフォルダを調査します（大容量時は少し時間がかかります）。
+                  </p>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-600 bg-white rounded-xl p-3 border border-slate-200 space-y-1">
+            <div class="flex items-center gap-2 font-semibold text-slate-700">
+              <i class="fa-solid fa-lock text-emerald-600"></i>
+              個人情報保護・揮発性設計
+            </div>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              抽出した連絡先はブラウザのメモリ上のみで処理し、外部送信もローカルストレージ保存も行いません。タブを閉じると完全に消去されます。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 進捗プログレスバー（解析中のみ表示） -->
+      <div id="progressPanel" class="hidden mt-5 p-4 rounded-xl bg-brand-50 border border-brand-200 animate-fade-in">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-notch fa-spin text-brand-600"></i>
+            <span id="progressTitle" class="text-sm font-bold text-slate-800">PSTヘッダを解析中...</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="progressMeta" class="text-xs font-medium text-slate-600"></span>
+            <button id="btnCancelScan" type="button" class="min-h-[44px] px-3 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold transition cursor-pointer">
+              <i class="fa-solid fa-stop mr-1"></i>中断
+            </button>
+          </div>
+        </div>
+        <div class="w-full bg-white rounded-full h-2.5 overflow-hidden border border-brand-200/70">
+          <div id="progressBar" class="bg-brand-500 h-2.5 rounded-full transition-all duration-200" style="width: 5%"></div>
+        </div>
+        <p id="progressDetail" class="text-xs text-slate-600 mt-1.5 truncate">準備しています...</p>
+      </div>
+
+      <!-- ファイル解析サマリーバー（読み込み完了後に表示） -->
+      <div id="fileSummaryBar" class="hidden mt-5 p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4 animate-fade-in">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-file-lines text-brand-500"></i>
+            <span id="summaryFileName" class="font-bold text-slate-800 break-all"></span>
+          </div>
+          <div class="text-slate-600">サイズ: <strong id="summaryFileSize" class="text-slate-800"></strong></div>
+          <div class="text-slate-600">形式: <strong id="summaryPstFormat" class="text-slate-800"></strong></div>
+          <div class="text-slate-600">抽出件数: <strong id="summaryContactCount" class="text-brand-600 text-base"></strong> 件</div>
+          <div class="text-slate-600">処理時間: <strong id="summaryElapsed" class="text-slate-800"></strong></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnRescanDeep" type="button" class="hidden min-h-[44px] px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-semibold transition cursor-pointer">
+            <i class="fa-solid fa-magnifying-glass-plus mr-1"></i>全フォルダ徹底スキャンを再実行
+          </button>
+          <button id="btnClearData" type="button" class="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 text-xs font-medium transition cursor-pointer">
+            <i class="fa-solid fa-trash-can mr-1"></i>クリア
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Outlook向けエクスポートパネル（連絡先が1件以上ある場合に表示） -->
+    <section id="exportSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4 animate-fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-file-export text-brand-500"></i>
+            Outlook インポート用ファイルの作成
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            チェックが入っている <strong id="selectedCountBadge" class="text-brand-600">0</strong> 件の連絡先を出力します。移行先の Outlook に合わせてお選びください。
+          </p>
+        </div>
+        <button id="btnGuideInline" type="button" class="min-h-[44px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-medium text-brand-600 hover:bg-brand-50 transition cursor-pointer">
+          <i class="fa-solid fa-book-open mr-1"></i>どちらを選べばいい？インポート手順を見る
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- メイン1: Outlook Classic 日本語版 (Shift-JIS) -->
+        <button id="btnExportOutlookClassic" type="button"
+                class="group text-left p-4 rounded-xl bg-gradient-to-br from-brand-500 to-brand-600 hover:from-brand-600 hover:to-brand-700 text-white shadow-md hover:shadow-lg transition flex flex-col justify-between cursor-pointer min-h-[124px]">
+          <div class="flex items-start justify-between gap-2 w-full">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/20 text-white">おすすめ・定番</span>
+            <i class="fa-solid fa-download text-white/80 group-hover:translate-y-0.5 transition"></i>
+          </div>
+          <div class="mt-2.5">
+            <div class="font-bold text-sm sm:text-base">従来の Outlook 用 CSV</div>
+            <p class="text-[11px] text-blue-100 mt-1 leading-snug">
+              日本語版 Outlook (Classic) 標準列名＋Shift-JIS。文字化けせず自動マッピングで取込できます。
+            </p>
+          </div>
+        </button>
+
+        <!-- メイン2: 新しい Outlook / Web版 (UTF-8 BOM) -->
+        <button id="btnExportOutlookNew" type="button"
+                class="group text-left p-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white shadow-md hover:shadow-lg transition flex flex-col justify-between cursor-pointer min-h-[124px]">
+          <div class="flex items-start justify-between gap-2 w-full">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-400/20 text-sky-200">新Outlook / 365 Web</span>
+            <i class="fa-solid fa-download text-slate-300 group-hover:translate-y-0.5 transition"></i>
+          </div>
+          <div class="mt-2.5">
+            <div class="font-bold text-sm sm:text-base">新しい Outlook 用 CSV</div>
+            <p class="text-[11px] text-slate-300 mt-1 leading-snug">
+              新しい Outlook for Windows / Outlook on the web 向け（英語標準列名・UTF-8 BOM付き）。
+            </p>
+          </div>
+        </button>
+
+        <!-- サブ1: vCard (.vcf) -->
+        <button id="btnExportVcf" type="button"
+                class="group text-left p-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-brand-300 text-slate-800 shadow-sm transition flex flex-col justify-between cursor-pointer min-h-[124px]">
+          <div class="flex items-start justify-between gap-2 w-full">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">Mac / スマホ / 汎用</span>
+            <i class="fa-solid fa-address-card text-slate-400 group-hover:text-brand-500 transition"></i>
+          </div>
+          <div class="mt-2.5">
+            <div class="font-bold text-sm sm:text-base">vCard 形式 (.vcf)</div>
+            <p class="text-[11px] text-slate-500 mt-1 leading-snug">
+              Mac版Outlook・iPhone・Android・Google連絡先などへそのまま取り込めます。
+            </p>
+          </div>
+        </button>
+
+        <!-- サブ2: クリップボードコピー (Excel / スプレッドシート) -->
+        <button id="btnCopyTsv" type="button"
+                class="group text-left p-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-brand-300 text-slate-800 shadow-sm transition flex flex-col justify-between cursor-pointer min-h-[124px]">
+          <div class="flex items-start justify-between gap-2 w-full">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Excel / 表計算</span>
+            <i class="fa-solid fa-copy text-slate-400 group-hover:text-emerald-600 transition"></i>
+          </div>
+          <div class="mt-2.5">
+            <div class="font-bold text-sm sm:text-base">一覧をコピー (TSV)</div>
+            <p class="text-[11px] text-slate-500 mt-1 leading-snug">
+              Excel や Google スプレッドシートに貼り付けて一覧確認・整理したいときに便利です。
+            </p>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 連絡先一覧テーブル＆フィルタ -->
+    <section id="tableSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden animate-fade-in">
+      <!-- フィルタツールバー -->
+      <div class="p-4 sm:p-5 border-b border-slate-200 space-y-3">
+        <!-- フォルダ別フィルタタブ -->
+        <div id="folderTabs" class="flex flex-wrap items-center gap-1.5"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <!-- 検索入力 -->
+          <div class="relative flex-1 min-w-[220px] max-w-md">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
+            <input id="searchInput" type="text" placeholder="氏名・メール・会社名・電話番号で絞り込み..."
+                   class="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+
+          <!-- 整理アクション -->
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="min-h-[44px] inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 cursor-pointer select-none">
+              <input id="chkEmailOnly" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500" />
+              メアドありのみ表示
+            </label>
+            <button id="btnDedupe" type="button" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition cursor-pointer">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>重複のチェックを外す
+            </button>
+            <button id="btnSelectFiltered" type="button" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition cursor-pointer">
+              表示中を全選択
+            </button>
+            <button id="btnDeselectFiltered" type="button" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition cursor-pointer">
+              表示中を全解除
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- テーブル本体 -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+              <th class="py-3 px-4 w-12 text-center">
+                <input id="chkHeaderAll" type="checkbox" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 cursor-pointer" title="このページをすべて選択/解除" />
+              </th>
+              <th class="py-3 px-3 min-w-[160px]">氏名 / フリガナ</th>
+              <th class="py-3 px-3 min-w-[210px]">メールアドレス</th>
+              <th class="py-3 px-3 min-w-[170px]">会社・部署・役職</th>
+              <th class="py-3 px-3 min-w-[140px]">電話番号</th>
+              <th class="py-3 px-3 min-w-[120px]">元フォルダ</th>
+              <th class="py-3 px-4 w-24 text-right">詳細</th>
+            </tr>
+          </thead>
+          <tbody id="contactTableBody" class="divide-y divide-slate-100 text-sm">
+            <!-- JSで動的描画 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ページネーション -->
+      <div id="paginationBar" class="p-4 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+        <div id="paginationInfo" class="text-slate-600"></div>
+        <div class="flex items-center gap-2">
+          <button id="btnPrevPage" type="button" class="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
+            <i class="fa-solid fa-chevron-left mr-1"></i>前へ
+          </button>
+          <span id="pageNumberBadge" class="px-3 py-1.5 font-semibold text-slate-700">1 / 1</span>
+          <button id="btnNextPage" type="button" class="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer">
+            次へ<i class="fa-solid fa-chevron-right ml-1"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 初期状態の特徴ガイド -->
+    <section id="emptyStateHint" class="bg-white rounded-2xl border border-slate-200/80 p-6 text-slate-500">
+      <div class="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-brand-600 font-bold text-sm mb-1.5"><i class="fa-solid fa-bolt mr-1.5"></i>5GB超でも高速抽出</div>
+          <p class="text-xs text-slate-500 leading-relaxed">PST内部のBツリー構造を File.slice() でオンデマンド解析。メール本文や巨大な添付ファイルを読み込まず連絡先だけを切り出します。</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-brand-600 font-bold text-sm mb-1.5"><i class="fa-solid fa-envelope-circle-check mr-1.5"></i>Outlookにそのまま取込</div>
+          <p class="text-xs text-slate-500 leading-relaxed">従来のOutlook日本語版（Shift-JIS・自動マッピング列名）と、新しいOutlook（UTF-8 BOM）の両方にワンクリックで対応します。</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+          <div class="text-brand-600 font-bold text-sm mb-1.5"><i class="fa-solid fa-user-shield mr-1.5"></i>個人情報も安心</div>
+          <p class="text-xs text-slate-500 leading-relaxed">通信ゼロの完全オフライン動作。社内の顧客リストや取引先データでも外部漏洩の心配なく安全に変換できます。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- モバイル下部スクロール余裕スペーサー -->
+    <div class="h-8" aria-hidden="true"></div>
+  </main>
+
+  <!-- フッター -->
+  <footer class="border-t border-slate-200 bg-white py-4">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <span>PST 連絡先エクストラクター — Pure JavaScript MS-PST Parser</span>
+      <span>対応形式: Outlook Unicode PST (2003〜Microsoft 365 / 4K Page) / ANSI PST</span>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       モーダル1: 連絡先 詳細・編集モーダル
+       ========================================================= -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-user-pen text-brand-500"></i>
+          連絡先の詳細・編集
+        </h3>
+        <button type="button" data-close-modal="editModal" class="w-11 h-11 rounded-xl hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <form id="editForm" novalidate class="p-6 overflow-y-auto space-y-4 text-sm">
+        <input type="hidden" id="editId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">姓</label>
+            <input id="editLastName" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">名</label>
+            <input id="editFirstName" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">フリガナ (姓)</label>
+            <input id="editYomiLast" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">フリガナ (名)</label>
+            <input id="editYomiFirst" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">表示名</label>
+          <input id="editDisplayName" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">メールアドレス 1</label>
+            <input id="editEmail1" type="email" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">メールアドレス 2</label>
+            <input id="editEmail2" type="email" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">メールアドレス 3</label>
+            <input id="editEmail3" type="email" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">会社名</label>
+            <input id="editCompany" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">部署</label>
+            <input id="editDepartment" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">役職</label>
+            <input id="editJobTitle" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">携帯電話</label>
+            <input id="editMobile" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">勤務先電話</label>
+            <input id="editBusinessPhone" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">自宅電話</label>
+            <input id="editHomePhone" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">勤務先住所（番地・市区町村など）</label>
+            <input id="editBusinessAddress" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">自宅住所（番地・市区町村など）</label>
+            <input id="editHomeAddress" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">メモ</label>
+          <textarea id="editNotes" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 outline-none"></textarea>
+        </div>
+      </form>
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="editModal" class="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-100 cursor-pointer">キャンセル</button>
+        <button id="btnSaveEdit" type="button" class="min-h-[44px] px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold shadow-sm cursor-pointer">変更を反映</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル2: Outlook インポート手順ガイド
+       ========================================================= -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-book-open text-brand-500"></i>
+          抽出したファイルを Outlook へ取り込む手順
+        </h3>
+        <button type="button" data-close-modal="guideModal" class="w-11 h-11 rounded-xl hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-700 leading-relaxed">
+        <!-- 従来のOutlook -->
+        <div class="p-4 rounded-xl bg-brand-50/60 border border-brand-200 space-y-2">
+          <h4 class="font-bold text-brand-700 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-brand-500 text-white text-xs flex items-center justify-center shrink-0">1</span>
+            従来の Outlook（デスクトップ版 / Classic）へ入れる場合
+          </h4>
+          <p class="text-xs text-slate-600">
+            <strong>「従来の Outlook 用 CSV（Shift-JIS）」</strong>をダウンロードしてください。日本語版Outlookの標準列名に合わせてあるため、項目の割り当てが自動で行われます。
+          </p>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 pl-1">
+            <li>Outlook左上の <strong>[ファイル]</strong> ＞ <strong>[開く/エクスポート]</strong> ＞ <strong>[インポート/エクスポート]</strong> をクリック。</li>
+            <li><strong>[他のプログラムまたはファイルからのインポート]</strong> を選び [次へ]。</li>
+            <li><strong>[テキスト ファイル (カンマ区切り)]</strong> を選び [次へ]。</li>
+            <li>[参照] からダウンロードした CSV ファイルを選択し、重複オプション（通常は「重複するアイテムをインポートしない」）を選んで [次へ]。</li>
+            <li>インポート先フォルダで <strong>[連絡先]</strong> を選択し [次へ] ＞ <strong>[完了]</strong> をクリック！</li>
+          </ol>
+        </div>
+
+        <!-- 新しいOutlook / Web版 -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <h4 class="font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-slate-800 text-white text-xs flex items-center justify-center shrink-0">2</span>
+            新しい Outlook for Windows / Outlook on the web へ入れる場合
+          </h4>
+          <p class="text-xs text-slate-600">
+            <strong>「新しい Outlook 用 CSV（UTF-8 BOM）」</strong>をダウンロードしてください（新しいOutlookはUTF-8のCSVを標準で読み込みます）。
+          </p>
+          <ol class="list-decimal list-inside space-y-1.5 text-xs sm:text-sm text-slate-700 pl-1">
+            <li>画面左側のアイコンメニューから <strong>[連絡先（人型アイコン）]</strong> を開く。</li>
+            <li>上部リボンメニューの <strong>[連絡先の管理]</strong> ＞ <strong>[連絡先のインポート]</strong> をクリック。</li>
+            <li><strong>[参照]</strong> からダウンロードした CSV ファイルを選択。</li>
+            <li><strong>[インポート]</strong> をクリックすると自動的に取り込まれます！</li>
+          </ol>
+        </div>
+
+        <!-- ヒント -->
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <strong><i class="fa-solid fa-lightbulb mr-1"></i>ちょっとしたコツ：</strong>
+          インポート前に「重複のチェックを外す」ボタンを押しておくと、同じ人の連絡先が二重登録されるのを防げます。また、元のPSTに「候補の連絡先（メール返信時に自動記憶されたアドレス）」が含まれている場合は、テーブル上部のフォルダタブで「連絡先」だけに絞ってから出力すると綺麗に移行できます。
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button type="button" data-close-modal="guideModal" class="min-h-[44px] px-5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold cursor-pointer">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル3: 解析ログ・診断モーダル
+       ========================================================= -->
+  <div id="logModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-terminal text-slate-600"></i>
+          PST 解析ログ・診断情報
+        </h3>
+        <button type="button" data-close-modal="logModal" class="w-11 h-11 rounded-xl hover:bg-slate-200 text-slate-500 flex items-center justify-center cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="logContainer" class="p-4 bg-slate-900 text-slate-200 font-mono text-xs overflow-y-auto flex-1 space-y-1 min-h-[260px]">
+        <div class="text-slate-400">まだファイルが読み込まれていません。</div>
+      </div>
+      <div class="px-6 py-3 border-t border-slate-200 bg-slate-50 flex justify-between items-center gap-2">
+        <span class="text-xs text-slate-500">問題が起きた場合はこのログが原因特定に役立ちます</span>
+        <button type="button" data-close-modal="logModal" class="min-h-[44px] px-4 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold cursor-pointer">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       モーダル4: エラー・案内通知モーダル (alert()の代替)
+       ========================================================= -->
+  <div id="alertModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center gap-3 bg-rose-50">
+        <div class="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 id="alertModalTitle" class="text-base font-bold text-rose-900">お知らせ</h3>
+      </div>
+      <div id="alertModalBody" class="p-6 text-sm text-slate-700 leading-relaxed whitespace-pre-line"></div>
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button type="button" data-close-modal="alertModal" class="min-h-[44px] px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold cursor-pointer">確認</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知コンテナ -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
+
+  <!-- =========================================================================
+       JavaScript: Pure JS MS-PST オンデマンドパーサー & アプリケーションロジック
+       ========================================================================= -->
+  <script>
+  (function () {
+    'use strict';
+
+    /* =========================================================================
+       1. MS-PST 圧縮可能暗号化 復号テーブル生成 (NDB_CRYPT_PERMUTE = 0x01)
+       ========================================================================= */
+
+    function buildPermuteInverseTable() {
+      var hexParts = [
+        '47F1B4E60B6A7248854E9EEBE2F89453',
+        'E0BBA002E85A09ABDBE3BAC67CC310DD',
+        '39059630F53760828CC9134A6B1DF3FB',
+        '8F2697CA911701C4322D6E3195FFD923',
+        'D1005E79DC443B1A28C5615720903D83',
+        'B943BE67D2464276C06D5B7EB20F1629',
+        '3CA903540DDA5DDFF6B7C762CD8D06D3',
+        '695C86D614F7A56675ACB1E94521700C',
+        '879F74A4224C6FBF1F56AA2EB3783350',
+        'B0A392BCCF191CA763CB1E4D3E4B1B9B',
+        '4FE7F0EEAD3AB55904EA40552551E57A',
+        '893868527BFC27AED7BDFA07F4CC8E5F',
+        'EF359C842B15D5773449B6120A7F7188',
+        'FD9D18417D93D8582CCEFE24AFDEB836',
+        'C8A180A69998A82F0E816573E4C2A28A',
+        'D4E111D0088B2AF2ED9A643FC16CF9EC'
+      ];
+      var fullHex = hexParts.join('');
+      var inv = new Uint8Array(256);
+      for (var i = 0; i < 256; i++) {
+        var enc = parseInt(fullHex.substr(i * 2, 2), 16);
+        inv[enc] = i;
+      }
+      return inv;
+    }
+
+    var MPBB_INV = buildPermuteInverseTable();
+
+    /* PSETID_Address = {00062004-0000-0000-C000-000000000046} */
+    var GUID_PSETID_ADDRESS = '0420060000000000c000000000000046';
+
+    /* =========================================================================
+       2. ユーティリティ関数群
+       ========================================================================= */
+
+    var utf16Decoder = new TextDecoder('utf-16le');
+    var utf8StrictDecoder = null;
+    var sjisDecoder = null;
+    try { utf8StrictDecoder = new TextDecoder('utf-8', { fatal: true }); } catch (e) { utf8StrictDecoder = new TextDecoder('utf-8'); }
+    try { sjisDecoder = new TextDecoder('shift_jis'); } catch (e) { sjisDecoder = new TextDecoder('utf-8'); }
+
+    function yieldToUi() {
+      return new Promise(function (resolve) {
+        setTimeout(resolve, 0);
+      });
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes === 0) return '0 B';
+      var units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      var i = Math.floor(Math.log(bytes) / Math.log(1024));
+      if (i >= units.length) i = units.length - 1;
+      var val = bytes / Math.pow(1024, i);
+      return (i >= 2 ? val.toFixed(2) : Math.round(val)) + ' ' + units[i];
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function readUint64(dv, offset) {
+      var low = dv.getUint32(offset, true);
+      var high = dv.getUint32(offset + 4, true);
+      return low + high * 4294967296;
+    }
+
+    function readBid64(dv, offset) {
+      var low = (dv.getUint32(offset, true) & 0xFFFFFFFE) >>> 0;
+      var high = dv.getUint32(offset + 4, true);
+      return low + high * 4294967296;
+    }
+
+    function isInternalBid(bid) {
+      return (bid % 4) >= 2;
+    }
+
+    function normalizeBid(bid) {
+      return (bid % 2 !== 0) ? (bid - 1) : bid;
+    }
+
+    function bytesToHex(u8, start, len) {
+      var out = '';
+      for (var i = 0; i < len; i++) {
+        var b = u8[start + i];
+        out += (b < 16 ? '0' : '') + b.toString(16);
+      }
+      return out;
+    }
+
+    function decodeUnicodeBytes(u8) {
+      if (!u8 || u8.length === 0) return '';
+      var len = u8.length - (u8.length % 2);
+      var str = utf16Decoder.decode(u8.subarray(0, len));
+      var nul = str.indexOf('\u0000');
+      if (nul !== -1) str = str.slice(0, nul);
+      return str.trim();
+    }
+
+    function decodeAnsiBytes(u8) {
+      if (!u8 || u8.length === 0) return '';
+      var end = u8.length;
+      for (var i = 0; i < u8.length; i++) {
+        if (u8[i] === 0) {
+          end = i;
+          break;
+        }
+      }
+      var slice = u8.subarray(0, end);
+      if (slice.length === 0) return '';
+      var hasHigh = false;
+      for (var j = 0; j < slice.length; j++) {
+        if (slice[j] >= 0x80) {
+          hasHigh = true;
+          break;
+        }
+      }
+      if (!hasHigh) {
+        return sjisDecoder.decode(slice).trim();
+      }
+      try {
+        var s8 = utf8StrictDecoder.decode(slice);
+        return s8.trim();
+      } catch (e) {
+        return sjisDecoder.decode(slice).trim();
+      }
+    }
+
+    function cleanEmailCandidate(val) {
+      if (!val) return '';
+      var s = String(val).trim();
+      var match = s.match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/);
+      return match ? match[0] : '';
+    }
+
+    /* =========================================================================
+       3. Pure JS MS-PST オンデマンドパーサー (File.slice() ベース)
+       ========================================================================= */
+
+    function PstReader(file, logger) {
+      this.file = file;
+      this.log = logger || function () {};
+      this.isUnicode = true;
+      this.is4K = false;
+      this.wVer = 0;
+      this.pageSize = 512;
+      this.cryptMethod = 0;
+      this.nbtRootIb = 0;
+      this.bbtRootIb = 0;
+      this.ibFileEof = 0;
+      this.formatLabel = '';
+      this.pageCache = new Map();
+      this.maxPageCache = 450;
+      this.nameMap = {}; /* key: guidHex + ':' + dispid -> propId (0x8000..) */
+      this.aborted = false;
+    }
+
+    PstReader.prototype.readSlice = async function (offset, length) {
+      if (this.aborted) throw new Error('USER_ABORTED');
+      if (offset < 0 || offset >= this.file.size) {
+        throw new Error('ファイル範囲外のオフセット参照 (' + offset + ')');
+      }
+      var end = Math.min(offset + length, this.file.size);
+      var blob = this.file.slice(offset, end);
+      var buf = await blob.arrayBuffer();
+      return new Uint8Array(buf);
+    };
+
+    PstReader.prototype.readPage = async function (ib) {
+      if (this.pageCache.has(ib)) {
+        return this.pageCache.get(ib);
+      }
+      var data = await this.readSlice(ib, this.pageSize);
+      if (this.pageCache.size >= this.maxPageCache) {
+        var firstKey = this.pageCache.keys().next().value;
+        this.pageCache.delete(firstKey);
+      }
+      this.pageCache.set(ib, data);
+      return data;
+    };
+
+    PstReader.prototype.init = async function () {
+      var header = await this.readSlice(0, 564);
+      if (header.length < 514) {
+        throw new Error('ファイルサイズが小さすぎるため有効なPSTファイルではありません。');
+      }
+      var dv = new DataView(header.buffer, header.byteOffset, header.byteLength);
+      var magic = dv.getUint32(0, true);
+      if (magic !== 0x4E444221) {
+        throw new Error('PST/OSTファイルのヘッダ署名 (!BDN) が見つかりません。別の形式のファイルか破損している可能性があります。');
+      }
+
+      this.wVer = dv.getUint16(10, true);
+      this.log('ヘッダ署名 !BDN を確認 (wVer=' + this.wVer + ')');
+
+      if (this.wVer === 14 || this.wVer === 15) {
+        this.isUnicode = false;
+        this.is4K = false;
+        this.pageSize = 512;
+        this.ibFileEof = dv.getUint32(168, true);
+        this.nbtRootIb = dv.getUint32(188, true);
+        this.bbtRootIb = dv.getUint32(196, true);
+        this.cryptMethod = header[461];
+        this.formatLabel = 'ANSI PST (wVer ' + this.wVer + ')';
+      } else if (this.wVer >= 23) {
+        this.isUnicode = true;
+        this.ibFileEof = readUint64(dv, 184);
+        this.nbtRootIb = readUint64(dv, 224);
+        this.bbtRootIb = readUint64(dv, 240);
+        this.cryptMethod = header[513];
+        if (this.wVer >= 36) {
+          /* wVer 36/37 は 4096B ページ (一部37は512Bのため実ページで確認) */
+          this.is4K = true;
+          this.pageSize = 4096;
+          var probe = await this.readSlice(this.nbtRootIb, 4096);
+          if (probe.length >= 4096 && probe[4080] === probe[4081] && (probe[4080] === 0x81 || probe[4080] === 0x80)) {
+            this.is4K = true;
+            this.pageSize = 4096;
+            this.formatLabel = 'Unicode 4K PST/OST (wVer ' + this.wVer + ')';
+          } else if (probe.length >= 512 && probe[496] === probe[497] && (probe[496] === 0x81 || probe[496] === 0x80)) {
+            this.is4K = false;
+            this.pageSize = 512;
+            this.formatLabel = 'Unicode PST (wVer ' + this.wVer + ')';
+          } else {
+            this.formatLabel = 'Unicode 4K PST/OST (wVer ' + this.wVer + ')';
+          }
+        } else {
+          this.is4K = false;
+          this.pageSize = 512;
+          this.formatLabel = 'Unicode PST (wVer ' + this.wVer + ')';
+        }
+      } else {
+        throw new Error('未対応のPSTバージョンです (wVer=' + this.wVer + ')。');
+      }
+
+      var cryptDesc = '不明(' + this.cryptMethod + ')';
+      if (this.cryptMethod === 0) cryptDesc = '暗号化なし (None)';
+      else if (this.cryptMethod === 1) cryptDesc = '圧縮可能暗号化 (Permute)';
+      else if (this.cryptMethod === 2) cryptDesc = '高暗号化 (Cyclic)';
+      else if (this.cryptMethod === 16) cryptDesc = 'Windows情報保護 (EDP)';
+
+      this.log('形式: ' + this.formatLabel + ' / ページサイズ: ' + this.pageSize + 'B / 暗号化: ' + cryptDesc);
+      this.log('NBTルート: 0x' + this.nbtRootIb.toString(16) + ' / BBTルート: 0x' + this.bbtRootIb.toString(16));
+
+      if (this.ibFileEof > this.file.size + 4096) {
+        this.log('警告: ヘッダ記録サイズ (' + formatFileSize(this.ibFileEof) + ') より実際のファイルが小さいです（コピー途中の可能性）。', 'warn');
+      }
+
+      if (this.cryptMethod === 2) {
+        throw new Error('このPSTファイルは「高暗号化（Cyclic暗号化）」で保護されています。\n現在のブラウザ版パーサーは標準の「圧縮可能暗号化」と「暗号化なし」に対応しています。Outlookで通常のPSTとしてエクスポートしてからお試しください。');
+      }
+      if (this.cryptMethod === 16) {
+        throw new Error('このファイルは企業向けWindows情報保護（EDP）で暗号化されているため直接読み取れません。');
+      }
+
+      await this.loadNameToIdMap();
+    };
+
+    PstReader.prototype.parseBtPageHeader = function (page) {
+      if (!page) return { cEnt: 0, cEntMax: 0, cbEnt: 0, cLevel: 0, ptype: 0 };
+      var dv = new DataView(page.buffer, page.byteOffset, page.byteLength);
+      if (this.is4K) {
+        if (page.length < 4082) return { cEnt: 0, cEntMax: 0, cbEnt: 0, cLevel: 0, ptype: 0 };
+        var cEnt4k = dv.getUint16(4056, true);
+        var cbEnt4k = page[4060];
+        if (cbEnt4k > 0 && cEnt4k * cbEnt4k > 4056) cEnt4k = Math.floor(4056 / cbEnt4k);
+        return {
+          cEnt: cEnt4k,
+          cEntMax: dv.getUint16(4058, true),
+          cbEnt: cbEnt4k,
+          cLevel: page[4061],
+          ptype: page[4080]
+        };
+      } else if (this.isUnicode) {
+        if (page.length < 498) return { cEnt: 0, cEntMax: 0, cbEnt: 0, cLevel: 0, ptype: 0 };
+        var cEntU = page[488];
+        var cbEntU = page[490];
+        if (cbEntU > 0 && cEntU * cbEntU > 488) cEntU = Math.floor(488 / cbEntU);
+        return {
+          cEnt: cEntU,
+          cEntMax: page[489],
+          cbEnt: cbEntU,
+          cLevel: page[491],
+          ptype: page[496]
+        };
+      } else {
+        if (page.length < 502) return { cEnt: 0, cEntMax: 0, cbEnt: 0, cLevel: 0, ptype: 0 };
+        var cEntA = page[496];
+        var cbEntA = page[498];
+        if (cbEntA > 0 && cEntA * cbEntA > 496) cEntA = Math.floor(496 / cbEntA);
+        return {
+          cEnt: cEntA,
+          cEntMax: page[497],
+          cbEnt: cbEntA,
+          cLevel: page[499],
+          ptype: page[500]
+        };
+      }
+    };
+
+    PstReader.prototype.findBbtEntry = async function (targetBid) {
+      var key = normalizeBid(targetBid);
+      if (key === 0) return null;
+      var ib = this.bbtRootIb;
+      for (var depth = 0; depth < 16; depth++) {
+        if (ib === 0 || ib >= this.file.size) return null;
+        var page = await this.readPage(ib);
+        var hdr = this.parseBtPageHeader(page);
+        var dv = new DataView(page.buffer, page.byteOffset, page.byteLength);
+        var cEnt = hdr.cEnt;
+        var cbEnt = hdr.cbEnt || (this.isUnicode ? 24 : 12);
+        if (cEnt === 0) return null;
+
+        if (hdr.cLevel === 0) {
+          /* Leaf: binary search */
+          var lo = 0;
+          var hi = cEnt - 1;
+          while (lo <= hi) {
+            var mid = (lo + hi) >>> 1;
+            var off = mid * cbEnt;
+            var entBid = this.isUnicode ? readBid64(dv, off) : ((dv.getUint32(off, true) & 0xFFFFFFFE) >>> 0);
+            if (entBid === key) {
+              var entIb = this.isUnicode ? readUint64(dv, off + 8) : dv.getUint32(off + 4, true);
+              var entCb = this.isUnicode ? dv.getUint16(off + 16, true) : dv.getUint16(off + 8, true);
+              return { bid: entBid, ib: entIb, cb: entCb };
+            } else if (entBid < key) {
+              lo = mid + 1;
+            } else {
+              hi = mid - 1;
+            }
+          }
+          return null;
+        } else {
+          /* Branch: find last entry with btkey <= key */
+          var childIdx = -1;
+          var loB = 0;
+          var hiB = cEnt - 1;
+          while (loB <= hiB) {
+            var midB = (loB + hiB) >>> 1;
+            var offB = midB * cbEnt;
+            var btKey = this.isUnicode ? readBid64(dv, offB) : ((dv.getUint32(offB, true) & 0xFFFFFFFE) >>> 0);
+            if (btKey <= key) {
+              childIdx = midB;
+              loB = midB + 1;
+            } else {
+              hiB = midB - 1;
+            }
+          }
+          if (childIdx < 0) return null;
+          var nextOff = childIdx * cbEnt;
+          ib = this.isUnicode ? readUint64(dv, nextOff + 16) : dv.getUint32(nextOff + 8, true);
+        }
+      }
+      return null;
+    };
+
+    PstReader.prototype.findNbtEntry = async function (targetNid) {
+      var key = targetNid >>> 0;
+      if (key === 0) return null;
+      var ib = this.nbtRootIb;
+      for (var depth = 0; depth < 16; depth++) {
+        if (ib === 0 || ib >= this.file.size) return null;
+        var page = await this.readPage(ib);
+        var hdr = this.parseBtPageHeader(page);
+        var dv = new DataView(page.buffer, page.byteOffset, page.byteLength);
+        var cEnt = hdr.cEnt;
+        var cbEnt = hdr.cbEnt || (hdr.cLevel === 0 ? (this.isUnicode ? 32 : 16) : (this.isUnicode ? 24 : 12));
+        if (cEnt === 0) return null;
+
+        if (hdr.cLevel === 0) {
+          var lo = 0;
+          var hi = cEnt - 1;
+          while (lo <= hi) {
+            var mid = (lo + hi) >>> 1;
+            var off = mid * cbEnt;
+            var entNid = dv.getUint32(off, true);
+            if (entNid === key) {
+              return this.isUnicode
+                ? {
+                    nid: entNid,
+                    bidData: readUint64(dv, off + 8),
+                    bidSub: readUint64(dv, off + 16),
+                    nidParent: dv.getUint32(off + 24, true)
+                  }
+                : {
+                    nid: entNid,
+                    bidData: dv.getUint32(off + 4, true),
+                    bidSub: dv.getUint32(off + 8, true),
+                    nidParent: dv.getUint32(off + 12, true)
+                  };
+            } else if (entNid < key) {
+              lo = mid + 1;
+            } else {
+              hi = mid - 1;
+            }
+          }
+          return null;
+        } else {
+          var childIdx = -1;
+          var loB = 0;
+          var hiB = cEnt - 1;
+          while (loB <= hiB) {
+            var midB = (loB + hiB) >>> 1;
+            var offB = midB * cbEnt;
+            var btKey = dv.getUint32(offB, true);
+            if (btKey <= key) {
+              childIdx = midB;
+              loB = midB + 1;
+            } else {
+              hiB = midB - 1;
+            }
+          }
+          if (childIdx < 0) return null;
+          var nextOff = childIdx * cbEnt;
+          ib = this.isUnicode ? readUint64(dv, nextOff + 16) : dv.getUint32(nextOff + 8, true);
+        }
+      }
+      return null;
+    };
+
+    PstReader.prototype.collectFolderNidsFromNbt = async function (onProgress) {
+      var results = [];
+      var stack = [this.nbtRootIb];
+      var pagesVisited = 0;
+      while (stack.length > 0) {
+        if (this.aborted) throw new Error('USER_ABORTED');
+        var ib = stack.pop();
+        if (!ib || ib >= this.file.size) continue;
+        pagesVisited++;
+        if ((pagesVisited % 50) === 0) {
+          if (onProgress) onProgress(results.length, 'NBTページ直接スキャン中 (' + pagesVisited + ' ページ)');
+          await yieldToUi();
+        }
+        var page = await this.readPage(ib);
+        var hdr = this.parseBtPageHeader(page);
+        var dv = new DataView(page.buffer, page.byteOffset, page.byteLength);
+        var cEnt = hdr.cEnt;
+        var cbEnt = hdr.cbEnt || (hdr.cLevel === 0 ? (this.isUnicode ? 32 : 16) : (this.isUnicode ? 24 : 12));
+        if (hdr.cLevel === 0) {
+          for (var i = 0; i < cEnt; i++) {
+            var off = i * cbEnt;
+            var entNid = dv.getUint32(off, true);
+            if ((entNid & 0x1F) === 0x02) {
+              results.push({
+                nid: entNid,
+                bidData: this.isUnicode ? readUint64(dv, off + 8) : dv.getUint32(off + 4, true),
+                bidSub: this.isUnicode ? readUint64(dv, off + 16) : dv.getUint32(off + 8, true),
+                nidParent: this.isUnicode ? dv.getUint32(off + 24, true) : dv.getUint32(off + 12, true)
+              });
+            }
+          }
+        } else {
+          for (var j = cEnt - 1; j >= 0; j--) {
+            var offB = j * cbEnt;
+            var childIb = this.isUnicode ? readUint64(dv, offB + 16) : dv.getUint32(offB + 8, true);
+            stack.push(childIb);
+          }
+        }
+      }
+      return results;
+    };
+
+    PstReader.prototype.readRawBlock = async function (bid) {
+      var entry = await this.findBbtEntry(bid);
+      if (!entry || entry.cb === 0) return null;
+      var raw = await this.readSlice(entry.ib, entry.cb);
+      if (!isInternalBid(entry.bid) && this.cryptMethod === 1) {
+        var dec = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) {
+          dec[i] = MPBB_INV[raw[i]];
+        }
+        return dec;
+      }
+      return raw;
+    };
+
+    /**
+     * ノードの bidData をデータブロック配列（HN用）として読み込む。
+     * XBLOCK / XXBLOCK の場合は再帰的に全リーフブロックを順序通り収集する。
+     */
+    PstReader.prototype.readDataBlocks = async function (bid, depth, visitedBids) {
+      var curDepth = depth || 0;
+      if (!bid || curDepth > 4) return [];
+      var raw = await this.readRawBlock(bid);
+      if (!raw) return [];
+
+      if (!isInternalBid(bid)) {
+        return [raw];
+      }
+
+      var seen = visitedBids || new Set();
+      var normBid = normalizeBid(bid);
+      if (seen.has(normBid)) return [];
+      seen.add(normBid);
+
+      if (raw.length < 8) return [];
+      var dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      var btype = raw[0];
+      var cLevel = raw[1];
+      var cEnt = dv.getUint16(2, true);
+      if (btype !== 0x01) return [];
+
+      var blocks = [];
+      var ptrOffset = 8;
+      var step = this.isUnicode ? 8 : 4;
+      for (var i = 0; i < cEnt; i++) {
+        if (ptrOffset + step > raw.length) break;
+        var childBid = this.isUnicode ? readUint64(dv, ptrOffset) : dv.getUint32(ptrOffset, true);
+        ptrOffset += step;
+        if (cLevel > 1) {
+          var subBlocks = await this.readDataBlocks(childBid, curDepth + 1, seen);
+          for (var k = 0; k < subBlocks.length; k++) blocks.push(subBlocks[k]);
+        } else {
+          var leaf = await this.readRawBlock(childBid);
+          if (leaf) blocks.push(leaf);
+        }
+      }
+      return blocks;
+    };
+
+    PstReader.prototype.readFlatData = async function (bid) {
+      var blocks = await this.readDataBlocks(bid);
+      if (blocks.length === 0) return new Uint8Array(0);
+      if (blocks.length === 1) return blocks[0];
+      var total = 0;
+      for (var i = 0; i < blocks.length; i++) total += blocks[i].length;
+      var merged = new Uint8Array(total);
+      var pos = 0;
+      for (var j = 0; j < blocks.length; j++) {
+        merged.set(blocks[j], pos);
+        pos += blocks[j].length;
+      }
+      return merged;
+    };
+
+    PstReader.prototype.readSubnodeMap = async function (bidSub) {
+      var map = new Map();
+      if (!bidSub) return map;
+      var self = this;
+      var visitedSubBids = new Set();
+
+      async function walkSub(bid, depth) {
+        if (!bid || depth > 4) return;
+        var normBid = normalizeBid(bid);
+        if (visitedSubBids.has(normBid)) return;
+        visitedSubBids.add(normBid);
+
+        var raw = await self.readRawBlock(bid);
+        if (!raw || raw.length < 4) return;
+        var dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+        var btype = raw[0];
+        var cLevel = raw[1];
+        var cEnt = dv.getUint16(2, true);
+        if (btype !== 0x02) return;
+
+        var headerSize = self.isUnicode ? 8 : 4;
+        if (cLevel === 0) {
+          var step = self.isUnicode ? 24 : 12;
+          for (var i = 0; i < cEnt; i++) {
+            var off = headerSize + i * step;
+            if (off + step > raw.length) break;
+            var nid = dv.getUint32(off, true);
+            var bidData = self.isUnicode ? readUint64(dv, off + 8) : dv.getUint32(off + 4, true);
+            var subBid = self.isUnicode ? readUint64(dv, off + 16) : dv.getUint32(off + 8, true);
+            map.set(nid, { nid: nid, bidData: bidData, bidSub: subBid });
+          }
+        } else {
+          var siStep = self.isUnicode ? 16 : 8;
+          for (var j = 0; j < cEnt; j++) {
+            var offS = headerSize + j * siStep;
+            if (offS + siStep > raw.length) break;
+            var childBid = self.isUnicode ? readUint64(dv, offS + 8) : dv.getUint32(offS + 4, true);
+            await walkSub(childBid, depth + 1);
+          }
+        }
+      }
+
+      await walkSub(bidSub, 0);
+      return map;
+    };
+
+    /* =========================================================================
+       4. LTP層: Heap-on-Node (HN) / BTH / Property Context (PC) / Table Context (TC)
+       ========================================================================= */
+
+    function HeapOnNode(blocks) {
+      this.blocks = blocks || [];
+      this.valid = false;
+      this.clientSig = 0;
+      this.hidUserRoot = 0;
+      if (this.blocks.length > 0 && this.blocks[0].length >= 12) {
+        var b0 = this.blocks[0];
+        var dv = new DataView(b0.buffer, b0.byteOffset, b0.byteLength);
+        if (b0[2] === 0xEC) {
+          this.valid = true;
+          this.clientSig = b0[3];
+          this.hidUserRoot = dv.getUint32(4, true);
+        }
+      }
+    }
+
+    HeapOnNode.prototype.getItem = function (hid) {
+      if (!hid || !this.valid) return null;
+      var blockIdx = hid >>> 16;
+      var itemIdx = ((hid & 0xFFFF) >>> 5) - 1;
+      if (blockIdx < 0 || blockIdx >= this.blocks.length || itemIdx < 0) return null;
+      var blk = this.blocks[blockIdx];
+      if (!blk || blk.length < 4) return null;
+      var dv = new DataView(blk.buffer, blk.byteOffset, blk.byteLength);
+      var ibHnpm = dv.getUint16(0, true);
+      if (ibHnpm + 4 > blk.length) return null;
+      var cAlloc = dv.getUint16(ibHnpm, true);
+      if (itemIdx >= cAlloc) return null;
+      var offTable = ibHnpm + 4;
+      if (offTable + (itemIdx + 2) * 2 > blk.length) return null;
+      var start = dv.getUint16(offTable + itemIdx * 2, true);
+      var end = dv.getUint16(offTable + (itemIdx + 1) * 2, true);
+      if (end < start || end > blk.length) return null;
+      return blk.subarray(start, end);
+    };
+
+    HeapOnNode.prototype.readBthEntries = function (bthHid) {
+      var hdrBytes = this.getItem(bthHid);
+      if (!hdrBytes || hdrBytes.length < 8 || hdrBytes[0] !== 0xB5) return [];
+      var dv = new DataView(hdrBytes.buffer, hdrBytes.byteOffset, hdrBytes.byteLength);
+      var cbKey = hdrBytes[1];
+      var cbEnt = hdrBytes[2];
+      var bIdxLevels = hdrBytes[3];
+      var hidRoot = dv.getUint32(4, true);
+      if (!hidRoot) return [];
+
+      var entries = [];
+      var self = this;
+
+      function walk(hid, level) {
+        var data = self.getItem(hid);
+        if (!data || data.length === 0) return;
+        var ddv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+        if (level === 0) {
+          var recSize = cbKey + cbEnt;
+          if (recSize <= 0) return;
+          var count = Math.floor(data.length / recSize);
+          for (var i = 0; i < count; i++) {
+            var pos = i * recSize;
+            entries.push({
+              key: data.subarray(pos, pos + cbKey),
+              val: data.subarray(pos + cbKey, pos + recSize)
+            });
+          }
+        } else {
+          var idxSize = cbKey + 4;
+          var idxCount = Math.floor(data.length / idxSize);
+          for (var j = 0; j < idxCount; j++) {
+            var posI = j * idxSize;
+            var childHid = ddv.getUint32(posI + cbKey, true);
+            walk(childHid, level - 1);
+          }
+        }
+      }
+
+      walk(hidRoot, bIdxLevels);
+      return entries;
+    };
+    PstReader.prototype.readPropertyContext = async function (bidData, bidSub, skipBinary) {
+      var props = {};
+      if (!bidData) return props;
+      var blocks = await this.readDataBlocks(bidData);
+      var hn = new HeapOnNode(blocks);
+      if (!hn.valid || hn.clientSig !== 0xBC) return props;
+
+      var subMap = null;
+      var entries = hn.readBthEntries(hn.hidUserRoot);
+
+      for (var i = 0; i < entries.length; i++) {
+        var ent = entries[i];
+        if (ent.key.length < 2 || ent.val.length < 6) continue;
+        var kdv = new DataView(ent.key.buffer, ent.key.byteOffset, ent.key.byteLength);
+        var vdv = new DataView(ent.val.buffer, ent.val.byteOffset, ent.val.byteLength);
+        var propId = kdv.getUint16(0, true);
+        var propType = vdv.getUint16(0, true);
+        var dwVal = vdv.getUint32(2, true);
+
+        if (propType === 0x0002) {
+          props[propId] = vdv.getInt16(2, true);
+        } else if (propType === 0x0003) {
+          props[propId] = vdv.getInt32(2, true);
+        } else if (propType === 0x000B) {
+          props[propId] = (dwVal & 0xFF) !== 0;
+        } else if (propType === 0x001E || propType === 0x001F || propType === 0x0102) {
+          if (dwVal === 0) continue;
+          if (skipBinary && propType === 0x0102) continue;
+          var rawBytes = null;
+          if ((dwVal & 0x1F) === 0) {
+            rawBytes = hn.getItem(dwVal);
+          } else {
+            if (!subMap && bidSub) {
+              subMap = await this.readSubnodeMap(bidSub);
+            }
+            if (subMap && subMap.has(dwVal)) {
+              var sn = subMap.get(dwVal);
+              rawBytes = await this.readFlatData(sn.bidData);
+            }
+          }
+          if (!rawBytes) continue;
+          if (propType === 0x001F) {
+            props[propId] = decodeUnicodeBytes(rawBytes);
+          } else if (propType === 0x001E) {
+            props[propId] = decodeAnsiBytes(rawBytes);
+          } else {
+            props[propId] = rawBytes;
+          }
+        }
+      }
+      return props;
+    };
+
+    PstReader.prototype.readTableContextRows = async function (bidData, bidSub) {
+      var result = { rows: [], columns: [] };
+      if (!bidData) return result;
+      var blocks = await this.readDataBlocks(bidData);
+      var hn = new HeapOnNode(blocks);
+      if (!hn.valid || hn.clientSig !== 0x7C) return result;
+
+      var tcInfoBytes = hn.getItem(hn.hidUserRoot);
+      if (!tcInfoBytes || tcInfoBytes.length < 22 || tcInfoBytes[0] !== 0x7C) return result;
+      var dv = new DataView(tcInfoBytes.buffer, tcInfoBytes.byteOffset, tcInfoBytes.byteLength);
+      var cCols = tcInfoBytes[1];
+      var cebOffset = dv.getUint16(6, true); /* rgib[2] = TCI_1b (CEB開始位置) */
+      var rowSize = dv.getUint16(8, true); /* rgib[3] = TCI_bm */
+      var hnidRows = dv.getUint32(14, true);
+      if (rowSize === 0 || hnidRows === 0) return result;
+
+      var cols = [];
+      for (var c = 0; c < cCols; c++) {
+        var off = 22 + c * 8;
+        if (off + 8 > tcInfoBytes.length) break;
+        var tag = dv.getUint32(off, true);
+        cols.push({
+          propType: tag & 0xFFFF,
+          propId: (tag >>> 16) & 0xFFFF,
+          ibData: dv.getUint16(off + 4, true),
+          cbData: tcInfoBytes[off + 6],
+          iBit: tcInfoBytes[off + 7]
+        });
+      }
+      result.columns = cols;
+
+      var rowBlocks = [];
+      var subMap = null;
+      if ((hnidRows & 0x1F) === 0) {
+        var single = hn.getItem(hnidRows);
+        if (single) rowBlocks = [single];
+      } else {
+        if (bidSub) {
+          subMap = await this.readSubnodeMap(bidSub);
+          if (subMap.has(hnidRows)) {
+            rowBlocks = await this.readDataBlocks(subMap.get(hnidRows).bidData);
+          }
+        }
+      }
+
+      /* 各ブロック内の行を順次読み出す（ブロック跨ぎなし: blockSize / rowSize 行ずつ格納） */
+      var colMsgClass = null;
+      var colDispName = null;
+      var colContainerClass = null;
+      for (var k = 0; k < cols.length; k++) {
+        if (cols[k].propId === 0x001A) colMsgClass = cols[k];
+        if (cols[k].propId === 0x3001) colDispName = cols[k];
+        if (cols[k].propId === 0x3613) colContainerClass = cols[k];
+      }
+
+      var self = this;
+      async function readCellString(rowView, rowBytes, col) {
+        if (!col || col.ibData + 4 > rowBytes.length) return '';
+        var cebIdx = cebOffset + (col.iBit >>> 3);
+        if (cebOffset > 0 && cebIdx < rowBytes.length) {
+          var cebBit = 1 << (7 - (col.iBit & 7));
+          if ((rowBytes[cebIdx] & cebBit) === 0) return '';
+        }
+        var hnid = rowView.getUint32(col.ibData, true);
+        if (!hnid) return '';
+        var raw = null;
+        if ((hnid & 0x1F) === 0) {
+          raw = hn.getItem(hnid);
+        } else {
+          if (!subMap && bidSub) subMap = await self.readSubnodeMap(bidSub);
+          if (subMap && subMap.has(hnid)) {
+            raw = await self.readFlatData(subMap.get(hnid).bidData);
+          }
+        }
+        if (!raw) return '';
+        return col.propType === 0x001F ? decodeUnicodeBytes(raw) : decodeAnsiBytes(raw);
+      }
+
+      var processedRows = 0;
+      for (var b = 0; b < rowBlocks.length; b++) {
+        if (this.aborted) throw new Error('USER_ABORTED');
+        var blk = rowBlocks[b];
+        if (!blk || blk.length < rowSize) continue;
+        var rowsInBlock = Math.floor(blk.length / rowSize);
+        for (var r = 0; r < rowsInBlock; r++) {
+          if (this.aborted) throw new Error('USER_ABORTED');
+          var rowSlice = blk.subarray(r * rowSize, (r + 1) * rowSize);
+          var rdv = new DataView(rowSlice.buffer, rowSlice.byteOffset, rowSlice.byteLength);
+          var dwRowId = rdv.getUint32(0, true);
+          if (dwRowId === 0) continue;
+          var rowObj = { nid: dwRowId };
+          if (colMsgClass) rowObj.messageClass = await readCellString(rdv, rowSlice, colMsgClass);
+          if (colDispName) rowObj.displayName = await readCellString(rdv, rowSlice, colDispName);
+          if (colContainerClass) rowObj.containerClass = await readCellString(rdv, rowSlice, colContainerClass);
+          result.rows.push(rowObj);
+          processedRows++;
+          if ((processedRows % 250) === 0) {
+            await yieldToUi();
+          }
+        }
+      }
+      return result;
+    };
+
+    /* =========================================================================
+       5. Name-to-ID マップ (NID = 0x61) 読み込み
+       ========================================================================= */
+
+    PstReader.prototype.loadNameToIdMap = async function () {
+      var nbt = await this.findNbtEntry(0x61);
+      if (!nbt) {
+        this.log('警告: Name-to-IDマップ (NID=0x61) が見つかりません。一部プロパティが取得できない場合があります。', 'warn');
+        return;
+      }
+      var pc = await this.readPropertyContext(nbt.bidData, nbt.bidSub);
+      var guidStream = pc[0x0002];
+      var entryStream = pc[0x0003];
+      if (!(entryStream instanceof Uint8Array)) {
+        this.log('警告: Name-to-IDエントリストリームが空です。', 'warn');
+        return;
+      }
+
+      var guids = [];
+      if (guidStream instanceof Uint8Array) {
+        var gCount = Math.floor(guidStream.length / 16);
+        for (var g = 0; g < gCount; g++) {
+          guids.push(bytesToHex(guidStream, g * 16, 16));
+        }
+      }
+
+      var dv = new DataView(entryStream.buffer, entryStream.byteOffset, entryStream.byteLength);
+      var count = Math.floor(entryStream.length / 8);
+      var mappedCount = 0;
+      for (var i = 0; i < count; i++) {
+        var off = i * 8;
+        var dwPropId = dv.getUint32(off, true);
+        var wGuid = dv.getUint16(off + 4, true);
+        var wPropIdx = dv.getUint16(off + 6, true);
+        var isString = (wGuid & 0x0001) !== 0;
+        var guidIdx = wGuid >>> 1;
+        if (isString) continue;
+
+        var guidHex = '';
+        if (guidIdx >= 3 && (guidIdx - 3) < guids.length) {
+          guidHex = guids[guidIdx - 3];
+        }
+        if (guidHex) {
+          var propId = 0x8000 + wPropIdx;
+          this.nameMap[guidHex + ':' + dwPropId.toString(16)] = propId;
+          mappedCount++;
+        }
+      }
+      this.log('Name-to-ID マップ読込完了 (' + mappedCount + ' 件の数値名前付きプロパティを解決)');
+    };
+
+    PstReader.prototype.getAddressNamedProp = function (props, dispidHex) {
+      var propId = this.nameMap[GUID_PSETID_ADDRESS + ':' + dispidHex.toLowerCase()];
+      if (!propId) return '';
+      var v = props[propId];
+      return typeof v === 'string' ? v : '';
+    };
+
+    /* =========================================================================
+       6. フォルダツリー探索 & 連絡先オブジェクト変換
+       ========================================================================= */
+
+    PstReader.prototype.isContactFolderHint = function (containerClass, folderName) {
+      var cc = (containerClass || '').toUpperCase();
+      if (cc.indexOf('IPF.CONTACT') === 0) return true;
+      var nm = (folderName || '').toLowerCase();
+      var keywords = [
+        '連絡先', 'アドレス帳', '候補の連絡先', 'contacts', 'suggested contacts',
+        'recipient cache', 'people', 'address book'
+      ];
+      for (var i = 0; i < keywords.length; i++) {
+        if (nm.indexOf(keywords[i]) !== -1) return true;
+      }
+      return false;
+    };
+
+    PstReader.prototype.enumerateFolders = async function (onProgress) {
+      var folders = [];
+      var visited = new Set();
+
+      /* メッセージストア (NID = 0x21) からIPMルートフォルダを探す */
+      var rootNid = 0x122; /* 標準ルートフォルダ */
+      var storeNbt = await this.findNbtEntry(0x21);
+      if (storeNbt) {
+        var storePc = await this.readPropertyContext(storeNbt.bidData, storeNbt.bidSub);
+        var ipmEntryId = storePc[0x35E0]; /* PR_IPM_SUBTREE_ENTRYID */
+        if (ipmEntryId instanceof Uint8Array && ipmEntryId.length >= 24) {
+          var edv = new DataView(ipmEntryId.buffer, ipmEntryId.byteOffset, ipmEntryId.byteLength);
+          var candidateNid = edv.getUint32(20, true);
+          if ((candidateNid & 0x1F) === 0x02) {
+            rootNid = candidateNid;
+          }
+        }
+      }
+
+      var self = this;
+      async function walkFolder(folderNid, parentPath, parentIsContact) {
+        if (self.aborted) throw new Error('USER_ABORTED');
+        if (visited.has(folderNid)) return;
+        visited.add(folderNid);
+
+        var fnbt = await self.findNbtEntry(folderNid);
+        if (!fnbt) return;
+
+        var fpc = await self.readPropertyContext(fnbt.bidData, fnbt.bidSub);
+        var name = typeof fpc[0x3001] === 'string' ? fpc[0x3001] : '';
+        var containerClass = typeof fpc[0x3613] === 'string' ? fpc[0x3613] : '';
+        var itemCount = typeof fpc[0x3602] === 'number' ? fpc[0x3602] : 0;
+
+        var ccUpper = containerClass.toUpperCase();
+        var isExplicitNonContact = ccUpper !== '' && ccUpper.indexOf('IPF.CONTACT') !== 0;
+        var isContactFolder = self.isContactFolderHint(containerClass, name) || (parentIsContact && !isExplicitNonContact);
+
+        var fullPath = parentPath ? (name ? parentPath + ' / ' + name : parentPath) : (name || 'ルート');
+        folders.push({
+          nid: folderNid,
+          name: name || '(名称なし)',
+          path: fullPath,
+          containerClass: containerClass,
+          itemCount: itemCount,
+          isContactFolder: isContactFolder
+        });
+
+        if (onProgress) onProgress(folders.length, fullPath);
+
+        /* サブフォルダ (Hierarchy Table: nidType = 0x0D) */
+        var hierNid = ((folderNid >>> 5) * 32) + 0x0D;
+        var hierNbt = await self.findNbtEntry(hierNid);
+        if (hierNbt) {
+          var tc = await self.readTableContextRows(hierNbt.bidData, hierNbt.bidSub);
+          for (var i = 0; i < tc.rows.length; i++) {
+            await walkFolder(tc.rows[i].nid, name ? fullPath : parentPath, isContactFolder);
+          }
+        }
+      }
+
+      await walkFolder(rootNid, '', false);
+      if (rootNid !== 0x122 && !visited.has(0x122)) {
+        await walkFolder(0x122, '', false);
+      }
+
+      /* フォールバック: ルートツリーから見つからなければNBT全フォルダ走査 */
+      if (folders.length <= 1) {
+        this.log('標準フォルダ階層が空のため、NBTから直接フォルダを検索します...', 'warn');
+        var directFolders = await this.collectFolderNidsFromNbt(onProgress);
+        for (var d = 0; d < directFolders.length; d++) {
+          if (this.aborted) throw new Error('USER_ABORTED');
+          var df = directFolders[d];
+          if (visited.has(df.nid)) continue;
+          visited.add(df.nid);
+          var dpc = await this.readPropertyContext(df.bidData, df.bidSub);
+          var dName = typeof dpc[0x3001] === 'string' ? dpc[0x3001] : ('Folder_' + df.nid.toString(16));
+          var dClass = typeof dpc[0x3613] === 'string' ? dpc[0x3613] : '';
+          var dCount = typeof dpc[0x3602] === 'number' ? dpc[0x3602] : 0;
+          folders.push({
+            nid: df.nid,
+            name: dName,
+            path: dName,
+            containerClass: dClass,
+            itemCount: dCount,
+            isContactFolder: this.isContactFolderHint(dClass, dName)
+          });
+          if ((d % 25) === 0) {
+            if (onProgress) onProgress(folders.length, dName);
+            await yieldToUi();
+          }
+        }
+      }
+
+      return folders;
+    };
+
+    PstReader.prototype.extractContactFromProps = function (props, folderName, seqId, strictMessageClass) {
+      var msgClass = typeof props[0x001A] === 'string' ? props[0x001A] : '';
+      var upperClass = msgClass.toUpperCase();
+      /* IPM.Contact または 配布リスト除外 (非連絡先フォルダではMessageClass未設定も除外) */
+      if (upperClass) {
+        if (upperClass.indexOf('IPM.CONTACT') !== 0) {
+          return null;
+        }
+      } else if (strictMessageClass) {
+        return null;
+      }
+
+      var lastName = typeof props[0x3A11] === 'string' ? props[0x3A11] : '';
+      var firstName = typeof props[0x3A06] === 'string' ? props[0x3A06] : '';
+      var middleName = typeof props[0x3A44] === 'string' ? props[0x3A44] : '';
+      var yomiLast = this.getAddressNamedProp(props, '802d');
+      var yomiFirst = this.getAddressNamedProp(props, '802c');
+      var displayName = typeof props[0x3001] === 'string' ? props[0x3001] : '';
+      if (!displayName) {
+        displayName = this.getAddressNamedProp(props, '8005') || (typeof props[0x0037] === 'string' ? props[0x0037] : '');
+      }
+      if (!displayName && (lastName || firstName)) {
+        displayName = (lastName + ' ' + firstName).trim();
+      }
+
+      /* メールアドレス 1〜3 (Exchange X.500形式フォールバック対応) */
+      function resolveEmail(addrVal, origDispVal, dispVal) {
+        var e1 = cleanEmailCandidate(addrVal);
+        if (e1) return e1;
+        var e2 = cleanEmailCandidate(origDispVal);
+        if (e2) return e2;
+        var e3 = cleanEmailCandidate(dispVal);
+        if (e3) return e3;
+        return '';
+      }
+
+      var email1 = resolveEmail(
+        this.getAddressNamedProp(props, '8083'),
+        this.getAddressNamedProp(props, '8084'),
+        this.getAddressNamedProp(props, '8080')
+      );
+      if (!email1 && typeof props[0x3003] === 'string') {
+        email1 = cleanEmailCandidate(props[0x3003]);
+      }
+      var email2 = resolveEmail(
+        this.getAddressNamedProp(props, '8093'),
+        this.getAddressNamedProp(props, '8094'),
+        this.getAddressNamedProp(props, '8090')
+      );
+      var email3 = resolveEmail(
+        this.getAddressNamedProp(props, '80a3'),
+        this.getAddressNamedProp(props, '80a4'),
+        this.getAddressNamedProp(props, '80a0')
+      );
+
+      var company = typeof props[0x3A16] === 'string' ? props[0x3A16] : '';
+      var department = typeof props[0x3A18] === 'string' ? props[0x3A18] : '';
+      var jobTitle = typeof props[0x3A17] === 'string' ? props[0x3A17] : '';
+      var mobile = typeof props[0x3A1C] === 'string' ? props[0x3A1C] : '';
+      var businessPhone = typeof props[0x3A08] === 'string' ? props[0x3A08] : '';
+      var homePhone = typeof props[0x3A09] === 'string' ? props[0x3A09] : '';
+      var businessFax = typeof props[0x3A24] === 'string' ? props[0x3A24] : '';
+
+      var busStreet = this.getAddressNamedProp(props, '8045') || (typeof props[0x3A29] === 'string' ? props[0x3A29] : '');
+      var busCity = this.getAddressNamedProp(props, '8046') || (typeof props[0x3A27] === 'string' ? props[0x3A27] : '');
+      var busState = this.getAddressNamedProp(props, '8047') || (typeof props[0x3A28] === 'string' ? props[0x3A28] : '');
+      var busPostal = this.getAddressNamedProp(props, '8048') || (typeof props[0x3A2A] === 'string' ? props[0x3A2A] : '');
+      var busCountry = this.getAddressNamedProp(props, '8049') || (typeof props[0x3A26] === 'string' ? props[0x3A26] : '');
+      var busAddressFull = this.getAddressNamedProp(props, '801b') || [busPostal, busState, busCity, busStreet].filter(Boolean).join(' ');
+
+      var homeStreet = typeof props[0x3A5D] === 'string' ? props[0x3A5D] : '';
+      var homeCity = typeof props[0x3A59] === 'string' ? props[0x3A59] : '';
+      var homeState = typeof props[0x3A5C] === 'string' ? props[0x3A5C] : '';
+      var homePostal = typeof props[0x3A5B] === 'string' ? props[0x3A5B] : '';
+      var homeCountry = typeof props[0x3A5A] === 'string' ? props[0x3A5A] : '';
+      var homeAddressFull = this.getAddressNamedProp(props, '801a') || [homePostal, homeState, homeCity, homeStreet].filter(Boolean).join(' ');
+
+      var notes = typeof props[0x1000] === 'string' ? props[0x1000] : '';
+
+      /* 空データ除外 */
+      if (!displayName && !lastName && !firstName && !email1 && !company && !mobile && !businessPhone && !homePhone) {
+        return null;
+      }
+
+      return {
+        id: 'c_' + seqId,
+        selected: true,
+        folder: folderName || '連絡先',
+        lastName: lastName,
+        firstName: firstName,
+        middleName: middleName,
+        yomiLast: yomiLast,
+        yomiFirst: yomiFirst,
+        displayName: displayName || email1 || company || '(名称なし)',
+        email1: email1,
+        email2: email2,
+        email3: email3,
+        company: company,
+        department: department,
+        jobTitle: jobTitle,
+        mobile: mobile,
+        businessPhone: businessPhone,
+        homePhone: homePhone,
+        businessFax: businessFax,
+        businessStreet: busStreet,
+        businessCity: busCity,
+        businessState: busState,
+        businessPostal: busPostal,
+        businessCountry: busCountry,
+        businessAddress: busAddressFull.replace(/\r?\n/g, ' ').trim(),
+        homeStreet: homeStreet,
+        homeCity: homeCity,
+        homeState: homeState,
+        homePostal: homePostal,
+        homeCountry: homeCountry,
+        homeAddress: homeAddressFull.replace(/\r?\n/g, ' ').trim(),
+        notes: notes.trim()
+      };
+    };
+
+    PstReader.prototype.extractAllContacts = async function (scanMode, onProgress) {
+      var folders = await this.enumerateFolders(function (count, path) {
+        if (onProgress) onProgress(10, 'フォルダ階層を解析中 (' + count + ' フォルダ発見)', path);
+      });
+
+      this.log('検出フォルダ総数: ' + folders.length + ' 件');
+      var targetFolders = [];
+      if (scanMode === 'fast') {
+        for (var i = 0; i < folders.length; i++) {
+          if (folders[i].isContactFolder) {
+            targetFolders.push(folders[i]);
+          }
+        }
+        this.log('高速モード対象フォルダ (' + targetFolders.length + ' 件): ' +
+          targetFolders.map(function (f) { return f.name + '(' + f.itemCount + ')'; }).join(', '));
+      } else {
+        targetFolders = folders;
+        this.log('全フォルダ徹底スキャンを開始します (' + targetFolders.length + ' フォルダ対象)');
+      }
+
+      var rootPrefix = (folders.length > 0 && folders[0].path) ? (folders[0].path + ' / ') : '';
+      var contacts = [];
+      var seenMsgNids = new Set();
+      var seq = 1;
+
+      for (var fIdx = 0; fIdx < targetFolders.length; fIdx++) {
+        if (this.aborted) throw new Error('USER_ABORTED');
+        var folder = targetFolders[fIdx];
+        var displayFolder = folder.path || folder.name || '連絡先';
+        if (rootPrefix && displayFolder.indexOf(rootPrefix) === 0) {
+          displayFolder = displayFolder.slice(rootPrefix.length);
+        }
+        var basePct = 15 + Math.floor((fIdx / Math.max(1, targetFolders.length)) * 80);
+        if (onProgress) {
+          onProgress(basePct, 'フォルダ解析中 (' + (fIdx + 1) + '/' + targetFolders.length + ')', folder.path + ' — 現在 ' + contacts.length + ' 件抽出');
+        }
+
+        /* Contents Table (nidType = 0x0E) */
+        var contentsNid = ((folder.nid >>> 5) * 32) + 0x0E;
+        var contentsNbt = await this.findNbtEntry(contentsNid);
+        if (!contentsNbt) continue;
+
+        var tc = await this.readTableContextRows(contentsNbt.bidData, contentsNbt.bidSub);
+        if (!tc.rows || tc.rows.length === 0) continue;
+
+        var extractedInFolder = 0;
+        for (var rIdx = 0; rIdx < tc.rows.length; rIdx++) {
+          if (this.aborted) throw new Error('USER_ABORTED');
+          var row = tc.rows[rIdx];
+
+          /* Contents Table に messageClass 列があれば非連絡先メールを開かずにスキップ、重複NIDもスキップ */
+          var isNonContactRow = false;
+          if (row.messageClass) {
+            var mcUpper = row.messageClass.toUpperCase();
+            if (mcUpper.indexOf('IPM.CONTACT') !== 0) {
+              isNonContactRow = true;
+            }
+          }
+          if (isNonContactRow || seenMsgNids.has(row.nid)) {
+            if ((rIdx % 1000) === 0) {
+              var skipPct = basePct + Math.floor(((rIdx / tc.rows.length) * (80 / Math.max(1, targetFolders.length))));
+              if (onProgress) {
+                onProgress(Math.min(98, skipPct), 'フォルダ走査中... (' + contacts.length + ' 件抽出)', folder.path + ' (' + (rIdx + 1) + '/' + tc.rows.length + ')');
+              }
+              await yieldToUi();
+            }
+            continue;
+          }
+          seenMsgNids.add(row.nid);
+
+          try {
+            var msgNbt = await this.findNbtEntry(row.nid);
+            if (msgNbt) {
+              var props = await this.readPropertyContext(msgNbt.bidData, msgNbt.bidSub, true);
+              var contact = this.extractContactFromProps(props, displayFolder, seq, !folder.isContactFolder);
+              if (contact) {
+                contacts.push(contact);
+                seq++;
+                extractedInFolder++;
+              }
+            }
+          } catch (itemErr) {
+            if (itemErr && itemErr.message === 'USER_ABORTED') throw itemErr;
+            this.log('警告: フォルダ [' + folder.path + '] 内のアイテム (NID=0x' + row.nid.toString(16) + ') の読込をスキップしました: ' + (itemErr && itemErr.message ? itemErr.message : String(itemErr)), 'warn');
+          }
+
+          if ((rIdx % 25) === 0) {
+            var subPct = basePct + Math.floor(((rIdx / tc.rows.length) * (80 / Math.max(1, targetFolders.length))));
+            if (onProgress) {
+              onProgress(Math.min(98, subPct), '連絡先を抽出中... (' + contacts.length + ' 件)', folder.path + ' (' + (rIdx + 1) + '/' + tc.rows.length + ')');
+            }
+            await yieldToUi();
+          }
+        }
+
+        if (extractedInFolder > 0) {
+          this.log('フォルダ [' + folder.path + '] から ' + extractedInFolder + ' 件の連絡先を抽出しました。', 'success');
+        }
+      }
+
+      if (onProgress) onProgress(100, '解析完了', contacts.length + ' 件の連絡先を抽出しました。');
+      return contacts;
+    };
+
+    /* =========================================================================
+       7. アプリケーション状態 & DOM参照
+       ========================================================================= */
+
+    var state = {
+      file: null,
+      fileName: '',
+      fileSize: 0,
+      pstFormat: '',
+      lastScanMode: 'fast',
+      contacts: [],
+      filteredContacts: [],
+      activeFolder: '__ALL__',
+      searchQuery: '',
+      emailOnly: false,
+      currentPage: 1,
+      pageSize: 50,
+      isScanning: false,
+      activeReader: null,
+      logs: []
+    };
+
+    function $(id) { return document.getElementById(id); }
+
+    var dom = {
+      dropZone: $('dropZone'),
+      fileInput: $('fileInput'),
+      btnSelectFile: $('btnSelectFile'),
+      btnLoadSample: $('btnLoadSample'),
+      btnOpenGuide: $('btnOpenGuide'),
+      btnGuideInline: $('btnGuideInline'),
+      btnOpenLog: $('btnOpenLog'),
+      progressPanel: $('progressPanel'),
+      progressTitle: $('progressTitle'),
+      progressMeta: $('progressMeta'),
+      progressBar: $('progressBar'),
+      progressDetail: $('progressDetail'),
+      btnCancelScan: $('btnCancelScan'),
+      fileSummaryBar: $('fileSummaryBar'),
+      summaryFileName: $('summaryFileName'),
+      summaryFileSize: $('summaryFileSize'),
+      summaryPstFormat: $('summaryPstFormat'),
+      summaryContactCount: $('summaryContactCount'),
+      summaryElapsed: $('summaryElapsed'),
+      btnRescanDeep: $('btnRescanDeep'),
+      btnClearData: $('btnClearData'),
+      exportSection: $('exportSection'),
+      selectedCountBadge: $('selectedCountBadge'),
+      btnExportOutlookClassic: $('btnExportOutlookClassic'),
+      btnExportOutlookNew: $('btnExportOutlookNew'),
+      btnExportVcf: $('btnExportVcf'),
+      btnCopyTsv: $('btnCopyTsv'),
+      tableSection: $('tableSection'),
+      folderTabs: $('folderTabs'),
+      searchInput: $('searchInput'),
+      chkEmailOnly: $('chkEmailOnly'),
+      btnDedupe: $('btnDedupe'),
+      btnSelectFiltered: $('btnSelectFiltered'),
+      btnDeselectFiltered: $('btnDeselectFiltered'),
+      chkHeaderAll: $('chkHeaderAll'),
+      contactTableBody: $('contactTableBody'),
+      paginationInfo: $('paginationInfo'),
+      btnPrevPage: $('btnPrevPage'),
+      btnNextPage: $('btnNextPage'),
+      pageNumberBadge: $('pageNumberBadge'),
+      emptyStateHint: $('emptyStateHint'),
+      logContainer: $('logContainer'),
+      alertModalTitle: $('alertModalTitle'),
+      alertModalBody: $('alertModalBody'),
+      toastContainer: $('toastContainer'),
+      btnSaveEdit: $('btnSaveEdit')
+    };
+
+    /* =========================================================================
+       8. UI通知・モーダル・ログ制御
+       ========================================================================= */
+
+    function addLog(message, level) {
+      var now = new Date();
+      var hh = (now.getHours() < 10 ? '0' : '') + now.getHours();
+      var mm = (now.getMinutes() < 10 ? '0' : '') + now.getMinutes();
+      var ss = (now.getSeconds() < 10 ? '0' : '') + now.getSeconds();
+      var ts = hh + ':' + mm + ':' + ss;
+      state.logs.push({ ts: ts, msg: message, level: level || 'info' });
+      renderLogs();
+    }
+
+    function renderLogs() {
+      if (state.logs.length === 0) {
+        dom.logContainer.innerHTML = '<div class="text-slate-400">まだファイルが読み込まれていません。</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < state.logs.length; i++) {
+        var item = state.logs[i];
+        var cls = 'text-slate-200';
+        if (item.level === 'warn') cls = 'text-amber-300';
+        else if (item.level === 'error') cls = 'text-rose-400';
+        else if (item.level === 'success') cls = 'text-emerald-300';
+        html += '<div class="' + cls + '"><span class="text-slate-500 mr-2">[' + escapeHtml(item.ts) + ']</span>' + escapeHtml(item.msg) + '</div>';
+      }
+      dom.logContainer.innerHTML = html;
+      dom.logContainer.scrollTop = dom.logContainer.scrollHeight;
+    }
+
+    function openModal(id) {
+      var el = $(id);
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      var el = $(id);
+      if (el) el.classList.add('hidden');
+    }
+
+    function showAlertModal(title, body) {
+      dom.alertModalTitle.textContent = title || 'お知らせ';
+      dom.alertModalBody.textContent = body || '';
+      openModal('alertModal');
+    }
+
+    function showToast(message, type) {
+      var bg = 'bg-slate-800 text-white';
+      var icon = 'fa-circle-info text-sky-400';
+      if (type === 'success') {
+        bg = 'bg-emerald-700 text-white';
+        icon = 'fa-circle-check text-emerald-200';
+      } else if (type === 'warn') {
+        bg = 'bg-amber-600 text-white';
+        icon = 'fa-triangle-exclamation text-amber-100';
+      } else if (type === 'error') {
+        bg = 'bg-rose-700 text-white';
+        icon = 'fa-circle-xmark text-rose-200';
+      }
+      var toast = document.createElement('div');
+      toast.className = 'pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium animate-fade-in ' + bg;
+      toast.innerHTML = '<i class="fa-solid ' + icon + ' shrink-0"></i><span>' + escapeHtml(message) + '</span>';
+      dom.toastContainer.appendChild(toast);
+      setTimeout(function () {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(function () {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 260);
+      }, 3400);
+    }
+
+    function getSelectedScanMode() {
+      var radios = document.querySelectorAll('input[name="scanMode"]');
+      for (var i = 0; i < radios.length; i++) {
+        if (radios[i].checked) return radios[i].value;
+      }
+      return 'fast';
+    }
+
+    /* =========================================================================
+       9. ファイル読み込み＆解析フロー
+       ========================================================================= */
+
+    function setScanUiLocked(locked) {
+      if (locked) {
+        dom.exportSection.classList.add('pointer-events-none', 'opacity-60');
+        dom.tableSection.classList.add('pointer-events-none', 'opacity-60');
+      } else {
+        dom.exportSection.classList.remove('pointer-events-none', 'opacity-60');
+        dom.tableSection.classList.remove('pointer-events-none', 'opacity-60');
+      }
+    }
+
+    async function processPstFile(file, forcedMode) {
+      if (!file) return;
+      if (state.isScanning) {
+        showToast('現在解析中です。完了するか「中断」してから新しいファイルを選択してください。', 'warn');
+        return;
+      }
+      var scanMode = forcedMode || getSelectedScanMode();
+      var hadSummary = !dom.fileSummaryBar.classList.contains('hidden');
+
+      state.isScanning = true;
+      setScanUiLocked(true);
+      closeModal('editModal');
+      state.logs = [];
+      addLog('ファイル解析開始: ' + file.name + ' (' + formatFileSize(file.size) + ') / モード=' + (scanMode === 'fast' ? '高速フォルダ探索' : '全フォルダ徹底スキャン'));
+
+      dom.progressPanel.classList.remove('hidden');
+      dom.fileSummaryBar.classList.add('hidden');
+      dom.progressBar.style.width = '5%';
+      dom.progressTitle.textContent = 'PSTヘッダを解析中...';
+      dom.progressMeta.textContent = formatFileSize(file.size);
+      dom.progressDetail.textContent = file.name;
+
+      var startTime = performance.now();
+      var reader = new PstReader(file, addLog);
+      state.activeReader = reader;
+
+      try {
+        await reader.init();
+
+        var contacts = await reader.extractAllContacts(scanMode, function (pct, title, detail) {
+          dom.progressBar.style.width = Math.max(5, Math.min(100, pct)) + '%';
+          dom.progressTitle.textContent = title;
+          dom.progressDetail.textContent = detail;
+        });
+
+        var elapsedSec = ((performance.now() - startTime) / 1000).toFixed(2) + ' 秒';
+        state.file = file;
+        state.fileName = file.name;
+        state.fileSize = file.size;
+        state.pstFormat = reader.formatLabel;
+        state.lastScanMode = scanMode;
+        state.contacts = contacts;
+        state.activeFolder = '__ALL__';
+        state.searchQuery = '';
+        state.emailOnly = false;
+        state.currentPage = 1;
+        dom.searchInput.value = '';
+        dom.chkEmailOnly.checked = false;
+
+        updateSummaryBar(elapsedSec);
+        applyFiltersAndRender();
+
+        if (contacts.length > 0) {
+          showToast(contacts.length + ' 件の連絡先を抽出しました！', 'success');
+        } else {
+          if (scanMode === 'fast') {
+            showToast('高速探索では見つかりませんでした。「全フォルダ徹底スキャン」をお試しください。', 'warn');
+          } else {
+            showAlertModal('連絡先が見つかりませんでした', 'すべてのフォルダを調査しましたが、連絡先アイテム（IPM.Contact）は含まれていないようです。\nメールのみをエクスポートしたPSTファイルの可能性があります。');
+          }
+        }
+      } catch (err) {
+        if (hadSummary) {
+          dom.fileSummaryBar.classList.remove('hidden');
+        }
+        if (err && err.message === 'USER_ABORTED') {
+          addLog('ユーザー操作により解析を中断しました。', 'warn');
+          showToast('解析を中断しました', 'warn');
+        } else {
+          var errMsg = err && err.message ? err.message : String(err);
+          addLog('エラー: ' + errMsg, 'error');
+          showAlertModal('PSTファイルの解析に失敗しました', errMsg);
+        }
+      } finally {
+        state.isScanning = false;
+        state.activeReader = null;
+        setScanUiLocked(false);
+        dom.progressPanel.classList.add('hidden');
+      }
+    }
+
+    function updateSummaryBar(elapsedText) {
+      dom.fileSummaryBar.classList.remove('hidden');
+      dom.summaryFileName.textContent = state.fileName;
+      dom.summaryFileSize.textContent = formatFileSize(state.fileSize);
+      dom.summaryPstFormat.textContent = state.pstFormat;
+      dom.summaryContactCount.textContent = String(state.contacts.length);
+      dom.summaryElapsed.textContent = elapsedText;
+
+      if (state.file && state.lastScanMode === 'fast') {
+        dom.btnRescanDeep.classList.remove('hidden');
+      } else {
+        dom.btnRescanDeep.classList.add('hidden');
+      }
+    }
+
+    function loadSampleData() {
+      if (state.isScanning) {
+        showToast('現在解析中です。完了するか「中断」してからお試しください。', 'warn');
+        return;
+      }
+      state.file = null;
+      state.fileName = 'sample_outlook_backup.pst (デモ)';
+      state.fileSize = 5624123904; /* 約5.24GBのデモ表示 */
+      state.pstFormat = 'Unicode PST (デモデータ)';
+      state.lastScanMode = 'fast';
+      state.logs = [];
+      addLog('デモ用サンプル連絡先データを読み込みました。', 'success');
+
+      state.contacts = [
+        {
+          id: 's_1', selected: true, folder: '連絡先',
+          lastName: '山田', firstName: '太郎', middleName: '', yomiLast: 'ヤマダ', yomiFirst: 'タロウ',
+          displayName: '山田 太郎', email1: 't.yamada@example.co.jp', email2: 'yamada.sub@example.net', email3: '',
+          company: '株式会社サンプル商事', department: '営業企画部', jobTitle: '部長',
+          mobile: '090-1234-5678', businessPhone: '03-5555-0101', homePhone: '', businessFax: '03-5555-0199',
+          businessStreet: '丸の内1-2-3', businessCity: '千代田区', businessState: '東京都', businessPostal: '100-0005', businessCountry: '日本',
+          businessAddress: '100-0005 東京都 千代田区 丸の内1-2-3',
+          homeStreet: '', homeCity: '', homeState: '', homePostal: '', homeCountry: '', homeAddress: '',
+          notes: '四半期ミーティング主担当'
+        },
+        {
+          id: 's_2', selected: true, folder: '連絡先',
+          lastName: '佐藤', firstName: '花子', middleName: '', yomiLast: 'サトウ', yomiFirst: 'ハナコ',
+          displayName: '佐藤 花子', email1: 'h.sato@tech-demo.jp', email2: '', email3: '',
+          company: 'テックデモ株式会社', department: '開発本部', jobTitle: 'シニアエンジニア',
+          mobile: '080-2345-6789', businessPhone: '03-6666-0202', homePhone: '', businessFax: '',
+          businessStreet: '渋谷2-10-1', businessCity: '渋谷区', businessState: '東京都', businessPostal: '150-0002', businessCountry: '日本',
+          businessAddress: '150-0002 東京都 渋谷区 渋谷2-10-1',
+          homeStreet: '', homeCity: '', homeState: '', homePostal: '', homeCountry: '', homeAddress: '',
+          notes: 'クラウド移行プロジェクト連携先'
+        },
+        {
+          id: 's_3', selected: true, folder: '連絡先',
+          lastName: '鈴木', firstName: '一郎', middleName: '', yomiLast: 'スズキ', yomiFirst: 'イチロウ',
+          displayName: '鈴木 一郎', email1: 'suzuki@osaka-mfg.co.jp', email2: '', email3: '',
+          company: '大阪製作所株式会社', department: '総務部', jobTitle: '課長',
+          mobile: '090-3456-7890', businessPhone: '06-7777-0303', homePhone: '', businessFax: '06-7777-0304',
+          businessStreet: '梅田3-1-1', businessCity: '大阪市北区', businessState: '大阪府', businessPostal: '530-0001', businessCountry: '日本',
+          businessAddress: '530-0001 大阪府 大阪市北区 梅田3-1-1',
+          homeStreet: '', homeCity: '', homeState: '', homePostal: '', homeCountry: '', homeAddress: '',
+          notes: '請求書送付窓口'
+        },
+        {
+          id: 's_4', selected: true, folder: '取引先',
+          lastName: '高橋', firstName: '美咲', middleName: '', yomiLast: 'タカハシ', yomiFirst: 'ミサキ',
+          displayName: '高橋 美咲', email1: 'm.takahashi@design-lab.example.jp', email2: '', email3: '',
+          company: 'デザインラボ合同会社', department: '制作チーム', jobTitle: 'ディレクター',
+          mobile: '070-4567-8901', businessPhone: '', homePhone: '', businessFax: '',
+          businessStreet: '栄4-5-6', businessCity: '名古屋市中区', businessState: '愛知県', businessPostal: '460-0008', businessCountry: '日本',
+          businessAddress: '460-0008 愛知県 名古屋市中区 栄4-5-6',
+          homeStreet: '', homeCity: '', homeState: '', homePostal: '', homeCountry: '', homeAddress: '',
+          notes: 'Webリニューアル案件'
+        },
+        {
+          id: 's_5', selected: true, folder: '取引先',
+          lastName: '田中', firstName: '健太', middleName: '', yomiLast: 'タナカ', yomiFirst: 'ケンタ',
+          displayName: '田中 健太', email1: '', email2: '', email3: '',
+          company: '九州物流センター', department: '配送管理課', jobTitle: '主任',
+          mobile: '090-5678-9012', businessPhone: '092-888-0404', homePhone: '', businessFax: '',
+          businessStreet: '博多駅前1-1-1', businessCity: '福岡市博多区', businessState: '福岡県', businessPostal: '812-0011', businessCountry: '日本',
+          businessAddress: '812-0011 福岡県 福岡市博多区 博多駅前1-1-1',
+          homeStreet: '', homeCity: '', homeState: '', homePostal: '', homeCountry: '', homeAddress: '',
+          notes: '電話連絡のみ（メールアドレス未登録）'
+        },
+        {
+          id: 's_6', selected: true, folder: '候補の連絡先',
+          lastName: '山田', firstName: '太郎', middleName: '', yomiLast: 'ヤマダ', yomiFirst: 'タロウ',
+          displayName: '山田 太郎 (自動記憶・重複例)', email1: 't.yamada@example.co.jp', email2: '', email3: '',
+          company: '', department: '', jobTitle: '',
+          mobile: '', businessPhone: '', homePhone: '', businessFax: '',
+          businessStreet: '', businessCity: '', businessState: '', businessPostal: '', businessCountry: '', businessAddress: '',
+          homeStreet: '', homeCity: '', homeState: '', homePostal: '', homeCountry: '', homeAddress: '',
+          notes: '重複除外ボタンのテスト用データ'
+        },
+        {
+          id: 's_7', selected: true, folder: '候補の連絡先',
+          lastName: '伊藤', firstName: '誠', middleName: '', yomiLast: 'イトウ', yomiFirst: 'マコト',
+          displayName: '伊藤 誠', email1: 'makoto.ito@support.example.org', email2: '', email3: '',
+          company: 'サポートパートナーズ', department: 'ヘルプデスク', jobTitle: '',
+          mobile: '', businessPhone: '03-9999-0505', homePhone: '', businessFax: '',
+          businessStreet: '', businessCity: '', businessState: '', businessPostal: '', businessCountry: '', businessAddress: '',
+          homeStreet: '', homeCity: '', homeState: '', homePostal: '', homeCountry: '', homeAddress: '',
+          notes: ''
+        }
+      ];
+
+      state.activeFolder = '__ALL__';
+      state.searchQuery = '';
+      state.emailOnly = false;
+      state.currentPage = 1;
+      dom.searchInput.value = '';
+      dom.chkEmailOnly.checked = false;
+
+      updateSummaryBar('0.02 秒');
+      applyFiltersAndRender();
+      showToast('サンプルデータ（7件）を読み込みました。重複解除やCSV出力をお試しください。', 'success');
+    }
+
+    function clearAllData() {
+      state.file = null;
+      state.fileName = '';
+      state.fileSize = 0;
+      state.pstFormat = '';
+      state.contacts = [];
+      state.filteredContacts = [];
+      state.activeFolder = '__ALL__';
+      state.searchQuery = '';
+      state.emailOnly = false;
+      state.currentPage = 1;
+      dom.fileInput.value = '';
+      dom.searchInput.value = '';
+      dom.chkEmailOnly.checked = false;
+      dom.fileSummaryBar.classList.add('hidden');
+      dom.exportSection.classList.add('hidden');
+      dom.tableSection.classList.add('hidden');
+      dom.emptyStateHint.classList.remove('hidden');
+      showToast('データをクリアしました', 'info');
+    }
+
+    /* =========================================================================
+       10. フィルタリング・フォルダタブ・テーブル描画・編集
+       ========================================================================= */
+
+    function updateSelectedCount() {
+      var cnt = 0;
+      for (var i = 0; i < state.contacts.length; i++) {
+        if (state.contacts[i].selected) cnt++;
+      }
+      dom.selectedCountBadge.textContent = String(cnt);
+    }
+
+    function renderFolderTabs() {
+      var counts = {};
+      for (var i = 0; i < state.contacts.length; i++) {
+        var f = state.contacts[i].folder || '連絡先';
+        counts[f] = (counts[f] || 0) + 1;
+      }
+      var keys = Object.keys(counts);
+      var html = '';
+      var allActive = state.activeFolder === '__ALL__';
+      html += '<button type="button" data-folder="__ALL__" class="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ' +
+        (allActive ? 'bg-brand-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200') +
+        '">すべて (' + state.contacts.length + ')</button>';
+
+      for (var k = 0; k < keys.length; k++) {
+        var folderName = keys[k];
+        var active = state.activeFolder === folderName;
+        html += '<button type="button" data-folder="' + escapeHtml(folderName) + '" class="min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ' +
+          (active ? 'bg-brand-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200') +
+          '">' + escapeHtml(folderName) + ' (' + counts[folderName] + ')</button>';
+      }
+      dom.folderTabs.innerHTML = html;
+    }
+
+    function applyFiltersAndRender() {
+      if (state.contacts.length === 0) {
+        dom.exportSection.classList.add('hidden');
+        dom.tableSection.classList.add('hidden');
+        dom.emptyStateHint.classList.remove('hidden');
+        return;
+      }
+
+      dom.exportSection.classList.remove('hidden');
+      dom.tableSection.classList.remove('hidden');
+      dom.emptyStateHint.classList.add('hidden');
+
+      var q = state.searchQuery.trim().toLowerCase();
+      var list = [];
+      for (var i = 0; i < state.contacts.length; i++) {
+        var c = state.contacts[i];
+        if (state.activeFolder !== '__ALL__' && c.folder !== state.activeFolder) continue;
+        if (state.emailOnly && !c.email1 && !c.email2 && !c.email3) continue;
+        if (q) {
+          var hay = [
+            c.displayName, c.lastName, c.firstName, c.yomiLast, c.yomiFirst,
+            c.email1, c.email2, c.email3, c.company, c.department, c.jobTitle,
+            c.mobile, c.businessPhone, c.homePhone, c.folder
+          ].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) continue;
+        }
+        list.push(c);
+      }
+
+      state.filteredContacts = list;
+      var totalPages = Math.max(1, Math.ceil(list.length / state.pageSize));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+
+      renderFolderTabs();
+      renderTablePage();
+      updateSelectedCount();
+    }
+
+    function renderTablePage() {
+      var list = state.filteredContacts;
+      var total = list.length;
+      var totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+      var start = (state.currentPage - 1) * state.pageSize;
+      var end = Math.min(start + state.pageSize, total);
+      var pageItems = list.slice(start, end);
+
+      if (pageItems.length === 0) {
+        dom.contactTableBody.innerHTML = '<tr><td colspan="7" class="py-10 text-center text-slate-400 text-sm">条件に一致する連絡先がありません。</td></tr>';
+        dom.chkHeaderAll.checked = false;
+      } else {
+        var html = '';
+        var allChecked = true;
+        for (var i = 0; i < pageItems.length; i++) {
+          var c = pageItems[i];
+          if (!c.selected) allChecked = false;
+          var yomi = (c.yomiLast + ' ' + c.yomiFirst).trim();
+          var emails = [c.email1, c.email2, c.email3].filter(Boolean);
+          var phones = [];
+          if (c.mobile) phones.push('<span class="text-slate-400 text-[11px] mr-1">携帯</span>' + escapeHtml(c.mobile));
+          if (c.businessPhone) phones.push('<span class="text-slate-400 text-[11px] mr-1">勤務</span>' + escapeHtml(c.businessPhone));
+          if (c.homePhone) phones.push('<span class="text-slate-400 text-[11px] mr-1">自宅</span>' + escapeHtml(c.homePhone));
+
+          var orgSub = [c.department, c.jobTitle].filter(Boolean).join(' / ');
+
+          html += '<tr class="hover:bg-brand-50/40 transition ' + (c.selected ? '' : 'opacity-50 bg-slate-50/60') + '">' +
+            '<td class="py-3 px-4 text-center">' +
+              '<input type="checkbox" data-toggle-id="' + escapeHtml(c.id) + '" ' + (c.selected ? 'checked' : '') + ' class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 cursor-pointer" />' +
+            '</td>' +
+            '<td class="py-3 px-3">' +
+              '<div class="font-semibold text-slate-800">' + escapeHtml(c.displayName) + '</div>' +
+              (yomi ? '<div class="text-[11px] text-slate-400">' + escapeHtml(yomi) + '</div>' : '') +
+            '</td>' +
+            '<td class="py-3 px-3 text-xs sm:text-sm">' +
+              (emails.length > 0
+                ? emails.map(function (em, idx) {
+                    return '<div class="' + (idx === 0 ? 'text-brand-700 font-medium break-all' : 'text-slate-500 text-xs break-all') + '">' + escapeHtml(em) + '</div>';
+                  }).join('')
+                : '<span class="text-slate-300 text-xs">—</span>') +
+            '</td>' +
+            '<td class="py-3 px-3 text-xs sm:text-sm">' +
+              (c.company ? '<div class="font-medium text-slate-700">' + escapeHtml(c.company) + '</div>' : '') +
+              (orgSub ? '<div class="text-xs text-slate-500">' + escapeHtml(orgSub) + '</div>' : '') +
+              (!c.company && !orgSub ? '<span class="text-slate-300 text-xs">—</span>' : '') +
+            '</td>' +
+            '<td class="py-3 px-3 text-xs space-y-0.5">' +
+              (phones.length > 0 ? phones.map(function (p) { return '<div class="whitespace-nowrap text-slate-700">' + p + '</div>'; }).join('') : '<span class="text-slate-300">—</span>') +
+            '</td>' +
+            '<td class="py-3 px-3">' +
+              '<span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">' + escapeHtml(c.folder) + '</span>' +
+            '</td>' +
+            '<td class="py-3 px-4 text-right">' +
+              '<button type="button" data-edit-id="' + escapeHtml(c.id) + '" class="min-h-[44px] px-3 py-1 rounded-lg bg-white hover:bg-brand-50 text-brand-600 border border-slate-200 hover:border-brand-300 text-xs font-semibold transition cursor-pointer">詳細</button>' +
+            '</td>' +
+          '</tr>';
+        }
+        dom.contactTableBody.innerHTML = html;
+        dom.chkHeaderAll.checked = allChecked;
+      }
+
+      dom.paginationInfo.textContent = total === 0
+        ? '0 件表示'
+        : ('全 ' + total + ' 件中 ' + (start + 1) + '〜' + end + ' 件を表示');
+      dom.pageNumberBadge.textContent = state.currentPage + ' / ' + totalPages;
+      dom.btnPrevPage.disabled = state.currentPage <= 1;
+      dom.btnNextPage.disabled = state.currentPage >= totalPages;
+    }
+
+    function deduplicateSelected() {
+      var seenEmails = new Set();
+      var seenNames = new Set();
+      var uncheckedCount = 0;
+
+      /* 情報量が多い連絡先を優先して残すため、スコア順に判定 */
+      var indexed = state.contacts.map(function (c, idx) {
+        var score = 0;
+        if (c.company) score += 2;
+        if (c.mobile || c.businessPhone) score += 2;
+        if (c.yomiLast || c.yomiFirst) score += 1;
+        if (c.folder === '連絡先' || c.folder.toLowerCase() === 'contacts') score += 3;
+        return { c: c, idx: idx, score: score };
+      });
+      indexed.sort(function (a, b) {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.idx - b.idx;
+      });
+
+      for (var i = 0; i < indexed.length; i++) {
+        var item = indexed[i].c;
+        if (!item.selected) continue;
+        var em = (item.email1 || '').trim().toLowerCase();
+        var rawName = ((item.lastName + item.firstName) || item.displayName || '').trim();
+        var nmKey = (rawName && rawName !== '(名称なし)') ? rawName.replace(/\s+/g, '').toLowerCase() : '';
+        var phoneKey = (item.mobile || item.businessPhone || item.homePhone || '').replace(/[^0-9+]/g, '');
+
+        if (em) {
+          if (seenEmails.has(em)) {
+            item.selected = false;
+            uncheckedCount++;
+          } else {
+            seenEmails.add(em);
+            if (nmKey) seenNames.add(nmKey + '|' + phoneKey);
+          }
+        } else if (nmKey || phoneKey) {
+          var fallbackKey = nmKey + '|' + phoneKey;
+          if (seenNames.has(fallbackKey)) {
+            item.selected = false;
+            uncheckedCount++;
+          } else {
+            seenNames.add(fallbackKey);
+          }
+        }
+      }
+
+      applyFiltersAndRender();
+      if (uncheckedCount > 0) {
+        showToast(uncheckedCount + ' 件の重複候補からチェックを外しました', 'success');
+      } else {
+        showToast('重複する連絡先は見つかりませんでした', 'info');
+      }
+    }
+
+    function openEditModalById(id) {
+      var target = null;
+      for (var i = 0; i < state.contacts.length; i++) {
+        if (state.contacts[i].id === id) {
+          target = state.contacts[i];
+          break;
+        }
+      }
+      if (!target) return;
+      $('editId').value = target.id;
+      $('editLastName').value = target.lastName;
+      $('editFirstName').value = target.firstName;
+      $('editYomiLast').value = target.yomiLast;
+      $('editYomiFirst').value = target.yomiFirst;
+      $('editDisplayName').value = target.displayName;
+      $('editEmail1').value = target.email1;
+      $('editEmail2').value = target.email2;
+      $('editEmail3').value = target.email3;
+      $('editCompany').value = target.company;
+      $('editDepartment').value = target.department;
+      $('editJobTitle').value = target.jobTitle;
+      $('editMobile').value = target.mobile;
+      $('editBusinessPhone').value = target.businessPhone;
+      $('editHomePhone').value = target.homePhone;
+      $('editBusinessAddress').value = target.businessAddress;
+      $('editHomeAddress').value = target.homeAddress;
+      $('editNotes').value = target.notes;
+      openModal('editModal');
+    }
+
+    function saveEditModal() {
+      var id = $('editId').value;
+      var target = null;
+      for (var i = 0; i < state.contacts.length; i++) {
+        if (state.contacts[i].id === id) {
+          target = state.contacts[i];
+          break;
+        }
+      }
+      if (!target) return;
+
+      target.lastName = $('editLastName').value.trim();
+      target.firstName = $('editFirstName').value.trim();
+      target.yomiLast = $('editYomiLast').value.trim();
+      target.yomiFirst = $('editYomiFirst').value.trim();
+      target.displayName = $('editDisplayName').value.trim() || (target.lastName + ' ' + target.firstName).trim() || '(名称なし)';
+      target.email1 = $('editEmail1').value.trim();
+      target.email2 = $('editEmail2').value.trim();
+      target.email3 = $('editEmail3').value.trim();
+      target.company = $('editCompany').value.trim();
+      target.department = $('editDepartment').value.trim();
+      target.jobTitle = $('editJobTitle').value.trim();
+      target.mobile = $('editMobile').value.trim();
+      target.businessPhone = $('editBusinessPhone').value.trim();
+      target.homePhone = $('editHomePhone').value.trim();
+      var newBusAddr = $('editBusinessAddress').value.trim();
+      if (newBusAddr !== target.businessAddress) {
+        target.businessAddress = newBusAddr;
+        target.businessStreet = newBusAddr;
+        target.businessCity = '';
+        target.businessState = '';
+        target.businessPostal = '';
+        target.businessCountry = '';
+      }
+      var newHomeAddr = $('editHomeAddress').value.trim();
+      if (newHomeAddr !== target.homeAddress) {
+        target.homeAddress = newHomeAddr;
+        target.homeStreet = newHomeAddr;
+        target.homeCity = '';
+        target.homeState = '';
+        target.homePostal = '';
+        target.homeCountry = '';
+      }
+      target.notes = $('editNotes').value.trim();
+
+      closeModal('editModal');
+      applyFiltersAndRender();
+      showToast('連絡先の内容を更新しました', 'success');
+    }
+
+    /* =========================================================================
+       11. エクスポート機能 (Outlook Classic SJIS / New Outlook UTF-8 / vCard / TSV)
+       ========================================================================= */
+
+    function getSelectedContacts() {
+      var out = [];
+      for (var i = 0; i < state.contacts.length; i++) {
+        if (state.contacts[i].selected) out.push(state.contacts[i]);
+      }
+      return out;
+    }
+
+    function csvEscape(val) {
+      var s = val == null ? '' : String(val);
+      if (s.indexOf('"') !== -1 || s.indexOf(',') !== -1 || s.indexOf('\n') !== -1 || s.indexOf('\r') !== -1) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }
+
+    function buildDateStamp() {
+      var d = new Date();
+      var y = d.getFullYear();
+      var m = (d.getMonth() + 1 < 10 ? '0' : '') + (d.getMonth() + 1);
+      var day = (d.getDate() < 10 ? '0' : '') + d.getDate();
+      return '' + y + m + day;
+    }
+
+    function triggerDownloadBlob(blob, filename) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 2000);
+    }
+
+    function buildCsvRows(list, isJapaneseHeader) {
+      var headers = isJapaneseHeader
+        ? [
+            '姓', '名', 'ミドル ネーム', 'フリガナ (姓)', 'フリガナ (名)',
+            '会社名', '部署', '役職',
+            '勤務先の番地', '勤務先の市区町村', '勤務先の都道府県', '勤務先の郵便番号', '勤務先の国/地域',
+            '自宅の番地', '自宅の市区町村', '自宅の都道府県', '自宅の郵便番号', '自宅の国/地域',
+            '勤務先電話', '自宅電話', '携帯電話', '勤務先ファックス',
+            '電子メール アドレス', '電子メールの表示名', '電子メール 2 アドレス', '電子メール 3 アドレス', 'メモ'
+          ]
+        : [
+            'Last Name', 'First Name', 'Middle Name', 'Yomi Last Name', 'Yomi First Name',
+            'Company', 'Department', 'Job Title',
+            'Business Street', 'Business City', 'Business State', 'Business Postal Code', 'Business Country/Region',
+            'Home Street', 'Home City', 'Home State', 'Home Postal Code', 'Home Country/Region',
+            'Business Phone', 'Home Phone', 'Mobile Phone', 'Business Fax',
+            'E-mail Address', 'E-mail Display Name', 'E-mail 2 Address', 'E-mail 3 Address', 'Notes'
+          ];
+
+      var lines = [headers.map(csvEscape).join(',')];
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        var last = c.lastName;
+        var first = c.firstName;
+        if (!last && !first) last = c.displayName;
+        var hasBusParts = Boolean(c.businessStreet || c.businessCity || c.businessState || c.businessPostal || c.businessCountry);
+        var busStreetOut = hasBusParts ? c.businessStreet : c.businessAddress;
+        var hasHomeParts = Boolean(c.homeStreet || c.homeCity || c.homeState || c.homePostal || c.homeCountry);
+        var homeStreetOut = hasHomeParts ? c.homeStreet : c.homeAddress;
+        var row = [
+          last, first, c.middleName, c.yomiLast, c.yomiFirst,
+          c.company, c.department, c.jobTitle,
+          busStreetOut, c.businessCity, c.businessState, c.businessPostal, c.businessCountry,
+          homeStreetOut, c.homeCity, c.homeState, c.homePostal, c.homeCountry,
+          c.businessPhone, c.homePhone, c.mobile, c.businessFax,
+          c.email1, c.displayName, c.email2, c.email3, c.notes
+        ];
+        lines.push(row.map(csvEscape).join(','));
+      }
+      return lines.join('\r\n') + '\r\n';
+    }
+
+    function exportOutlookClassicCsv() {
+      var list = getSelectedContacts();
+      if (list.length === 0) {
+        showToast('出力対象の連絡先にチェックを入れてください', 'warn');
+        return;
+      }
+      var csvText = buildCsvRows(list, true);
+      var filename = 'outlook_classic_contacts_' + buildDateStamp() + '.csv';
+
+      if (window.Encoding && typeof window.Encoding.convert === 'function') {
+        var unicodeArr = window.Encoding.stringToCode(csvText);
+        var sjisArr = window.Encoding.convert(unicodeArr, { to: 'SJIS', from: 'UNICODE' });
+        var blob = new Blob([new Uint8Array(sjisArr)], { type: 'text/csv;charset=shift_jis' });
+        triggerDownloadBlob(blob, filename);
+        showToast('従来のOutlook用 CSV (Shift-JIS・' + list.length + '件) を作成しました', 'success');
+      } else {
+        var bomBlob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvText], { type: 'text/csv;charset=utf-8' });
+        triggerDownloadBlob(bomBlob, filename);
+        showToast('オフラインのためUTF-8 BOM付きCSVで出力しました (' + list.length + '件)', 'warn');
+      }
+    }
+
+    function exportOutlookNewCsv() {
+      var list = getSelectedContacts();
+      if (list.length === 0) {
+        showToast('出力対象の連絡先にチェックを入れてください', 'warn');
+        return;
+      }
+      var csvText = buildCsvRows(list, false);
+      var filename = 'outlook_new_contacts_' + buildDateStamp() + '.csv';
+      var blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvText], { type: 'text/csv;charset=utf-8' });
+      triggerDownloadBlob(blob, filename);
+      showToast('新しいOutlook用 CSV (UTF-8 BOM・' + list.length + '件) を作成しました', 'success');
+    }
+
+    function vcfEscape(str) {
+      return String(str || '')
+        .replace(/\\/g, '\\\\')
+        .replace(/;/g, '\\;')
+        .replace(/,/g, '\\,')
+        .replace(/\r?\n/g, '\\n');
+    }
+
+    function exportVcf() {
+      var list = getSelectedContacts();
+      if (list.length === 0) {
+        showToast('出力対象の連絡先にチェックを入れてください', 'warn');
+        return;
+      }
+      var chunks = [];
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        var lines = [
+          'BEGIN:VCARD',
+          'VERSION:3.0',
+          'FN:' + vcfEscape(c.displayName),
+          'N:' + vcfEscape(c.lastName || c.displayName) + ';' + vcfEscape(c.firstName) + ';' + vcfEscape(c.middleName) + ';;'
+        ];
+        if (c.yomiLast) lines.push('X-PHONETIC-LAST-NAME:' + vcfEscape(c.yomiLast));
+        if (c.yomiFirst) lines.push('X-PHONETIC-FIRST-NAME:' + vcfEscape(c.yomiFirst));
+        if (c.company || c.department) {
+          lines.push('ORG:' + vcfEscape(c.company) + (c.department ? ';' + vcfEscape(c.department) : ''));
+        }
+        if (c.jobTitle) lines.push('TITLE:' + vcfEscape(c.jobTitle));
+        if (c.email1) lines.push('EMAIL;TYPE=INTERNET,PREF:' + vcfEscape(c.email1));
+        if (c.email2) lines.push('EMAIL;TYPE=INTERNET:' + vcfEscape(c.email2));
+        if (c.email3) lines.push('EMAIL;TYPE=INTERNET:' + vcfEscape(c.email3));
+        if (c.mobile) lines.push('TEL;TYPE=CELL:' + vcfEscape(c.mobile));
+        if (c.businessPhone) lines.push('TEL;TYPE=WORK,VOICE:' + vcfEscape(c.businessPhone));
+        if (c.homePhone) lines.push('TEL;TYPE=HOME,VOICE:' + vcfEscape(c.homePhone));
+        if (c.businessFax) lines.push('TEL;TYPE=WORK,FAX:' + vcfEscape(c.businessFax));
+        if (c.businessAddress || c.businessStreet || c.businessCity || c.businessState || c.businessPostal || c.businessCountry) {
+          var vcfHasBusParts = Boolean(c.businessStreet || c.businessCity || c.businessState || c.businessPostal || c.businessCountry);
+          var vcfBusStreet = vcfHasBusParts ? c.businessStreet : c.businessAddress;
+          lines.push('ADR;TYPE=WORK:;;' + vcfEscape(vcfBusStreet) + ';' + vcfEscape(c.businessCity) + ';' + vcfEscape(c.businessState) + ';' + vcfEscape(c.businessPostal) + ';' + vcfEscape(c.businessCountry));
+        }
+        if (c.homeAddress || c.homeStreet || c.homeCity || c.homeState || c.homePostal || c.homeCountry) {
+          var vcfHasHomeParts = Boolean(c.homeStreet || c.homeCity || c.homeState || c.homePostal || c.homeCountry);
+          var vcfHomeStreet = vcfHasHomeParts ? c.homeStreet : c.homeAddress;
+          lines.push('ADR;TYPE=HOME:;;' + vcfEscape(vcfHomeStreet) + ';' + vcfEscape(c.homeCity) + ';' + vcfEscape(c.homeState) + ';' + vcfEscape(c.homePostal) + ';' + vcfEscape(c.homeCountry));
+        }
+        if (c.notes) lines.push('NOTE:' + vcfEscape(c.notes));
+        lines.push('END:VCARD');
+        chunks.push(lines.join('\r\n'));
+      }
+      var blob = new Blob([chunks.join('\r\n') + '\r\n'], { type: 'text/vcard;charset=utf-8' });
+      triggerDownloadBlob(blob, 'outlook_contacts_' + buildDateStamp() + '.vcf');
+      showToast('vCard ファイル (.vcf・' + list.length + '件) を作成しました', 'success');
+    }
+
+    async function copyTsvToClipboard() {
+      var list = getSelectedContacts();
+      if (list.length === 0) {
+        showToast('コピー対象の連絡先にチェックを入れてください', 'warn');
+        return;
+      }
+      function tsvClean(v) {
+        return String(v || '').replace(/[\t\r\n]+/g, ' ').trim();
+      }
+      var headers = ['表示名', '姓', '名', 'フリガナ(姓)', 'フリガナ(名)', 'メール1', 'メール2', '会社名', '部署', '役職', '携帯電話', '勤務先電話', '勤務先住所', 'フォルダ'];
+      var rows = [headers.join('\t')];
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        rows.push([
+          c.displayName, c.lastName, c.firstName, c.yomiLast, c.yomiFirst,
+          c.email1, c.email2, c.company, c.department, c.jobTitle,
+          c.mobile, c.businessPhone, c.businessAddress, c.folder
+        ].map(tsvClean).join('\t'));
+      }
+      var tsv = rows.join('\n');
+      var copied = false;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(tsv);
+          copied = true;
+        } catch (clipErr) {
+          copied = false;
+        }
+      }
+
+      if (!copied) {
+        var ta = document.createElement('textarea');
+        ta.value = tsv;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          copied = document.execCommand('copy');
+        } catch (execErr) {
+          copied = false;
+        }
+        document.body.removeChild(ta);
+      }
+
+      if (copied) {
+        showToast(list.length + ' 件の一覧をコピーしました。Excel等へ貼り付けできます', 'success');
+      } else {
+        showAlertModal('コピーできませんでした', 'ブラウザのクリップボード権限によりコピーがブロックされました。CSV出力ボタンをご利用ください。');
+      }
+    }
+
+    /* =========================================================================
+       12. イベントリスナー設定
+       ========================================================================= */
+
+    dom.btnSelectFile.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (state.isScanning) {
+        showToast('現在解析中です。完了するか「中断」してから新しいファイルを選択してください。', 'warn');
+        return;
+      }
+      dom.fileInput.click();
+    });
+
+    dom.dropZone.addEventListener('click', function (e) {
+      if (e.target.closest('button')) return;
+      if (state.isScanning) {
+        showToast('現在解析中です。完了するか「中断」してから新しいファイルを選択してください。', 'warn');
+        return;
+      }
+      dom.fileInput.click();
+    });
+
+    dom.fileInput.addEventListener('change', function () {
+      if (dom.fileInput.files && dom.fileInput.files[0]) {
+        var selectedFile = dom.fileInput.files[0];
+        dom.fileInput.value = '';
+        processPstFile(selectedFile);
+      }
+    });
+
+    dom.dropZone.addEventListener('dragover', function (e) {
+      e.preventDefault();
+      dom.dropZone.classList.add('drop-active');
+    });
+
+    dom.dropZone.addEventListener('dragleave', function (e) {
+      if (!dom.dropZone.contains(e.relatedTarget)) {
+        dom.dropZone.classList.remove('drop-active');
+      }
+    });
+
+    dom.dropZone.addEventListener('drop', function (e) {
+      e.preventDefault();
+      dom.dropZone.classList.remove('drop-active');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        processPstFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    dom.btnLoadSample.addEventListener('click', function (e) {
+      e.stopPropagation();
+      loadSampleData();
+    });
+
+    dom.btnCancelScan.addEventListener('click', function () {
+      if (state.activeReader) {
+        state.activeReader.aborted = true;
+      }
+    });
+
+    dom.btnRescanDeep.addEventListener('click', function () {
+      if (state.file) {
+        processPstFile(state.file, 'deep');
+      }
+    });
+
+    dom.btnClearData.addEventListener('click', clearAllData);
+
+    dom.btnOpenGuide.addEventListener('click', function () { openModal('guideModal'); });
+    dom.btnGuideInline.addEventListener('click', function () { openModal('guideModal'); });
+    dom.btnOpenLog.addEventListener('click', function () { openModal('logModal'); });
+
+    document.addEventListener('click', function (e) {
+      if (e.target && (e.target.id === 'editModal' || e.target.id === 'guideModal' || e.target.id === 'logModal' || e.target.id === 'alertModal')) {
+        closeModal(e.target.id);
+        return;
+      }
+      var closeBtn = e.target.closest('[data-close-modal]');
+      if (closeBtn) {
+        closeModal(closeBtn.getAttribute('data-close-modal'));
+        return;
+      }
+      var folderBtn = e.target.closest('[data-folder]');
+      if (folderBtn) {
+        state.activeFolder = folderBtn.getAttribute('data-folder');
+        state.currentPage = 1;
+        applyFiltersAndRender();
+        return;
+      }
+      var editBtn = e.target.closest('[data-edit-id]');
+      if (editBtn) {
+        openEditModalById(editBtn.getAttribute('data-edit-id'));
+        return;
+      }
+    });
+
+    dom.contactTableBody.addEventListener('change', function (e) {
+      var chk = e.target.closest('[data-toggle-id]');
+      if (!chk) return;
+      var id = chk.getAttribute('data-toggle-id');
+      for (var i = 0; i < state.contacts.length; i++) {
+        if (state.contacts[i].id === id) {
+          state.contacts[i].selected = chk.checked;
+          break;
+        }
+      }
+      renderTablePage();
+      updateSelectedCount();
+    });
+
+    dom.chkHeaderAll.addEventListener('change', function () {
+      var checked = dom.chkHeaderAll.checked;
+      var start = (state.currentPage - 1) * state.pageSize;
+      var end = Math.min(start + state.pageSize, state.filteredContacts.length);
+      for (var i = start; i < end; i++) {
+        state.filteredContacts[i].selected = checked;
+      }
+      renderTablePage();
+      updateSelectedCount();
+    });
+
+    dom.searchInput.addEventListener('input', function () {
+      state.searchQuery = dom.searchInput.value;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+
+    dom.chkEmailOnly.addEventListener('change', function () {
+      state.emailOnly = dom.chkEmailOnly.checked;
+      state.currentPage = 1;
+      applyFiltersAndRender();
+    });
+
+    dom.btnDedupe.addEventListener('click', deduplicateSelected);
+
+    dom.btnSelectFiltered.addEventListener('click', function () {
+      for (var i = 0; i < state.filteredContacts.length; i++) {
+        state.filteredContacts[i].selected = true;
+      }
+      renderTablePage();
+      updateSelectedCount();
+    });
+
+    dom.btnDeselectFiltered.addEventListener('click', function () {
+      for (var i = 0; i < state.filteredContacts.length; i++) {
+        state.filteredContacts[i].selected = false;
+      }
+      renderTablePage();
+      updateSelectedCount();
+    });
+
+    dom.btnPrevPage.addEventListener('click', function () {
+      if (state.currentPage > 1) {
+        state.currentPage--;
+        renderTablePage();
+      }
+    });
+
+    dom.btnNextPage.addEventListener('click', function () {
+      var totalPages = Math.max(1, Math.ceil(state.filteredContacts.length / state.pageSize));
+      if (state.currentPage < totalPages) {
+        state.currentPage++;
+        renderTablePage();
+      }
+    });
+
+    var editFormEl = $('editForm');
+    if (editFormEl) {
+      editFormEl.addEventListener('submit', function (e) {
+        e.preventDefault();
+        saveEditModal();
+      });
+    }
+
+    dom.btnSaveEdit.addEventListener('click', saveEditModal);
+    dom.btnExportOutlookClassic.addEventListener('click', exportOutlookClassicCsv);
+    dom.btnExportOutlookNew.addEventListener('click', exportOutlookNewCsv);
+    dom.btnExportVcf.addEventListener('click', exportVcf);
+    dom.btnCopyTsv.addEventListener('click', copyTsvToClipboard);
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        closeModal('editModal');
+        closeModal('guideModal');
+        closeModal('logModal');
+        closeModal('alertModal');
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
