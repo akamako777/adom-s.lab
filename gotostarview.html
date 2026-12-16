@@ -163,11 +163,10 @@
 
         /* Tablet/PC Centering for Portrait & General Desktop rules */
         @media (min-width: 481px) {
-            .overlay, .modal-overlay {
+            .overlay {
                 left: 50% !important; transform: translateX(-50%) !important;
                 max-width: var(--ui-max-width);
             }
-            #qr-container { display: block !important; }
         }
 
         @media (min-width: 481px) and (orientation: portrait) {
@@ -258,19 +257,32 @@
             
             /* モーダル: 横長画面用に幅広設定 */
             .modal-sheet {
-                max-height: 100vh; 
-                width: 90% !important; max-width: 600px; margin: 0 auto;
-                border-radius: 24px 24px 0 0;
+                max-height: 86dvh; 
+                width: 92% !important; max-width: 640px; margin: 0 auto;
+                border-radius: 24px;
+            }
+            #settings-modal .modal-sheet {
+                max-width: 820px;
+                height: 82dvh;
             }
             
             /* PC用 QRコード & オーバーレイ調整 */
             @media (min-width: 481px) {
-                #qr-container { display: block !important; }
-                .overlay {
+                .overlay, .modal-overlay {
                     left: 0 !important; transform: none !important;
                     max-width: none !important; 
                 }
             }
+        }
+
+        /* スマホ横向き（高さの低い画面）での右下ボタン干渉対策 */
+        @media (orientation: landscape) and (max-height: 450px) {
+            .center-unit { right: 14px; bottom: 12px; }
+            .center-unit .btn-icon { width: 46px !important; height: 46px !important; font-size: 20px !important; }
+            .right-unit { right: 14px; bottom: 66px; gap: 8px !important; }
+            .right-unit .btn-icon { width: 42px !important; height: 42px !important; font-size: 17px !important; }
+            #btn-settings { width: 46px !important; height: 46px !important; font-size: 20px !important; }
+            .control-unit { left: 14px; bottom: 12px; padding: 8px 6px !important; gap: 5px; }
         }
 
         .hud-top {
@@ -307,37 +319,113 @@
 
         .modal-overlay {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.6); z-index: 200;
-            display: flex; flex-direction: column; justify-content: flex-end;
-            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+            background: rgba(0,0,0,0.65); z-index: 200;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 16px; box-sizing: border-box;
+            opacity: 0; pointer-events: none; transition: opacity 0.25s;
         }
         .modal-overlay.active { opacity: 1; pointer-events: auto; }
 
        .modal-sheet {
             background: #1a2333; 
-            border-top: 1px solid #0ff; 
-            /* 解説用: 角を丸くして、少し隙間を空ける */
-            border-radius: 24px 24px 0 0; 
-            padding: 24px; 
-            width: 100%; 
+            border: 1px solid rgba(0, 255, 255, 0.45);
+            /* 中央ダイアログ化: 四隅すべて角丸 */
+            border-radius: 24px; 
+            padding: 20px 22px; 
+            width: 94%;
+            max-width: 520px;
             box-sizing: border-box;
-            /* 解説用: 高さは85%に戻す */
-            height: 100dvh; 
-            max-height: 100dvh;
-            overflow-y: auto;
-            transform: translateY(100%); 
-            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            /* 二重スクロール防止: 外枠は固定し、内部リストのみスクロール */
+            height: auto; 
+            max-height: 86dvh;
+            overflow: hidden;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72);
+            transform: scale(0.95) translateY(12px); 
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
             color: white; 
             display: flex; 
             flex-direction: column;
             z-index: 10000; /* 念のため手前に */
         }
 
+        #settings-modal .modal-sheet {
+            height: 82dvh;
+        }
 
-        .modal-overlay.active .modal-sheet { transform: translateY(0); }
+        .settings-body {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow: hidden;
+        }
+        .settings-controls {
+            flex-shrink: 0;
+        }
+        .settings-encyclopedia {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            border-top: 1px solid #444;
+            padding-top: 10px;
+        }
+        #encyclopedia-list {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding-right: 4px;
+            -webkit-overflow-scrolling: touch;
+        }
+        #guide-content {
+            flex: 1;
+            min-height: 100px;
+            overflow-y: auto;
+            padding-right: 4px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #encyclopedia-list::-webkit-scrollbar,
+        #guide-content::-webkit-scrollbar,
+        .settings-controls::-webkit-scrollbar {
+            width: 6px;
+        }
+        #encyclopedia-list::-webkit-scrollbar-track,
+        #guide-content::-webkit-scrollbar-track,
+        .settings-controls::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+        }
+        #encyclopedia-list::-webkit-scrollbar-thumb,
+        #guide-content::-webkit-scrollbar-thumb,
+        .settings-controls::-webkit-scrollbar-thumb {
+            background: rgba(100, 200, 255, 0.38);
+            border-radius: 3px;
+        }
+
+        @media (orientation: landscape) and (min-width: 640px) {
+            .settings-body {
+                display: grid;
+                grid-template-columns: 0.92fr 1.28fr;
+                gap: 20px;
+                align-items: stretch;
+            }
+            .settings-controls {
+                overflow-y: auto;
+                padding-right: 8px;
+                border-right: 1px solid rgba(100, 200, 255, 0.18);
+            }
+            .settings-encyclopedia {
+                border-top: none;
+                padding-top: 0;
+            }
+        }
+
+        .modal-overlay.active .modal-sheet { transform: scale(1) translateY(0); }
 
         /* Settings */
-        .setting-section { margin-bottom: 20px; }
+        .setting-section { margin-bottom: 14px; }
         .setting-label { font-size: 0.9rem; color: #aaa; margin-bottom: 8px; display: block; }
         
         .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -390,6 +478,10 @@
             text-align: center; font-size: 0.9rem;
             box-shadow: 0 5px 15px rgba(0,0,0,0.5); animation: toast-in 0.3s ease-out forwards;
         }
+        @keyframes toast-in {
+            0% { opacity: 0; transform: translateY(-10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
 
         #clock-panel {
             background: rgba(0, 20, 40, 0.8); border: 1px solid rgba(100, 200, 255, 0.3);
@@ -437,6 +529,39 @@
         .icon-mode-night::before { content: '🔴'; }
         .icon-mode-day::before { content: '☀️'; }
 
+        /* Navigation Direction Arrow */
+        #nav-arrow {
+            display: none;
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            z-index: 55;
+            pointer-events: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.85));
+        }
+        .nav-arrow-pointer {
+            width: 28px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-origin: center center;
+        }
+        .nav-arrow-label {
+            font-size: 11px;
+            font-weight: bold;
+            color: #fff;
+            background: rgba(10, 20, 40, 0.82);
+            border: 1px solid rgba(255, 215, 0, 0.7);
+            border-radius: 10px;
+            padding: 2px 8px;
+            white-space: nowrap;
+        }
+
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -452,8 +577,15 @@
     <video id="ar-video" playsinline autoplay muted></video>
     <div id="night-overlay"></div>
     <div id="toast-container"></div>
-    <div id="dev-badge" style="display:none; position:fixed; top:10px; left:10px; background:red; color:white; padding:2px 5px; z-index:9999; font-size:10px; pointer-events:none;">Dev Mode</div>
-    <div id="nav-arrow"></div>
+    <div id="dev-badge" style="display:none; position:fixed; top:12px; left:50%; transform:translateX(-50%); background:rgba(210, 35, 55, 0.88); color:white; padding:3px 9px; border-radius:999px; border:1px solid rgba(255,255,255,0.35); z-index:9999; font-size:10px; font-weight:bold; letter-spacing:0.5px; pointer-events:none;">Dev Mode</div>
+    <div id="nav-arrow">
+        <div class="nav-arrow-pointer" id="nav-arrow-pointer">
+            <svg width="26" height="34" viewBox="0 0 24 32" aria-hidden="true">
+                <polygon points="12,1 21,29 12,22 3,29" fill="#ffd700" stroke="#ff2a78" stroke-width="1.6" stroke-linejoin="round"></polygon>
+            </svg>
+        </div>
+        <div class="nav-arrow-label" id="nav-arrow-label"></div>
+    </div>
 
     <!-- 1. Start Screen -->
     <div id="start-screen" class="overlay" style="background: radial-gradient(circle at 50% 100%, #1a2a6c, #000); pointer-events:auto;">
@@ -549,59 +681,65 @@
     <!-- 3. Settings & Encyclopedia Modal -->
     <div id="settings-modal" class="modal-overlay">
         <div class="modal-sheet">
-            <h2 style="margin-top:0; margin-bottom: 15px;">設定 & 図鑑</h2>
-            <div class="setting-section">
-                <span class="setting-label">表示する天体</span>
-                <div class="filter-chips" id="filter-lines">
-                    <div class="filter-chip selected" data-val="famous">有名</div>
-                    <div class="filter-chip selected" data-val="normal">普通</div>
-                    <div class="filter-chip selected" data-val="minor">マイナー</div>
-                    <div class="filter-chip selected" data-val="planet">🪐 惑星</div>
-                    <div class="filter-chip selected" data-val="object">星団/他</div>
-                    <div class="filter-chip selected" data-val="milkyway">🌌 天の川</div>
-                    <div class="filter-chip selected" data-val="stardust">✨ 星々</div>
-                    <div class="filter-chip" data-val="shootingstar">🌠 流れ星</div>
-                </div>
-            </div>
-            <div class="setting-section">
-                <span class="setting-label">ラベル表示 / AR</span>
-                <div style="display:flex; align-items:center;">
-                    <div class="toggle-group" id="opt-labels">
-                        <div class="toggle-opt selected" data-val="name">名前</div>
-                        <div class="toggle-opt" data-val="desc">解説付</div>
-                        <div class="toggle-opt" data-val="none">なし</div>
+            <h2 style="margin-top:0; margin-bottom: 12px; flex-shrink:0;">設定 & 図鑑</h2>
+            <div class="settings-body">
+                <div class="settings-controls">
+                    <div class="setting-section">
+                        <span class="setting-label">表示する天体</span>
+                        <div class="filter-chips" id="filter-lines">
+                            <div class="filter-chip selected" data-val="famous">有名</div>
+                            <div class="filter-chip selected" data-val="normal">普通</div>
+                            <div class="filter-chip selected" data-val="minor">マイナー</div>
+                            <div class="filter-chip selected" data-val="planet">🪐 惑星</div>
+                            <div class="filter-chip selected" data-val="object">星団/他</div>
+                            <div class="filter-chip selected" data-val="milkyway">🌌 天の川</div>
+                            <div class="filter-chip selected" data-val="stardust">✨ 星々</div>
+                            <div class="filter-chip" data-val="shootingstar">🌠 流れ星</div>
+                        </div>
                     </div>
-                    <button id="btn-ar-switch" class="btn-ar-toggle">AR [OFF]</button>
+                    <div class="setting-section" style="margin-bottom:0;">
+                        <span class="setting-label">ラベル表示 / AR</span>
+                        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
+                            <div class="toggle-group" id="opt-labels">
+                                <div class="toggle-opt selected" data-val="name">名前</div>
+                                <div class="toggle-opt" data-val="desc">解説付</div>
+                                <div class="toggle-opt" data-val="none">なし</div>
+                            </div>
+                            <button id="btn-ar-switch" class="btn-ar-toggle" style="margin-left:0;">AR [OFF]</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="settings-encyclopedia">
+                    <h3 style="margin:0 0 8px 0; font-size:1.05rem; flex-shrink:0;">天体図鑑</h3>
+                    <div class="tab-header" style="margin-bottom:10px; flex-shrink:0;">
+                        <div class="tab-item active" data-tab="famous">⭐ 有名</div>
+                        <div class="tab-item" data-tab="planet">🪐 惑星</div>
+                        <div class="tab-item" data-tab="normal">🌙 普通</div>
+                        <div class="tab-item" data-tab="minor">🔍 他</div>
+                    </div>
+                    <div id="encyclopedia-list"></div>
                 </div>
             </div>
-            <h3 style="margin-top:10px; border-top:1px solid #444; padding-top:15px;">天体図鑑</h3>
-            <div class="tab-header">
-                <div class="tab-item active" data-tab="famous">⭐ 有名</div>
-                <div class="tab-item" data-tab="planet">🪐 惑星</div>
-                <div class="tab-item" data-tab="normal">🌙 普通</div>
-                <div class="tab-item" data-tab="minor">🔍 他</div>
-            </div>
-            <div id="encyclopedia-list" style="flex-grow:1; overflow-y:auto; min-height:200px;"></div>
-            <button id="btn-close-settings" class="btn-rect" style="width:100%; margin-top:15px; padding:15px; background:#444;">閉じる</button>
+            <button id="btn-close-settings" class="btn-rect" style="width:100%; margin-top:12px; padding:12px; background:#444; flex-shrink:0;">閉じる</button>
         </div>
     </div>
 
     <!-- 4. Guide Modal -->
     <div id="guide-modal" class="modal-overlay">
         <div class="modal-sheet" style="background: linear-gradient(to top, #1a1a2e, #16213e);">
-            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:5px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:5px; flex-shrink:0;">
                 <h2 id="guide-title" style="color:var(--accent-color); font-size:2rem; margin:0;">Title</h2>
                 <span id="guide-subtitle" style="color:#aaa; font-size:0.9rem;">SUB</span>
             </div>
-            <div style="margin: 15px 0;">
+            <div style="margin: 12px 0; flex-shrink:0;">
                 <button class="tab-btn" data-tab="science" onclick="switchGuideTab('science')">理科</button>
                 <button class="tab-btn" data-tab="trivia" onclick="switchGuideTab('trivia')">雑学</button>
                 <button class="tab-btn" data-tab="myth" onclick="switchGuideTab('myth')">神話</button>
             </div>
-            <div id="guide-content" style="min-height:100px; font-size:0.95rem; line-height:1.7;">...</div>
-            <div style="display:flex; gap:10px; margin-top:20px;">
+            <div id="guide-content" style="font-size:0.95rem; line-height:1.7;">...</div>
+            <div style="display:flex; gap:10px; margin-top:16px; flex-shrink:0;">
                 <button id="btn-nav-start" class="btn-rect" style="flex:1; background:var(--accent-color); color:#000;">★ ナビ開始</button>
-                <button id="btn-guide-close" class="btn-rect" style="width:80px;">閉じる</button>
+                <button id="btn-guide-close" class="btn-rect" style="min-width:96px; white-space:nowrap;">閉じる</button>
             </div>
         </div>
     </div>
@@ -896,6 +1034,7 @@ const STAR_DB = {
 "aqr_nu":       { ra: 21.16, dec: -11.36, color: 0xFFFF99, size: 1.0 }, // ν (左手・袖)
 "aqr_mu":       { ra: 20.87, dec: -8.98,  color: 0xAACCFF, size: 1.0 }, // μ (左手先)
 "aqr_104":      { ra: 23.70, dec: -17.82, color: 0xFFFFCC, size: 1.0 }, // 104(A2) (水流の先)
+"aqr_25":       { ra: 21.66, dec: 2.24,   color: 0xFFDDAA, size: 1.0 }, // 25 (d星・頭部)
 
 
 // ⛎ Ophiuchus (へびつかい座) - 修正版
@@ -2174,7 +2313,7 @@ const STAR_DB = {
       ["zubenelgenubi", "brachium"]
     ],
     "info": {
-      "science": "かつてはさそり座の一部（ハサミ）だったが、独立して黄道十二星座の一つとなった。α星とβ星の名前にある「ズベン」はアラビア語で「爪」を意味する。実は全天で唯一、生き物でも神様の道具（武器や杯など）でもない、純粋な「機械」の星座である。",
+      "science": "かつてはさそり座の一部（ハサミ）だったが、独立して黄道十二星座の一つとなった。α星とβ星の名前にある「ズベン」はアラビア語で「爪」を意味する。実は黄道十二星座の中で唯一、生き物でも神様の姿でもない、純粋な「道具（計器）」の星座である。",
       "trivia": "星占いでてんびん座の人は、平和主義でセンスが良い「コミュ力お化け」と言われる。しかし、常にバランスを気にするあまり、今日のランチ選びでさえ一生悩み続ける「優柔不断の王様」でもある。てんびん座に「何食べたい？」と聞くのは禁句。また、星の名前（ズベン・エル・ゲヌビなど）が呪文のように長く、噛まずに3回言えたら奇跡である。",
       "myth": "お隣のおとめ座（正義の女神アストライア）が所有する天秤。死者の魂をこの天秤に乗せ、正義の重さを測るとされる。悪人の魂は重くて下がり、善人の魂は軽くて上がる（またはその逆）という審判システム。元々がさそりのハサミだったことを考えると、有罪判決が出た瞬間に物理的に「チョッキン」されそうで、地味に怖い処刑器具疑惑がある。"
     }
@@ -2481,7 +2620,7 @@ const STAR_DB = {
 
 "orion": {
     "jpName": "オリオン座",
-    "rank": "object",
+    "rank": "famous",
     "catch": "冬の夜空の絶対王者",
     "navTarget": "alnilam",
     "lines": [
@@ -2661,7 +2800,7 @@ const STAR_DB = {
     "navTarget": "vega",
     "info": {
       "science": "夏の大三角の一つ、0等星ベガを擁する星座。非常に明るい青白色の星で、全天で5番目の明るさを誇る。ベガのすぐそばにあるε星（ダブル・ダブルスター）は、視力が良ければ肉眼でも2つに見え、望遠鏡で見るとそれぞれがさらに2つに分かれているという、マトリョーシカのような四重連星である。",
-      "trivia": "日本では七夕伝説の「織姫星（ベガ）」としてあまりにも有名。ちなみに夫の彦星（わし座のアルタイル）との距離は約14.4光年あり、光の速さでLINEを送っても既読がつくのは約14年後、返信が来るのは29年後となる超遠距離恋愛である。また、映画『コンタクト』では地球外知的生命体からのメッセージ発信源として描かれ、SFファンにとっても聖地となっている。",
+      "trivia": "日本では七夕伝説の「織姫星（ベガ）」としてあまりにも有名。ちなみに夫の彦星（わし座のアルタイル）との星同士の距離は約14.4光年あり、光の速さでLINEを送っても既読がつくのは約14年後、返信が来るのは29年後となる超遠距離恋愛である。また、映画『コンタクト』では地球外知的生命体からのメッセージ発信源として描かれ、SFファンにとっても聖地となっている。",
       "myth": "音楽家オルフェウスが奏でた竪琴。その音色は人間だけでなく、猛獣や草木、岩さえも感動させたという。妻エウリュディケを冥界から連れ戻す際、「地上に出るまで決して振り返ってはならない」という約束を破ってしまい、妻を失った悲しみと共に空へ上げられた。切ないラブストーリーの象徴だが、うっかりミスの教訓としても語り継がれている。"
     }
   },
@@ -3094,7 +3233,7 @@ const STAR_DB = {
     "info": {
         "science": "春の夜空で圧倒的な明るさを誇る、マイナス0.05等の赤色巨星アルクトゥルスが主役。北斗七星の柄のカーブをそのまま伸ばした「春の大曲線」の終着点の一つ。うしかい座流星群の放射点としても知られる。",
         "trivia": "アルクトゥルスは「熊の番人」という意味。すぐそばにいる「おおぐま座」が暴れないように監視しているとされる。日本では「麦星」と呼ばれ、麦の収穫時期に頭上に輝くことから親しまれてきた。左手に持っている道具は、昔の星座絵では「猟犬のリード」だが、H.A.レイの絵本では「喫煙パイプ」として描かれており、天文ファンの間では「パイプおじさん」として定着している。",
-        "myth": "天空を支える巨人アトラスの姿という説が有力。だから両手を上げて踏ん張っているポーズなのだ。一説には、農業の神デメテールの息子プルトスとも言われ、人類に初めて「犂（すき）」の使い方を教えた功績で星座になったともいう。真面目な働き者である。"
+        "myth": "天空を支える巨人アトラスの姿という説が有力。だから両手を上げて踏ん張っているポーズなのだ。一説には、農業の神デメテールの息子フィロメロスとも言われ、人類に初めて「犂（すき）」の使い方を教えた功績で星座になったともいう。真面目な働き者である。"
     }
   },
 
@@ -3449,7 +3588,7 @@ const STAR_DB = {
     ],
     info: {
         science: "北極星（こぐま座）の周りをぐるりと取り囲む、全天で8番目に巨大な星座。α星トゥバンは、約4800年前に「北極星」だった星であり、エジプトのピラミッド（クフ王）の通路はこの星に向けて作られている。頭部のγ星エルタニンは、りゅう座で最も明るい星で、イギリスのグリニッジ天文台の真上を通るため「天頂の星」として重要視された。",
-        trivia: "りゅう座といえば、某・車田正美先生の『聖闘士星矢』に登場するドラゴン紫龍を語らずにはいられない。彼の必殺技「廬山昇龍覇（ろざんしょうりゅうは）」は、滝を逆流する龍の如きアッパーカットだが、彼の背中には小宇宙（コスモ）が高まった時だけ「龍の刺青」が浮かび上がる。ちなみに、この刺青の「龍の右拳」にあたる部分が彼の心臓であり弱点なのだが、実際のりゅう座には手足の星がつながれていないことが多い。君のアプリで線を引くときは、くれぐれも右拳のガードが下がらないように注意してあげよう。",
+        trivia: "りゅう座といえば、某・車田正美先生の『聖闘士星矢』に登場するドラゴン紫龍を語らずにはいられない。彼の必殺技「廬山昇龍覇（ろざんしょうりゅうは）」は、滝を逆流する龍の如きアッパーカットだが、彼の背中には小宇宙（コスモ）が高まった時だけ「龍の刺青」が浮かび上がる。ちなみに、この刺青の「龍の右拳」にあたる部分が彼の心臓であり弱点なのだが、実際のりゅう座には手足の星がつながれていないことが多い。夜空でりゅう座を見上げるときは、くれぐれも右拳のガードが下がっていないか確認してあげよう。",
         myth: "黄金の林檎の園を守っていた不眠不休の巨竜ラドン。英雄ヘラクレスの十二の冒険の一つ「林檎の強奪」の際に、ヒドラの毒矢によって倒された。死後、その忠誠心を称えた女神ヘラによって天に上げられたという。北の空で決して沈まない（地平線下に隠れない）のは、死してなお林檎を守り続けて目を見開いているからだと言われる。"
     }
 },
@@ -3529,7 +3668,7 @@ const STAR_DB = {
         // ※これで全ての星がつながり、巨大な輪になります！
     ],
     info: {
-        science: "かつての巨大星座「アルゴ船座」が3分割されたうちの「帆（セイル）」の部分。天の川の中にあり、明るい2等星が多く、非常に見栄えがする。この領域には「ガム星雲」という超巨大な超新星残骸が広がっており、全天で最もエネルギッシュな場所の一つ。",
+        science: "かつての巨大星座「アルゴ船座」が分割されたうちの「帆（セイル）」の部分（らしんばん座を含め4分割）。天の川の中にあり、明るい2等星が多く、非常に見栄えがする。この領域には「ガム星雲」という超巨大な超新星残骸が広がっており、全天で最もエネルギッシュな場所の一つ。",
         trivia: "δ星とκ星は、隣のりゅうこつ座のε星・ι星と合わせて「ニセ十字」を作る。本家の「南十字星」より大きくて形も整っているため、大航海時代の船乗りたちが頻繁に見間違えて遭難の原因になったという、美しくも罪作りな星の並びである。",
         myth: "英雄イアソン率いるアルゴ探検隊の船の「帆」。神話では、この船は冒険の末に空に上げられたが、あまりに巨大すぎたため、現代の天文学では「りゅうこつ（船底）」「とも（船尾）」「ほ（帆）」、そして「らしんばん（羅針盤）」の4つに分割して管理されている。いわば星座界の合体ロボットである。"
     }
@@ -3682,7 +3821,7 @@ const STAR_DB = {
         ["eri_chi", "achernar"] // ゴール！
     ],
     info: {
-        science: "オリオン座のリゲルの西から始まり、くじら座、ろ座、ほうおう座の間を縫って、南の地平線下まで延々と続く大河の星座。全長は全天で6番目に長い。今回、中流にある「タウ星群」の蛇行を完全に再現したため、その長さと複雑さがより際立っている。河口で輝く1等星アケルナルは非常に明るい青色巨星だが、日本からは九州南部以南でないと見ることができない。",
+        science: "オリオン座のリゲルの西から始まり、くじら座、ろ座、ほうおう座の間を縫って、南の地平線下まで延々と続く大河の星座。面積は全天で6番目の広さを誇る。中流にある「タウ星群」の大きな蛇行により、その長さと複雑さが際立っている。河口で輝く1等星アケルナルは非常に明るい青色巨星だが、日本からは九州南部以南でないと見ることができない。",
         trivia: "アケルナル（Achernar）はアラビア語で「川の果て」を意味するが、中流にあるθ星アカマル（Acamar）も語源は同じ。これは古代ギリシャ時代、アカマルが川の終点だと考えられていた名残である。大航海時代にさらに南まで川が続いていることが判明し、終点が延長された。まさに天文学版の「河川改修工事」である。ちなみに、上流にあるε星（ラン）は太陽に非常によく似た星で、地球外知的生命体探査（SETI）のターゲットとしても有名。",
         myth: "太陽神アポロンの息子パエトーンが、父の制止を振り切って太陽の馬車に乗り込み、制御不能になって暴走させた際に落ちた川とされる。馬車の暴走で地上が火の海になりかけたため、最高神ゼウスが雷を落として馬車ごと彼をこの川に撃ち落とした。若気の至りが引き起こした悲しい交通事故現場として、夜空にその航跡（川の流れ）が刻まれている。"
     }
@@ -4055,7 +4194,7 @@ const STAR_DB = {
       ["psa_iota", "psa_theta"]
     ],
     "info": {
-      "science": "秋の南天低くにポツンと輝く1等星フォーマルハウトが目印。周囲に明るい星が全くないため、日本では「秋のひとつ星」や「南の１つ星」と呼ばれて親しまれてきた。実はフォーマルハウトの周りには、惑星の材料となる塵の円盤（デブリ・ディスク）があり、実際に惑星（フォーマルハウトb）が撮影されたこともある。",
+      "science": "秋の南天低くにポツンと輝く1等星フォーマルハウトが目印。周囲に明るい星が全くないため、日本では「秋のひとつ星」や「南の１つ星」と呼ばれて親しまれてきた。実はフォーマルハウトの周りには、惑星の材料となる塵の円盤（デブリ・ディスク）があり、かつて惑星候補（フォーマルハウトb）として撮影された天体は、近年の再解析で「微惑星同士の衝突で生じた塵の雲」である可能性が高いと考えられている。",
       "trivia": "フォーマルハウト（Fomalhaut）はアラビア語で「魚の口」を意味する。みずがめ座の少年がこぼした水（ネクタル）を、下の位置で「ごっつぁんです」と飲み干しているのがこの魚である。酒飲みにとっては守護神のような存在かもしれない。",
       "myth": "うお座と同様、怪物テュポンから逃げた神の姿とされるが、こちらは一匹狼（一匹魚？）である。シリアの豊穣の女神デルケトが、ある事情で入水自殺を図った際に魚に変身して助かった姿とも言われる。"
     }
@@ -4140,7 +4279,7 @@ const STAR_DB = {
     ],
     info: {
         science: "おとめ座のスピカの南西にある、4つの3等星が作る歪んだ四角形（台形）。暗い星が多い春の南天では意外と目立つ。銀河系同士が衝突している「アンテナ銀河」という有名な天体がこの近くにある。",
-        trivia: "日本ではその形から「帆掛け星（ほかけぼし）」と呼ばれる。春の夜風を受けて進む帆船に見立てた風流な名前である。一方、α星アルキバは5等星と非常に暗いのに「α（アルファ）」の称号を持っている。昔はもっと明るかったのか、あるいはバイエル（命名者）が適当だったのか、天文学のミステリーの一つ。",
+        trivia: "日本ではその形から「帆掛け星（ほかけぼし）」と呼ばれる。春の夜風を受けて進む帆船に見立てた風流な名前である。一方、α星アルキバは4等星と非常に暗いのに「α（アルファ）」の称号を持っている。昔はもっと明るかったのか、あるいはバイエル（命名者）が適当だったのか、天文学のミステリーの一つ。",
         myth: "元は美しい銀色の羽と人の言葉を話す能力を持つ、アポロンの使いの鳥だった。しかし、水汲みを命じられた際に道草を食い（イチジクを食べていた）、その言い訳に「水蛇に襲われた」と嘘をついたため、アポロンの怒りを買って真っ黒にされ、言葉を奪われ、空に磔にされた。隣にある「コップ座」の水はお預け状態で、永遠の喉の渇きに苦しんでいるという、かなり重い罰を受けている。"
     }
 },
@@ -4158,7 +4297,7 @@ const STAR_DB = {
     ],
     info: {
         science: "しし座とおとめ座の間、うしかい座の西に位置する。明るい星はないが、双眼鏡を向けると視野いっぱいに星が広がる。これは「Mel 111（メルロッテ111）」という散開星団が、そのまま星座になっているため。地球から約280光年と近く、星団としての広がりが大きいため、望遠鏡より双眼鏡がベスト。",
-        trivia: "古代エジプトの実在の王妃ベレニケ2世の髪がモデル。伝説上の人物や動物が多い星座の中で、歴史上の人物（しかも髪の毛というパーツ）が星座になっている珍しい例。元々はしし座の尻尾の先（房）として扱われていたが、プトレマイオスの頃に独立した。",
+        trivia: "古代エジプトの実在の王妃ベレニケ2世の髪がモデル。伝説上の人物や動物が多い星座の中で、歴史上の人物（しかも髪の毛というパーツ）が星座になっている珍しい例。元々はしし座の尻尾の先（房）として扱われていたが、16世紀頃に独立した星座として定着した。",
         myth: "夫プトレマイオス3世が戦争に出征した際、王妃ベレニケは「夫が無事に戻ったら自慢の美しい黒髪を捧げます」と誓った。夫が勝利して帰還すると、彼女は約束通り髪を切り神殿に捧げたが、翌朝その髪が消えていた。王が激怒する中、宮廷天文学者が「神が髪の美しさを気に入り、天に飾られました」と空を指差し、事なきを得たという。天文学者の世渡り上手な機転が光るエピソード。"
     }
 },
@@ -4175,7 +4314,7 @@ const STAR_DB = {
     ],
     navTarget: "cor_caroli",
     info: {
-        science: "北斗七星の柄のすぐ南に位置する。主星コル・カロリ（チャールズの心臓）は、小望遠鏡でも分離できる美しい二重星として有名。また、β星付近には渦巻銀河を真上から見た姿である「子持ち銀河（M51）」があり、 天体写真ファンには聖地のような領域である。",
+        science: "北斗七星の柄のすぐ南に位置する。主星コル・カロリ（チャールズの心臓）は、小望遠鏡でも分離できる美しい二重星として有名。また、北斗七星の柄の先（アルカイド）のすぐ近くには渦巻銀河を真上から見た姿である「子持ち銀河（M51）」があり、天体写真ファンには聖地のような領域である。",
         trivia: "元々はおおぐま座の一部だったが、17世紀の天文学者ヘヴェリウスが、うしかい座が連れる猟犬として独立させた。北側の犬がアステリオン（星のようなもの）、南側の犬がカラ（親愛なるもの）という名前を持つ。星座絵では、うしかい座がこのリードをしっかり握っている姿で描かれる。",
         myth: "神話上の特定の犬というよりは、うしかい座（アルカス）の装備品としての性格が強い。母であるカリスト（おおぐま座）を、それと知らずに追い立ててしまうという悲劇的な役割を担わされているが、夜空では主人の命令に忠実な、元気な犬として描かれている。"
     }
@@ -4268,7 +4407,7 @@ const STAR_DB = {
         ["gru_beta", "gru_iota"]
     ],
     info: {
-        science: "16世紀末、オランダの航海士たちが作った「南天の新しい星座」の傑作。1等星アルナイル（アラビア語で「輝くもの」）を持ち、みなみのうお座の南側で優雅な曲線をえがく。秋の夜空、南の地平線ギリギリに見えることがあり、その姿を見られたら幸運である。",
+        science: "16世紀末、オランダの航海士たちが作った「南天の新しい星座」の傑作。2等星アルナイル（アラビア語で「輝くもの」）を持ち、みなみのうお座の南側で優雅な曲線をえがく。秋の夜空、南の地平線ギリギリに見えることがあり、その姿を見られたら幸運である。",
         trivia: "考案された当初は「フラミンゴ座」と呼ばれたこともあったが、最終的に「つる座」に落ち着いた。ほうおう座、きょしちょう座、くじゃく座とともに「南天の鳥シリーズ」の一角をなす。日本では「秋の南の空に、みなみのうお座と並んで飛んでいる」と覚えると探しやすい。",
         myth: "新しい星座なので神話はないが、古代エジプトでは鶴は天文学の象徴とされ、知識の神トトの化身とも考えられていた。また、鶴は渡り鳥として知られるため、大航海時代の船乗りたちが故郷への想いを託して星にしたのかもしれない。"
     }
@@ -4323,7 +4462,7 @@ const STAR_DB = {
         ["phe_beta", "phe_eta"]
     ],
     info: {
-        science: "エリダヌス座の河口（アケルナル）のすぐ近くにある。2等星アンカー（Ankaa）以外は暗いが、星の並びが鳥の形をよく表しているため、一度見つけると印象に残る。毎年12月頃に見られる「ほうおう座流星群」の母天体でもある。",
+        science: "エリダヌス座の河口（アケルナル）のすぐ近くにある。2等星アンカー（Ankaa）以外は暗いが、星の並びが鳥の形をよく表しているため、一度見つけると印象に残る。毎年12月頃に見られる「ほうおう座流星群」の放射点でもある。",
         trivia: "α星アンカーは「不死鳥」ではなく「船」という意味のアラビア語に由来する。これは近くのエリダヌス川のボートと見なされていた名残。また、西洋の「フェニックス（不死鳥）」と東洋の「鳳凰（ほうおう）」は本来別物だが、日本では翻訳の妙で「ほうおう座」という格調高い名前が与えられた。",
         myth: "500年ごとに香木を積み上げて焼死し、その灰の中から幼鳥として蘇る伝説の鳥。太陽神の使いとされ、その涙は癒やしの力を持ち、その血を飲めば不老不死になると言われる。南の空で赤く燃え上がるように輝く姿は、まさに永遠の命の象徴である。"
     }
@@ -4379,7 +4518,7 @@ const STAR_DB = {
         ["pav_beta", "pav_pi"]
     ],
     info: {
-        science: "南天の極近くにあるため、日本からは全く見えない。α星ピーコックは、ペガスス座のマルカブなどと同じく青白いB型星だが、分光連星であることが分かっている。球状星団NGC6752は、オメガ星団、きょしちょう座47に次いで全天で3番目に明るい見事な星団。",
+        science: "南天の極近くにあるため、日本の本州からは全く見えない（沖縄南部などからは一部が見える）。α星ピーコックは、ペガスス座のマルカブなどと同じく青白いB型星だが、分光連星であることが分かっている。球状星団NGC6752は、オメガ星団、きょしちょう座47に次いで全天で3番目に明るい見事な星団。",
         trivia: "16世紀のオランダ航海士たちが、東インド諸島（現在のインドネシア周辺）で初めて見た美しいクジャクに感動して設定した星座。ちなみにα星の名前「ピーコック」は「クジャク（Peacock）」そのまんまである。ひねりがない？ いや、分かりやすさこそ正義である。",
         myth: "ギリシャ神話では、女神ヘラの愛鳥とされる。ゼウスの浮気相手イオ（牛に変えられた）を見張っていた百眼の巨人アルゴスが殺された際、ヘラがその死を悼み、アルゴスの百個の目をクジャクの尾羽に移したという。クジャクの羽の目玉模様には、そんなちょっと怖い由来がある。"
     }
@@ -4434,9 +4573,9 @@ const STAR_DB = {
         ],
         navTarget: "lmc_obj",
         info: {
-            science: "日本の本州からは全く見えない南天の星座ですが、天文学的には超重要エリアです。なぜなら、お隣の銀河「大マゼラン雲（LMC）」の大部分がこの星座に含まれているからです。大マゼラン雲は、私たちから約16万光年という（宇宙的には）至近距離にあり、肉眼でも「夜空の雲」のように見えます。",
-            trivia: "名前は「カジキ（Swordfish）」となっていますが、元々は「シイラ（Dorado/Dolphinfish）」という別の魚でした。シイラは黄金色に輝く美しい魚で、ハワイではマヒマヒと呼ばれて美味しく食べられています。いつの間にか角が生えてカジキになってしまいましたが、どちらにせよ南の海の美味しい魚であることに変わりはありません。",
-            myth: "16世紀の大航海時代にオランダの航海士たちが作った新しい星座なので、ギリシャ神話はありません。長い航海の途中、船乗りたちが南の海で見た美しい魚たち（シイラやトビウオ）に感動して、空にその姿を描いたのが始まりです。"
+            science: "日本の本州からは全く見えない南天の星座だが、天文学的には超重要エリアである。なぜなら、お隣の銀河「大マゼラン雲（LMC）」の大部分がこの星座に含まれているからだ。大マゼラン雲は、地球から約16万光年という（宇宙的には）至近距離にあり、肉眼でも「夜空の雲」のように見える。",
+            trivia: "名前は「カジキ（Swordfish）」となっているが、元々は「シイラ（Dorado/Dolphinfish）」という別の魚だった。シイラは黄金色に輝く美しい魚で、ハワイではマヒマヒと呼ばれて美味しく食べられている。いつの間にか角が生えてカジキになってしまったが、どちらにせよ南の海の美味しい魚であることに変わりはない。",
+            myth: "16世紀の大航海時代にオランダの航海士たちが作った新しい星座なので、ギリシャ神話はない。長い航海の途中、船乗りたちが南の海で見た美しい魚たち（シイラやトビウオ）に感動して、空にその姿を描いたのが始まりである。"
         }
     }
 
@@ -4474,7 +4613,10 @@ const STAR_DB = {
             filter: { famous:true, normal:true, minor:true, planet:true, object:true, milkyway:true, stardust:true, shootingstar:false },
             labels: 'name', 
             activeTab: 'famous',
-            viewMode: 'normal' 
+            viewMode: 'normal',
+            lastIsLandscape: null,
+            isCapturing: false,
+            lastFrameTime: 0
         };
 
         // --- Three.js Globals ---
@@ -4484,6 +4626,7 @@ const STAR_DB = {
         let cstLabels = {}; 
         let planetMeshes = {}; 
         let moonMesh = null; 
+        let moonAgeSprite = null;
         let navMarker = null;
         let shootingStars = [];
 
@@ -4523,13 +4666,15 @@ const STAR_DB = {
 
         function getPlanetPos(key, date) {
             const d = getDayNumber(date);
+            // Paul Schlyter軌道要素は 1999-12-31 00:00 UTC 基準のため J2000.0(d) から +1.5日補正
+            const ds = d + 1.5;
             const RAD = Math.PI/180;
-            const obl = 23.4393 - 3.563E-7 * d; 
+            const obl = 23.4393 - 3.563E-7 * ds; 
 
             if (key === 'sun') {
-                const w = 282.9404 + 4.70935E-5 * d;
-                const e = 0.016709 - 1.151E-9 * d;
-                const M = normalizeAngle(356.0470 + 0.9856002585 * d);
+                const w = 282.9404 + 4.70935E-5 * ds;
+                const e = 0.016709 - 1.151E-9 * ds;
+                const M = normalizeAngle(356.0470 + 0.9856002585 * ds);
                 const E = solveKepler(M, e);
                 const xv = Math.cos(E*RAD) - e;
                 const yv = Math.sqrt(1.0 - e*e) * Math.sin(E*RAD);
@@ -4563,16 +4708,15 @@ const STAR_DB = {
             } 
             else if (PLANET_ELEMENTS[key]) {
                 const el = PLANET_ELEMENTS[key];
-                const N = el.N + 3.282e-5 * d; 
+                const N = el.N + 3.282e-5 * ds; 
                 const w = el.w; 
                 const i = el.i;
-                const M = normalizeAngle(el.M + el.n * d);
+                const M = normalizeAngle(el.M + el.n * ds);
                 const E = solveKepler(M, el.e);
                 const xv = el.a * (Math.cos(E*RAD) - el.e);
                 const yv = el.a * (Math.sqrt(1 - el.e*el.e) * Math.sin(E*RAD));
                 const v = Math.atan2(yv, xv) * (180/Math.PI);
                 const r = Math.sqrt(xv*xv + yv*yv);
-                const lon = normalizeAngle(v + w);
                 const xh = r * (Math.cos(N*RAD)*Math.cos((v+w)*RAD) - Math.sin(N*RAD)*Math.sin((v+w)*RAD)*Math.cos(i*RAD));
                 const yh = r * (Math.sin(N*RAD)*Math.cos((v+w)*RAD) + Math.cos(N*RAD)*Math.sin((v+w)*RAD)*Math.cos(i*RAD));
                 const zh = r * (Math.sin((v+w)*RAD) * Math.sin(i*RAD));
@@ -4582,9 +4726,10 @@ const STAR_DB = {
                 const ea_xv = Math.cos(ea_E*RAD) - ea_e;
                 const ea_yv = Math.sqrt(1-ea_e*ea_e)*Math.sin(ea_E*RAD);
                 const ea_v = Math.atan2(ea_yv, ea_xv) * (180/Math.PI);
+                const ea_r = Math.sqrt(ea_xv*ea_xv + ea_yv*ea_yv);
                 const ea_lon = normalizeAngle(ea_v + ea_w);
-                const xe = Math.cos(ea_lon*RAD);
-                const ye = Math.sin(ea_lon*RAD);
+                const xe = ea_r * Math.cos(ea_lon*RAD);
+                const ye = ea_r * Math.sin(ea_lon*RAD);
                 const ze = 0;
                 const xg = xh - xe;
                 const yg = yh - ye;
@@ -4615,27 +4760,19 @@ const STAR_DB = {
                 document.getElementById('dev-badge').style.display = 'block';
                 setupDevControls();
                 const currentUrl = window.location.href;
-                const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(currentUrl)}`;
-                document.getElementById('qr-img').src = qrUrl;
+                const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(currentUrl);
+                const qrContainer = document.getElementById('qr-container');
+                const qrImg = document.getElementById('qr-img');
+                if (qrContainer) qrContainer.style.display = 'block';
+                qrImg.onerror = () => {
+                    if (qrContainer) qrContainer.style.display = 'none';
+                };
+                qrImg.src = qrUrl;
             }
 
-  // Bind Events
-            // ★ローディング画面付きスタート処理に変更
+            // Bind Events (iOSジャイロ許可をユーザージェスチャ内で同期呼び出し)
             document.getElementById('btn-start').addEventListener('click', () => {
-                const loader = document.getElementById('loading-overlay');
-                const startScreen = document.getElementById('start-screen');
-
-                // 1. 幕を下ろす
-                if (loader) loader.style.display = 'flex';
-                if (startScreen) startScreen.style.display = 'none';
-
-                // 2. 画面描画を待ってから重い処理(startApp)を開始
-                setTimeout(() => {
-                    startApp();
-
-                    // 3. 処理が終わったら幕を上げる
-                    if (loader) loader.style.display = 'none';
-                }, 100);
+                startApp();
             });
 
             document.getElementById('btn-recalib').addEventListener('click', resetCalibration);
@@ -4727,6 +4864,11 @@ const STAR_DB = {
             document.getElementById('btn-close-settings').addEventListener('click', () => {
                 document.getElementById('settings-modal').classList.remove('active');
             });
+            document.getElementById('settings-modal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) {
+                    document.getElementById('settings-modal').classList.remove('active');
+                }
+            });
 
             // Filters
             document.querySelectorAll('.filter-chip').forEach(el => {
@@ -4760,65 +4902,126 @@ const STAR_DB = {
             // Guide
             document.getElementById('btn-guide-close').addEventListener('click', closeGuide);
             document.getElementById('btn-nav-start').addEventListener('click', startNavigation);
+            document.getElementById('guide-modal').addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) {
+                    closeGuide();
+                }
+            });
+
+            // Webフォント読み込み完了後に3Dラベルを再描画して正しい書体を反映
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => {
+                    if (Object.keys(cstLabels).length > 0) {
+                        for (const key in cstLabels) {
+                            if (cstLabels[key] && cstLabels[key].userData) {
+                                cstLabels[key].userData.labelKey = '';
+                            }
+                        }
+                        if (moonAgeSprite && moonAgeSprite.userData) {
+                            moonAgeSprite.userData.labelKey = '';
+                        }
+                        updateVisuals();
+                    }
+                });
+            }
 
             setInterval(updateClock, 1000);
         });
 
         // --- Core Logic ---
 
-        function startApp() {
-
-if (window.DeviceOrientationEvent) {
-    window.addEventListener("deviceorientation", function(event) {
-        // alpha, beta, gamma がすべて null なら、センサーが無い（または無効）
-        if (event.alpha === null && event.beta === null && event.gamma === null) {
-            console.log("ジャイロセンサー非搭載（またはブラウザがブロック中）");
-        } else {
-            console.log("ジャイロセンサー稼働中！");
-            // 実際の値: event.alpha, event.beta, event.gamma
+        function updateGPSDisplay(lat, lon) {
+            const btn = document.getElementById('btn-gps');
+            if (!btn) return;
+            btn.innerHTML = '📍 現在地<br><span style="font-size:9px; color:#0f0;">' + lat.toFixed(4) + '°, ' + lon.toFixed(4) + '°</span>';
+            btn.style.borderColor = "#0f0";
+            btn.style.background = "rgba(0, 50, 0, 0.5)";
         }
-    }, { once: true }); // 1回だけ実行して終了
-} else {
-    console.log("このブラウザはジャイロ非対応です");
-}
 
+        function launchEngine(attachGyro) {
+            const loader = document.getElementById('loading-overlay');
+            const startScreen = document.getElementById('start-screen');
 
-    // --- ★追加コード: GPS監視の開始 ---
-    if (navigator.geolocation) {
-        navigator.geolocation.watchPosition(
-            (pos) => {
-                // 1. 座標を更新
-                CONFIG.userLat = pos.coords.latitude;
-                CONFIG.userLon = pos.coords.longitude;
-                
-                // 2. 緯度に合わせて星空の傾き（北極星の高さ）を修正
-                if (celestialGroup) {
-                    const latRad = CONFIG.userLat * (Math.PI / 180);
-                    celestialGroup.rotation.x = -(Math.PI / 2 - latRad);
+            if (loader) loader.style.display = 'flex';
+            if (startScreen) startScreen.style.display = 'none';
+
+            setTimeout(() => {
+                try {
+                    if (window.DeviceOrientationEvent) {
+                        window.addEventListener("deviceorientation", function(event) {
+                            if (event.alpha === null && event.beta === null && event.gamma === null) {
+                                console.log("ジャイロセンサー非搭載（またはブラウザがブロック中）");
+                            } else {
+                                console.log("ジャイロセンサー稼働中！");
+                            }
+                        }, { once: true });
+                    } else {
+                        console.log("このブラウザはジャイロ非対応です");
+                    }
+
+                    // GPS監視の開始
+                    if (navigator.geolocation) {
+                        navigator.geolocation.watchPosition(
+                            (pos) => {
+                                CONFIG.userLat = pos.coords.latitude;
+                                CONFIG.userLon = pos.coords.longitude;
+
+                                if (celestialGroup) {
+                                    const latRad = CONFIG.userLat * (Math.PI / 180);
+                                    celestialGroup.rotation.x = -(Math.PI / 2 - latRad);
+                                    updateCelestialRotation(state.simulatedDate);
+                                }
+                                updateGPSDisplay(CONFIG.userLat, CONFIG.userLon);
+                            },
+                            (err) => {
+                                console.warn("GPS取得失敗:", err);
+                            },
+                            { enableHighAccuracy: true }
+                        );
+                    }
+
+                    init3D();
+                    if (attachGyro) {
+                        window.addEventListener('deviceorientation', handleOrientation, true);
+                    }
+                    state.isRunning = true;
+                    enterHUD();
+                } catch (e) {
+                    console.error("初期化エラー:", e);
+                    showToast("起動中にエラーが発生しました");
+                    if (startScreen) {
+                        startScreen.style.display = 'flex';
+                        startScreen.style.opacity = 1;
+                    }
+                } finally {
+                    if (loader) loader.style.display = 'none';
                 }
-                
-                // (オプション) デバッグ用にトーストで通知しても良い
-                // showToast(`GPS受信: 北緯${pos.coords.latitude.toFixed(1)}°`);
-            },
-            (err) => {
-                console.warn("GPS取得失敗:", err);
-            },
-            { enableHighAccuracy: true } // 高精度モード
-        );
-    }
-    // -----------------------------------
+            }, 100);
+        }
 
-    if (state.isDevMode) {
-        init3D(); state.isRunning=true; enterHUD();
-    } else if (typeof DeviceOrientationEvent?.requestPermission === 'function') {
-        DeviceOrientationEvent.requestPermission().then(r => {
-            if(r==='granted') { init3D(); window.addEventListener('deviceorientation', handleOrientation, true); state.isRunning=true; enterHUD(); }
-            else showToast("許可がないと動作しません");
-        });
-    } else {
-        init3D(); window.addEventListener('deviceorientation', handleOrientation, true); state.isRunning=true; enterHUD();
-    }
-}
+        function startApp() {
+            if (state.isRunning) return;
+
+            if (state.isDevMode) {
+                launchEngine(false);
+            } else if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                // iOS Safari対策: クリックイベント内で同期的に権限要求を実行
+                DeviceOrientationEvent.requestPermission()
+                    .then((r) => {
+                        if (r === 'granted') {
+                            launchEngine(true);
+                        } else {
+                            showToast("コンパスの許可がないと動作しません");
+                        }
+                    })
+                    .catch((err) => {
+                        console.error("コンパス許可エラー:", err);
+                        showToast("コンパスの許可が取得できませんでした");
+                    });
+            } else {
+                launchEngine(true);
+            }
+        }
 
 
         function enterHUD() {
@@ -4833,10 +5036,12 @@ if (window.DeviceOrientationEvent) {
         function updateManualOffset(val) {
             state.manualOffset = val;
             document.getElementById('heading-val').innerText = (val > 0 ? "+" : "") + val;
+            handleOrientation(state.raw);
         }
 
         function resetCalibration() {
             state.alphaOffset = -(state.raw.alpha + state.manualOffset);
+            handleOrientation(state.raw);
             showToast("方位を正面にリセットしました");
         }
 
@@ -4848,8 +5053,8 @@ if (window.DeviceOrientationEvent) {
             const nextIdx = (modes.indexOf(state.viewMode) + 1) % modes.length;
             state.viewMode = modes[nextIdx];
             
-            document.body.className = `mode-${state.viewMode}`;
-            btn.className = `glass-panel btn-icon icon-mode-${state.viewMode}`;
+            document.body.className = 'mode-' + state.viewMode;
+            btn.className = 'glass-panel btn-icon icon-mode-' + state.viewMode;
             
             const nightOverlay = document.getElementById('night-overlay');
             if (state.viewMode === 'night') {
@@ -4864,7 +5069,7 @@ if (window.DeviceOrientationEvent) {
                 renderer.setClearColor(0x000000, 0); 
                 renderer.setClearAlpha(0);
             }
-            showToast(`モード: ${state.viewMode.toUpperCase()}`);
+            showToast('モード: ' + state.viewMode.toUpperCase());
         }
 
         // --- AR Logic ---
@@ -4873,8 +5078,15 @@ if (window.DeviceOrientationEvent) {
             const btn = document.getElementById('btn-ar-switch');
             const video = document.getElementById('ar-video');
             const arControls = document.getElementById('ar-controls');
+            const nightOverlay = document.getElementById('night-overlay');
 
             if (state.isAR) {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    showToast("この環境ではカメラを利用できません");
+                    state.isAR = false;
+                    return;
+                }
+
                 btn.innerText = "AR [ON]";
                 btn.classList.add('active');
                 document.getElementById('settings-modal').classList.remove('active');
@@ -4885,8 +5097,11 @@ if (window.DeviceOrientationEvent) {
                         video.srcObject = stream;
                         video.style.display = 'block';
                         video.play();
-                        renderer.setClearColor(0x000000); 
-                        renderer.setClearAlpha(0.3); 
+                        if (nightOverlay) nightOverlay.style.display = 'none';
+                        if (renderer) {
+                            renderer.setClearColor(0x000000);
+                            renderer.setClearAlpha(1.0 - state.arOpacity);
+                        }
                         showToast("ARモード起動: 背景を透過します");
                     })
                     .catch(err => {
@@ -4895,6 +5110,7 @@ if (window.DeviceOrientationEvent) {
                         state.isAR = false;
                         btn.classList.remove('active');
                         btn.innerText = "AR [OFF]";
+                        arControls.style.display = 'none';
                     });
             } else {
                 btn.innerText = "AR [OFF]";
@@ -4908,8 +5124,13 @@ if (window.DeviceOrientationEvent) {
                 video.style.display = 'none';
                 video.srcObject = null;
                 
-                if (state.viewMode === 'day') renderer.setClearColor(0x87CEEB, 1);
-                else renderer.setClearAlpha(0); 
+                if (nightOverlay) {
+                    nightOverlay.style.display = (state.viewMode === 'night') ? 'block' : '';
+                }
+                if (renderer) {
+                    if (state.viewMode === 'day') renderer.setClearColor(0x87CEEB, 1);
+                    else renderer.setClearAlpha(0); 
+                }
                 
                 showToast("ARモード終了");
             }
@@ -4917,64 +5138,93 @@ if (window.DeviceOrientationEvent) {
 
         // --- Snapshot ---
         function takeSnapshot() {
+            if (!renderer || !scene || !camera) return;
+
+            state.isCapturing = true;
             document.getElementById('main-hud').style.display = 'none';
             document.getElementById('dev-badge').style.display = 'none';
             document.getElementById('nav-arrow').style.display = 'none';
             document.getElementById('night-overlay').style.display = 'none';
             
             setTimeout(() => {
-                const width = window.innerWidth;
-                const height = window.innerHeight;
-                
                 const originalPixelRatio = renderer.getPixelRatio();
-                renderer.setPixelRatio(window.devicePixelRatio * 2);
-                renderer.render(scene, camera);
+                try {
+                    const width = window.innerWidth;
+                    const height = window.innerHeight;
+                    const snapRatio = Math.min((window.devicePixelRatio || 1) * 2, 3);
+                    
+                    renderer.setPixelRatio(snapRatio);
+                    renderer.render(scene, camera);
 
-                const compCanvas = document.createElement('canvas');
-                compCanvas.width = width * window.devicePixelRatio * 2;
-                compCanvas.height = height * window.devicePixelRatio * 2;
-                const ctx = compCanvas.getContext('2d');
+                    const compCanvas = document.createElement('canvas');
+                    compCanvas.width = Math.round(width * snapRatio);
+                    compCanvas.height = Math.round(height * snapRatio);
+                    const ctx = compCanvas.getContext('2d');
 
-                if (state.isAR) {
-                    const video = document.getElementById('ar-video');
-                    if (video && video.readyState === video.HAVE_ENOUGH_DATA) {
-                        const vw = video.videoWidth;
-                        const vh = video.videoHeight;
-                        const r = Math.max(compCanvas.width / vw, compCanvas.height / vh);
-                        const nw = vw * r;
-                        const nh = vh * r;
-                        const ox = (compCanvas.width - nw) / 2;
-                        const oy = (compCanvas.height - nh) / 2;
-                        ctx.drawImage(video, ox, oy, nw, nh);
+                    if (state.isAR) {
+                        const video = document.getElementById('ar-video');
+                        if (video && video.readyState === video.HAVE_ENOUGH_DATA) {
+                            const vw = video.videoWidth;
+                            const vh = video.videoHeight;
+                            const r = Math.max(compCanvas.width / vw, compCanvas.height / vh);
+                            const nw = vw * r;
+                            const nh = vh * r;
+                            const ox = (compCanvas.width - nw) / 2;
+                            const oy = (compCanvas.height - nh) / 2;
+                            ctx.drawImage(video, ox, oy, nw, nh);
+                        }
+                        const opacity = 1.0 - state.arOpacity;
+                        ctx.fillStyle = 'rgba(0,0,0,' + opacity + ')';
+                        ctx.fillRect(0, 0, compCanvas.width, compCanvas.height);
+                    } else {
+                        if (state.viewMode === 'day') ctx.fillStyle = "#87CEEB";
+                        else ctx.fillStyle = "#050a14";
+                        ctx.fillRect(0, 0, compCanvas.width, compCanvas.height);
                     }
-                    const opacity = 1.0 - state.arOpacity;
-                    ctx.fillStyle = `rgba(0,0,0,${opacity})`;
-                    ctx.fillRect(0,0, compCanvas.width, compCanvas.height);
-                } else {
-                    if (state.viewMode === 'day') ctx.fillStyle = "#87CEEB";
-                    else ctx.fillStyle = "#050a14";
-                    ctx.fillRect(0,0, compCanvas.width, compCanvas.height);
+
+                    ctx.drawImage(renderer.domElement, 0, 0, compCanvas.width, compCanvas.height);
+
+                    const filename = 'StarCompass_' + (state.isAR ? 'AR_' : '') + Date.now() + '.png';
+                    const doneMsg = state.isAR ? "AR写真を保存しました 📷" : "星空を保存しました 📷";
+
+                    if (compCanvas.toBlob) {
+                        compCanvas.toBlob((blob) => {
+                            if (!blob) {
+                                showToast("画像の保存に失敗しました");
+                                return;
+                            }
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.download = filename;
+                            link.href = url;
+                            link.click();
+                            setTimeout(() => URL.revokeObjectURL(url), 5000);
+                            showToast(doneMsg);
+                        }, "image/png");
+                    } else {
+                        const dataURL = compCanvas.toDataURL("image/png");
+                        const link = document.createElement('a');
+                        link.download = filename;
+                        link.href = dataURL;
+                        link.click();
+                        showToast(doneMsg);
+                    }
+                } catch (err) {
+                    console.error("撮影エラー:", err);
+                    showToast("撮影に失敗しました");
+                } finally {
+                    state.isCapturing = false;
+                    renderer.setPixelRatio(originalPixelRatio);
+                    document.getElementById('main-hud').style.display = 'block';
+                    if (state.isDevMode) document.getElementById('dev-badge').style.display = 'block';
+                    if (state.viewMode === 'night' && !state.isAR) document.getElementById('night-overlay').style.display = 'block';
                 }
-
-                ctx.drawImage(renderer.domElement, 0, 0, compCanvas.width, compCanvas.height);
-
-                const dataURL = compCanvas.toDataURL("image/png");
-                renderer.setPixelRatio(originalPixelRatio);
-                document.getElementById('main-hud').style.display = 'block';
-                if(state.isDevMode) document.getElementById('dev-badge').style.display = 'block';
-                if(state.activeConstellation) document.getElementById('nav-arrow').style.display = 'block';
-                if(state.viewMode === 'night') document.getElementById('night-overlay').style.display = 'block';
-                
-                const link = document.createElement('a');
-                link.download = `StarCompass_${state.isAR?'AR_':''}${Date.now()}.png`;
-                link.href = dataURL;
-                link.click();
-                showToast(state.isAR ? "AR写真を保存しました 📷" : "星空を保存しました 📷");
             }, 150);
         }
 
         // --- Time Logic ---
         function updateClock() {
+            if (!state.isRunning) return;
             if (state.isLive && !state.isTimeLapse) { 
                 state.simulatedDate = new Date(); 
                 updateCelestialRotation(state.simulatedDate); 
@@ -4982,8 +5232,8 @@ if (window.DeviceOrientationEvent) {
             }
             
             const d = state.simulatedDate;
-            document.getElementById('clock-date').innerText = `${d.getMonth()+1}/${d.getDate()}`;
-            document.getElementById('clock-time').innerText = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+            document.getElementById('clock-date').innerText = (d.getMonth() + 1) + '/' + d.getDate();
+            document.getElementById('clock-time').innerText = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
             
             const st = document.getElementById('clock-status');
             if(state.isTimeLapse) {
@@ -4999,6 +5249,7 @@ if (window.DeviceOrientationEvent) {
             if(state.isTimeLapse) {
                 state.isTimeLapse = false;
                 document.getElementById('btn-timelapse').innerText = "▶";
+                updateVisuals();
             }
         }
 
@@ -5006,10 +5257,12 @@ if (window.DeviceOrientationEvent) {
             state.isTimeLapse = !state.isTimeLapse;
             if (state.isTimeLapse) {
                 state.isLive = false;
+                state.lastFrameTime = performance.now();
                 document.getElementById('btn-timelapse').innerText = "⏸";
                 showToast("タイムラプス再生開始");
             } else {
                 document.getElementById('btn-timelapse').innerText = "▶";
+                updateVisuals();
             }
             updateClock();
         }
@@ -5045,10 +5298,12 @@ if (window.DeviceOrientationEvent) {
 
         function updateCelestialRotation(date) {
             if(!celestialGroup) return;
-            const msPerDay = 86400000;
-            const deltaDays = (date - CONFIG.baseDate) / msPerDay;
-            const rotationDelta = (Math.PI * 2) * deltaDays * (1 + 1/365.25);
-            celestialGroup.rotation.y = CONFIG.baseRotation - rotationDelta;
+            // J2000.0からの経過日数からグリニッジ平均恒星時(GMST)と地方恒星時(LST)を精密計算
+            const d = getDayNumber(date);
+            const gmstDeg = normalizeAngle(280.46061837 + 360.98564736629 * d);
+            const lstDeg = normalizeAngle(gmstDeg + CONFIG.userLon);
+            const lstRad = lstDeg * (Math.PI / 180);
+            celestialGroup.rotation.y = -lstRad;
         }
 
         // --- 3D Engine ---
@@ -5070,7 +5325,7 @@ if (window.DeviceOrientationEvent) {
             const pixelRatio = _isSmartPhone ? Math.min(window.devicePixelRatio, 2) : 1;
             
             renderer.setPixelRatio(pixelRatio);
-            console.log(`画質設定(PixelRatio): ${pixelRatio}`); // 確認用ログ
+            console.log('画質設定(PixelRatio): ' + pixelRatio); // 確認用ログ
 
             document.getElementById('canvas-container').appendChild(renderer.domElement);
 
@@ -5085,7 +5340,7 @@ if (window.DeviceOrientationEvent) {
             animate();
         }
 
-        // ★ New Resize Logic
+        // ★ New Resize Logic (向き切替時のみFOV自動調整し、微細なリサイズでズームをリセットしない)
         function handleResize() {
             const w = window.innerWidth;
             const h = window.innerHeight;
@@ -5093,40 +5348,62 @@ if (window.DeviceOrientationEvent) {
             renderer.setSize(w, h);
             camera.aspect = w / h;
             
-            const zoomSlider = document.getElementById('zoom-slider');
-            
-            // アスペクト比判定: 横長(Landscape)なら望遠(FOV狭く)、縦長(Portrait)なら広角
-            if (w > h) {
-                // Landscape: FOV ~30° (High Zoom for immersion)
-                // Slider Logic: fov = 120 - (val * 0.9)
-                // val=100 -> fov=30
-                zoomSlider.value = 100;
-                camera.fov = 30;
-            } else {
-                // Portrait: FOV ~60° (Standard)
-                // val=67 -> fov=60
-                zoomSlider.value = 67;
-                camera.fov = 60;
+            const isLandscape = w > h;
+            if (state.lastIsLandscape === null || state.lastIsLandscape !== isLandscape) {
+                state.lastIsLandscape = isLandscape;
+                const zoomSlider = document.getElementById('zoom-slider');
+                
+                // アスペクト比判定: 横長(Landscape)なら望遠(FOV狭く)、縦長(Portrait)なら広角
+                if (isLandscape) {
+                    // Landscape: FOV ~30° (High Zoom for immersion)
+                    zoomSlider.value = 100;
+                    camera.fov = 30;
+                } else {
+                    // Portrait: FOV ~60° (Standard)
+                    zoomSlider.value = 67;
+                    camera.fov = 60;
+                }
             }
             
             camera.updateProjectionMatrix();
         }
 
-	// ★追加: 星用の「ふわっとした光」の画像を生成する関数
+	// ★追加: 星用の「中心コア＋光条＋淡いハロー」画像を生成する関数
 function generateStarTexture() {
+    const size = 64;
+    const half = size / 2;
     const canvas = document.createElement('canvas');
-    canvas.width = 32; canvas.height = 32;
+    canvas.width = size; canvas.height = size;
     const ctx = canvas.getContext('2d');
 
-    // 中心から外へ広がるグラデーションを作成
-    const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1.0)'); // 中心：白くて濃い
-    grad.addColorStop(0.4, 'rgba(255, 255, 255, 0.8)'); // 途中：少し維持
-    grad.addColorStop(0.6, 'rgba(255, 255, 255, 0.2)'); // 外側：急に薄くなる
-    grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');   // 端っこ：透明
-
+    // 1. 中心コアから外側へ広がる滑らかな光のハロー
+    const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+    grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    grad.addColorStop(0.18, 'rgba(255, 255, 255, 0.95)');
+    grad.addColorStop(0.38, 'rgba(225, 240, 255, 0.42)');
+    grad.addColorStop(0.68, 'rgba(180, 215, 255, 0.10)');
+    grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 32, 32);
+    ctx.fillRect(0, 0, size, size);
+
+    // 2. さりげない十字の光条（瞬く恒星らしさ）
+    const hGrad = ctx.createLinearGradient(0, half, size, half);
+    hGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
+    hGrad.addColorStop(0.35, 'rgba(255, 255, 255, 0.16)');
+    hGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.65)');
+    hGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0.16)');
+    hGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(0, half - 1, size, 2);
+
+    const vGrad = ctx.createLinearGradient(half, 0, half, size);
+    vGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
+    vGrad.addColorStop(0.35, 'rgba(255, 255, 255, 0.16)');
+    vGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.65)');
+    vGrad.addColorStop(0.65, 'rgba(255, 255, 255, 0.16)');
+    vGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = vGrad;
+    ctx.fillRect(half - 1, 0, 2, size);
 
     const tex = new THREE.CanvasTexture(canvas);
     return tex;
@@ -5211,12 +5488,14 @@ for(const [id, data] of Object.entries(STAR_DB)) {
                 const points = [];
                 let centerSum = new THREE.Vector3();
 
-                data.lines.forEach(pair => {
-                    if(starMeshes[pair[0]] && starMeshes[pair[1]]) {
-                        points.push(starMeshes[pair[0]]);
-                        points.push(starMeshes[pair[1]]);
-                    }
-                });
+                if (data.lines) {
+                    data.lines.forEach(pair => {
+                        if(starMeshes[pair[0]] && starMeshes[pair[1]]) {
+                            points.push(starMeshes[pair[0]]);
+                            points.push(starMeshes[pair[1]]);
+                        }
+                    });
+                }
                 
                 let labelPos = new THREE.Vector3();
                 if(data.navTarget && starMeshes[data.navTarget]) {
@@ -5262,7 +5541,8 @@ for(const [id, data] of Object.entries(STAR_DB)) {
                         offsetPos.y += 20; // 通常の星座
                     }
 
-                    const sprite = createTextSprite(data.jpName, data.catch);
+                    const initialSub = (state.labels === 'desc') ? data.catch : null;
+                    const sprite = createTextSprite(data.jpName, initialSub);
                     sprite.position.copy(offsetPos);
                     labelsGroup.add(sprite);
                     cstLabels[key] = sprite;
@@ -5380,7 +5660,11 @@ for(const [id, data] of Object.entries(STAR_DB)) {
                 planetGroup.add(mesh);
                 planetMeshes[key] = mesh;
 
-                if (key === 'moon') moonMesh = mesh;
+                if (key === 'moon') {
+                    moonMesh = mesh;
+                    moonAgeSprite = createMoonAgeSprite('月齢 ' + getMoonAge(state.simulatedDate).toFixed(1));
+                    labelsGroup.add(moonAgeSprite);
+                }
 
                 const sprite = createTextSprite(data.jpName, null, data.color); 
                 labelsGroup.add(sprite);
@@ -5400,87 +5684,299 @@ for(const [id, data] of Object.entries(STAR_DB)) {
         }
 
         function createMilkyWay() {
-            const milkyWayGroupLocal = new THREE.Group();
-            
-            const canvas = document.createElement('canvas');
-            canvas.width = 64; canvas.height = 64;
-            const ctx = canvas.getContext('2d');
-            const grad = ctx.createRadialGradient(32,32,0,32,32,32);
-            grad.addColorStop(0, 'rgba(255,255,255,0.08)'); 
-            grad.addColorStop(0.5, 'rgba(200,220,255,0.01)');
-            grad.addColorStop(1, 'rgba(0,0,0,0)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0,0,64,64);
-            const tex = new THREE.CanvasTexture(canvas);
-            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending });
+            // 銀河座標 (l, b) -> 赤道座標 (ra[h], dec[deg]) -> アプリ内3D方向ベクトル
+            const RAD = Math.PI / 180;
+            const alphaG = 192.85948 * RAD;
+            const deltaG = 27.12825 * RAD;
+            const lNCP = 122.93192 * RAD;
+            const sinDG = Math.sin(deltaG);
+            const cosDG = Math.cos(deltaG);
 
-            const count = 1800; 
-            for(let i=0; i<count; i++) {
-                const ra = Math.random() * 24;
-                let targetDec = 0;
-                let width = 20; 
-                let density = 1;
+            const galacticToVec = (lDeg, bDeg, radius) => {
+                const l = lDeg * RAD;
+                const b = bDeg * RAD;
+                const sinB = Math.sin(b);
+                const cosB = Math.cos(b);
+                const dL = lNCP - l;
+                const sinDL = Math.sin(dL);
+                const cosDL = Math.cos(dL);
 
-                if (ra >= 17 && ra <= 21) {
-                    targetDec = -30 + (ra-17)*20; 
-                    density = 1.2; 
-                    width = 40; 
-                } else if (ra >= 4 && ra <= 9) {
-                    targetDec = 40 - (ra-4)*20; 
-                    density = 0.7;
-                    width = 20;
-                } else if (ra < 4 || ra > 21) {
-                    targetDec = 60;
-                    width = 25;
-                } else {
-                    continue; 
+                const sinDec = sinDG * sinB + cosDG * cosB * cosDL;
+                const decDeg = Math.asin(Math.max(-1, Math.min(1, sinDec))) / RAD;
+
+                const y = cosB * sinDL;
+                const x = cosDG * sinB - sinDG * cosB * cosDL;
+                const raDeg = normalizeAngle((alphaG + Math.atan2(y, x)) / RAD);
+                const raHours = raDeg / 15;
+
+                const pos = getStarPos(raHours, decDeg);
+                return pos.normalize().multiplyScalar(radius);
+            };
+
+            // =========================================================================
+            // レイヤー1: 銀河全周の滑らかな星雲ドーム帯（ドローコール1回・ズーム耐性◎）
+            // =========================================================================
+            const texW = 1024;
+            const texH = 256;
+            const mwCanvas = document.createElement('canvas');
+            mwCanvas.width = texW;
+            mwCanvas.height = texH;
+            const ctx = mwCanvas.getContext('2d');
+            const imgData = ctx.createImageData(texW, texH);
+            const px = imgData.data;
+
+            // 周期的な多周波ノイズ（継ぎ目ゼロの自然な星雲の濃淡）
+            const fbm = (lRad, bNorm) => {
+                let v = 0;
+                v += 0.42 * Math.sin(lRad * 2.0 + 0.4 + Math.cos(bNorm * 2.8));
+                v += 0.28 * Math.sin(lRad * 5.0 - 1.1 + Math.sin(bNorm * 5.2 + lRad));
+                v += 0.18 * Math.cos(lRad * 9.0 + 2.3 + bNorm * 7.5);
+                v += 0.12 * Math.sin(lRad * 17.0 - 0.7 - bNorm * 11.0);
+                return v * 0.5 + 0.5;
+            };
+
+            for (let y = 0; y < texH; y++) {
+                // v=0 -> b=-42°, v=0.5 -> b=0°(銀河赤道), v=1 -> b=+42°
+                const vNorm = y / (texH - 1);
+                const bDeg = (vNorm - 0.5) * 84;
+                const bNorm = bDeg / 42;
+
+                for (let x = 0; x < texW; x++) {
+                    const uNorm = x / texW;
+                    const lDeg = uNorm * 360;
+                    const lRad = lDeg * RAD;
+
+                    // 銀経ごとの輝度分布（銀河中心l=0°が最も濃く、反中心l=180°は淡く、南十字・はくちょう座で再び明るい）
+                    // 反中心の淡い青(0.28)はそのまま維持し、中心付近の明るい部分だけをほんの少し控えめに調整
+                    const centerGlow = Math.pow(0.5 + 0.5 * Math.cos(lRad), 1.8); // l=0°(いて座)ピーク
+                    const cygnusGlow = Math.exp(-Math.pow((lDeg - 76) / 36, 2));   // はくちょう座付近
+                    const carinaGlow = Math.exp(-Math.pow((lDeg - 294) / 42, 2));  // りゅうこつ〜南十字付近
+                    const regionAmp = 0.28 + 0.14 * centerGlow + 0.08 * cygnusGlow + 0.10 * carinaGlow;
+
+                    // 銀河面からの距離による広がり（銀河中心バルジは太く、他は帯状）
+                    const bandHalfWidth = 10.5 + 8.5 * centerGlow + 2.5 * Math.sin(lRad * 3.0 + 0.6);
+                    const coreProfile = Math.exp(-Math.pow(bDeg / bandHalfWidth, 2));
+                    const haloProfile = Math.exp(-Math.pow(bDeg / (bandHalfWidth * 2.15), 2)) * 0.36;
+
+                    // 暗黒帯（グレートリフト：いて座〜はくちょう座にかけての自然な裂け目。輝度を下げるだけで星座線は隠さない）
+                    const riftShift = 1.6 * Math.sin(lRad * 2.0 - 0.4) + 1.2 * Math.cos(lRad * 5.0);
+                    const riftMask = Math.exp(-Math.pow((bDeg - riftShift) / 3.4, 2));
+                    const riftRegion = 0.25 + 0.75 * Math.max(centerGlow, cygnusGlow, carinaGlow * 0.8);
+                    const riftNoise = fbm(lRad + 1.3, bNorm * 1.4);
+                    const riftCut = 1.0 - 0.50 * riftMask * riftRegion * (0.45 + 0.55 * riftNoise);
+
+                    // 雲のムラ
+                    const cloudNoise = 0.62 + 0.55 * fbm(lRad, bNorm);
+                    // 帯の上下端を完全に0へフェード（境界線を一切見せない）
+                    const edgeFade = Math.max(0, 1.0 - Math.pow(Math.abs(bNorm), 3.0));
+
+                    let intensity = (coreProfile + haloProfile) * regionAmp * cloudNoise * riftCut * edgeFade;
+                    intensity = Math.max(0, Math.min(1, intensity));
+
+                    // 色味：銀河中心（夏）は淡い乳白〜ごくほのかな暖色、その他（冬〜秋）は清涼な青白を維持
+                    const warm = Math.min(1, centerGlow * 0.42 + cygnusGlow * 0.12);
+                    const rCol = Math.round(145 + 55 * warm);
+                    const gCol = Math.round(172 + 28 * warm);
+                    const bCol = Math.round(232 - 22 * warm);
+                    const alpha = Math.round(Math.min(255, intensity * 142));
+
+                    const idx = (y * texW + x) * 4;
+                    px[idx] = rCol;
+                    px[idx + 1] = gCol;
+                    px[idx + 2] = bCol;
+                    px[idx + 3] = alpha;
                 }
-
-                const dec = targetDec + (Math.random()-0.5) * width;
-                const sprite = new THREE.Sprite(mat.clone());
-                
-                if (ra > 10 && ra < 22) {
-                    sprite.material.color.setHSL(0.1, 0.4, 0.7); 
-                } else {
-                    sprite.material.color.setHSL(0.6, 0.2, 0.8); 
-                }
-                
-                sprite.material.opacity = (Math.random() * 0.15 + 0.08) * density;
-
-                const pos = getStarPos(ra, dec);
-                pos.normalize().multiplyScalar(700 + Math.random()*50);
-                sprite.position.copy(pos);
-                
-                const scale = 120 + Math.random() * 180;
-                sprite.scale.set(scale, scale, 1);
-                
-                milkyWayGroup.add(sprite);
             }
-            
-// ★修正パッチ: 「黒いボカシ（暗黒星雲）」の生成コードを削除しました。 // これにより、星座線が黒い霧に隠されることがなくなります。
+            ctx.putImageData(imgData, 0, 0);
+
+            const mwTex = new THREE.CanvasTexture(mwCanvas);
+            mwTex.wrapS = THREE.RepeatWrapping;
+            mwTex.wrapT = THREE.ClampToEdgeWrapping;
+            mwTex.needsUpdate = true;
+
+            // 銀経0..360°・銀緯-42°..+42°のカスタム球帯メッシュを生成
+            const segL = 96;
+            const segB = 24;
+            const bandRadius = 760;
+            const vertices = [];
+            const uvs = [];
+            const indices = [];
+
+            for (let ib = 0; ib <= segB; ib++) {
+                const v = ib / segB;
+                const bDeg = (v - 0.5) * 84;
+                for (let il = 0; il <= segL; il++) {
+                    const u = il / segL;
+                    const lDeg = u * 360;
+                    const p = galacticToVec(lDeg, bDeg, bandRadius);
+                    vertices.push(p.x, p.y, p.z);
+                    uvs.push(u, v);
+                }
+            }
+
+            const rowStride = segL + 1;
+            for (let ib = 0; ib < segB; ib++) {
+                for (let il = 0; il < segL; il++) {
+                    const a = ib * rowStride + il;
+                    const b = a + 1;
+                    const c = (ib + 1) * rowStride + il;
+                    const d = c + 1;
+                    indices.push(a, c, b);
+                    indices.push(b, c, d);
+                }
+            }
+
+            const bandGeo = new THREE.BufferGeometry();
+            bandGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+            bandGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            bandGeo.setIndex(indices);
+
+            const bandMat = new THREE.MeshBasicMaterial({
+                map: mwTex,
+                transparent: true,
+                opacity: 0.78,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            milkyWayGroup.add(new THREE.Mesh(bandGeo, bandMat));
+
+            // =========================================================================
+            // レイヤー2: 銀河帯に沿う微細星の密集（砂金のような星の川のきらめき・1ドローコール）
+            // =========================================================================
+            const dustCanvas = document.createElement('canvas');
+            dustCanvas.width = 32; dustCanvas.height = 32;
+            const dCtx = dustCanvas.getContext('2d');
+            const dGrad = dCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            dGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+            dGrad.addColorStop(0.4, 'rgba(225, 238, 255, 0.55)');
+            dGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+            dCtx.fillStyle = dGrad;
+            dCtx.fillRect(0, 0, 32, 32);
+            const dustTex = new THREE.CanvasTexture(dustCanvas);
+
+            const dustPositions = [];
+            const dustColors = [];
+            const tmpColor = new THREE.Color();
+            const dustCount = 3000;
+
+            for (let i = 0; i < dustCount; i++) {
+                const lDeg = Math.random() * 360;
+                const lRad = lDeg * RAD;
+                const centerWeight = 0.5 + 0.5 * Math.cos(lRad);
+                // 銀河中心・はくちょう座・南天側をやや高密度に
+                if (Math.random() > (0.42 + 0.58 * centerWeight)) {
+                    // 反中心側を間引いてメリハリを出す
+                    if (Math.random() < 0.45) continue;
+                }
+
+                // 正規分布風で銀河面付近に密集
+                const gauss = ((Math.random() + Math.random() + Math.random() + Math.random()) / 4 - 0.5) * 2;
+                const spread = 13 + 10 * centerWeight;
+                const bDeg = gauss * spread;
+                const p = galacticToVec(lDeg, bDeg, 745 + Math.random() * 35);
+                dustPositions.push(p.x, p.y, p.z);
+
+                const lum = 0.50 + Math.random() * 0.35;
+                if (centerWeight > 0.65 && Math.random() < 0.55) {
+                    tmpColor.setHSL(0.10 + Math.random() * 0.04, 0.30, lum);
+                } else {
+                    tmpColor.setHSL(0.58 + Math.random() * 0.05, 0.28, lum);
+                }
+                dustColors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+            }
+
+            const dustGeo = new THREE.BufferGeometry();
+            dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dustPositions, 3));
+            dustGeo.setAttribute('color', new THREE.Float32BufferAttribute(dustColors, 3));
+            const dustMat = new THREE.PointsMaterial({
+                map: dustTex,
+                size: 3.8,
+                sizeAttenuation: true,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.62,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            milkyWayGroup.add(new THREE.Points(dustGeo, dustMat));
         }
 
         function createStardust() {
-            const count = 3000;
-            const geo = new THREE.BufferGeometry();
-            const pos = [];
-            const sizes = [];
-            
-            for(let i=0; i<count; i++) {
-                const r = CONFIG.starDistance + Math.random()*200;
-                const theta = Math.random() * Math.PI * 2;
-                const phi = Math.acos(2 * Math.random() - 1);
-                const x = r * Math.sin(phi) * Math.cos(theta);
-                const y = r * Math.sin(phi) * Math.sin(theta);
-                const z = r * Math.cos(phi);
-                pos.push(x, y, z);
-                sizes.push(Math.random() * 2);
-            }
-            geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-            geo.setAttribute('size', new THREE.Float32BufferAttribute(sizes, 1));
-            
-            const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.0, transparent: true, opacity: 0.8 });
-            stardustGroup.add(new THREE.Points(geo, mat));
+            // 丸く輝く背景星用テクスチャ
+            const canvas = document.createElement('canvas');
+            canvas.width = 32; canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+            grad.addColorStop(0.35, 'rgba(240, 248, 255, 0.85)');
+            grad.addColorStop(0.7, 'rgba(200, 225, 255, 0.22)');
+            grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 32, 32);
+            const starTex = new THREE.CanvasTexture(canvas);
+
+            // 瞬き周期・明るさが異なる4レイヤーに分け、バラバラに自然な瞬きを演出
+            const layerSpecs = [
+                { count: 900, size: 4.0, baseOpacity: 0.62, speed: 0.85, phase: 0.0 },
+                { count: 850, size: 5.2, baseOpacity: 0.75, speed: 1.35, phase: 1.7 },
+                { count: 750, size: 6.4, baseOpacity: 0.85, speed: 1.95, phase: 3.4 },
+                { count: 500, size: 7.8, baseOpacity: 0.92, speed: 2.55, phase: 5.1 }
+            ];
+
+            const tmpColor = new THREE.Color();
+
+            layerSpecs.forEach(spec => {
+                const geo = new THREE.BufferGeometry();
+                const pos = [];
+                const colors = [];
+
+                for (let i = 0; i < spec.count; i++) {
+                    const r = CONFIG.starDistance + 40 + Math.random() * 180;
+                    const theta = Math.random() * Math.PI * 2;
+                    const phi = Math.acos(2 * Math.random() - 1);
+                    const x = r * Math.sin(phi) * Math.cos(theta);
+                    const y = r * Math.sin(phi) * Math.sin(theta);
+                    const z = r * Math.cos(phi);
+                    pos.push(x, y, z);
+
+                    // 実際の夜空に近い星の色味（青白・純白・淡黄・淡橙）を混色
+                    const pick = Math.random();
+                    const lum = 0.65 + Math.random() * 0.35;
+                    if (pick < 0.28) {
+                        tmpColor.setHSL(0.60, 0.55, lum);
+                    } else if (pick < 0.72) {
+                        tmpColor.setHSL(0.58, 0.08, lum);
+                    } else if (pick < 0.90) {
+                        tmpColor.setHSL(0.13, 0.45, lum);
+                    } else {
+                        tmpColor.setHSL(0.07, 0.65, lum * 0.95);
+                    }
+                    colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+                }
+
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+                geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+                const mat = new THREE.PointsMaterial({
+                    map: starTex,
+                    size: spec.size,
+                    sizeAttenuation: true,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: spec.baseOpacity,
+                    depthWrite: false,
+                    blending: THREE.AdditiveBlending
+                });
+
+                const points = new THREE.Points(geo, mat);
+                points.userData = {
+                    baseOpacity: spec.baseOpacity,
+                    speed: spec.speed,
+                    phase: spec.phase
+                };
+                stardustGroup.add(points);
+            });
         }
 
 	// ★追加: ぼんやり光るグラデーションテクスチャを生成する関数
@@ -5498,9 +5994,9 @@ for(const [id, data] of Object.entries(STAR_DB)) {
             const g = Math.floor(col.g * 255);
             const b = Math.floor(col.b * 255);
             
-            gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, 1.0)`);   // 中心: 濃い
-            gradient.addColorStop(0.4, `rgba(${r}, ${g}, ${b}, 0.4)`); // 中間: 半透明
-            gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0.0)`);   // 外側: 透明
+            gradient.addColorStop(0, 'rgba(' + r + ', ' + g + ', ' + b + ', 1.0)');   // 中心: 濃い
+            gradient.addColorStop(0.4, 'rgba(' + r + ', ' + g + ', ' + b + ', 0.4)'); // 中間: 半透明
+            gradient.addColorStop(1, 'rgba(' + r + ', ' + g + ', ' + b + ', 0.0)');   // 外側: 透明
             
             ctx.fillStyle = gradient;
             ctx.fillRect(0, 0, 64, 64);
@@ -5509,8 +6005,7 @@ for(const [id, data] of Object.entries(STAR_DB)) {
             return tex;
         }
 
-
-    function createTextSprite(name, catchphrase, colorHex) {
+        function createTextTexture(name, catchphrase, colorHex) {
             // ★改良版: 高解像度キャンバス
             const w = 1024;
             const h = 512;
@@ -5521,11 +6016,9 @@ for(const [id, data] of Object.entries(STAR_DB)) {
             // ==========================================
             // ★影（シャドウ）の完全無効化エリア
             // ==========================================
-            // ここで何をどう設定しようが、透明にします。
-            // 以前の if (colorHex) ... else ... は全て破棄します。
-            ctx.shadowColor = "rgba(0, 0, 0, 0)"; // 完全透明
-            ctx.shadowBlur = 0;                   // ボカシなし
-            ctx.shadowOffsetX = 0;                // ズレなし
+            ctx.shadowColor = "rgba(0, 0, 0, 0)";
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetX = 0;
             ctx.shadowOffsetY = 0;
 
             ctx.textAlign = "center"; 
@@ -5533,23 +6026,16 @@ for(const [id, data] of Object.entries(STAR_DB)) {
 
             // --- 1. 名前 (Name) の描画 ---
             let fillCol = "white";
-            
-            // もし「色付き文字にしたい」ならここで指定（基本は白）
-            if (colorHex) {
-                // 惑星などはその色にしても良いが、視認性重視で白のままにするか、
-                // あるいは以下のように薄く色を乗せることも可能です。
-                // fillCol = '#' + colorHex.toString(16).padStart(6, '0');
-            }
 
             let fontSize = 100; 
-            ctx.font = `bold ${fontSize}px 'Zen Maru Gothic', sans-serif`;
+            ctx.font = 'bold ' + fontSize + 'px "Zen Maru Gothic", sans-serif';
             ctx.fillStyle = fillCol;
 
             // 長さチェック & 自動縮小
             let textMetrics = ctx.measureText(name);
             while (textMetrics.width > 900 && fontSize > 40) {
                 fontSize -= 5;
-                ctx.font = `bold ${fontSize}px 'Zen Maru Gothic', sans-serif`;
+                ctx.font = 'bold ' + fontSize + 'px "Zen Maru Gothic", sans-serif';
                 textMetrics = ctx.measureText(name);
             }
             ctx.fillText(name, w/2, h/2 - 40);
@@ -5557,31 +6043,82 @@ for(const [id, data] of Object.entries(STAR_DB)) {
             // --- 2. キャッチコピー (Catchphrase) の描画 ---
             if (catchphrase) {
                 let subSize = 60; 
-                ctx.font = `${subSize}px 'Zen Maru Gothic', sans-serif`;
+                ctx.font = subSize + 'px "Zen Maru Gothic", sans-serif';
                 ctx.fillStyle = "#ffd700"; // サブタイトルは金色
 
                 let subMetrics = ctx.measureText(catchphrase);
                 while (subMetrics.width > 900 && subSize > 30) {
                     subSize -= 3;
-                    ctx.font = `${subSize}px 'Zen Maru Gothic', sans-serif`;
+                    ctx.font = subSize + 'px "Zen Maru Gothic", sans-serif';
                     subMetrics = ctx.measureText(catchphrase);
                 }
                 ctx.fillText(catchphrase, w/2, h/2 + 60);
             }
 
             const tex = new THREE.CanvasTexture(cvs);
-            // textureの更新頻度を下げるおまじない
             tex.needsUpdate = true;
+            return tex;
+        }
 
-            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.9,depthWrite: false,depthTest: true });
+        function createTextSprite(name, catchphrase, colorHex) {
+            const tex = createTextTexture(name, catchphrase, colorHex);
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.9, depthWrite: false, depthTest: true });
             const sp = new THREE.Sprite(mat);
             
             // 3D空間でのサイズ設定
             sp.scale.set(100, 50, 1);
+            sp.userData.labelKey = name + '|' + (catchphrase || '') + '|' + (colorHex || '');
             
             return sp;
         }
 
+        // 月の右側に小さく寄り添う月齢専用ラベル
+        function createMoonAgeTexture(ageText) {
+            const w = 512;
+            const h = 128;
+            const cvs = document.createElement('canvas');
+            cvs.width = w;
+            cvs.height = h;
+            const ctx = cvs.getContext('2d');
+
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            ctx.font = 'bold 40px "Zen Maru Gothic", sans-serif';
+            ctx.fillStyle = "#ffe89e";
+            // 左端(x=0)が月の中心に一致するため、月本体＋少しの隙間分(82px)を空けて描画
+            ctx.fillText(ageText, 82, h / 2);
+
+            const tex = new THREE.CanvasTexture(cvs);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function createMoonAgeSprite(ageText) {
+            const tex = createMoonAgeTexture(ageText);
+            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.9, depthWrite: false, depthTest: true });
+            const sp = new THREE.Sprite(mat);
+            // 左端中央をアンカーにすることで、端末の傾きに関わらず常に月の右側へ固定表示
+            sp.center.set(0, 0.5);
+            sp.scale.set(96, 24, 1);
+            sp.userData.labelKey = ageText;
+            return sp;
+        }
+
+        function updateMoonAgeLabel() {
+            if (!moonAgeSprite) return;
+            const show = Boolean(state.filter.planet && state.labels !== 'none');
+            moonAgeSprite.visible = show;
+            if (!show) return;
+
+            const ageText = '月齢 ' + getMoonAge(state.simulatedDate).toFixed(1);
+            if (moonAgeSprite.userData.labelKey !== ageText) {
+                const newTex = createMoonAgeTexture(ageText);
+                if (moonAgeSprite.material.map) moonAgeSprite.material.map.dispose();
+                moonAgeSprite.material.map = newTex;
+                moonAgeSprite.material.needsUpdate = true;
+                moonAgeSprite.userData.labelKey = ageText;
+            }
+        }
 
         function getStarPos(ra, dec) {
             const r = CONFIG.starDistance;
@@ -5613,9 +6150,11 @@ for(const [id, data] of Object.entries(STAR_DB)) {
         }
 
         function handleOrientation(e) {
-            let alpha = (e.alpha !== undefined) ? e.alpha : 0;
-            let beta = (e.beta !== undefined) ? e.beta : 0;
-            let gamma = (e.gamma !== undefined) ? e.gamma : 0;
+            if (!e) return;
+            if (e.alpha == null && e.beta == null && e.gamma == null) return;
+            let alpha = (e.alpha != null) ? e.alpha : state.raw.alpha;
+            let beta = (e.beta != null) ? e.beta : state.raw.beta;
+            let gamma = (e.gamma != null) ? e.gamma : state.raw.gamma;
             const finalAlpha = alpha + state.alphaOffset + state.manualOffset;
             const q = new THREE.Quaternion();
             const eu = new THREE.Euler(beta*Math.PI/180, finalAlpha*Math.PI/180, -gamma*Math.PI/180, 'YXZ');
@@ -5645,51 +6184,60 @@ for(const [id, data] of Object.entries(STAR_DB)) {
                 camera.quaternion.slerp(state.targetQuaternion, 0.15);
             }
 
-            // ★修正: 上品で穏やかなまたたき (Gentle Twinkle)
-const time = Date.now() * 0.001; 
-twinklingStars.forEach(star => {
-    const ud = star.userData;
-    
-    const slowSpeed = ud.speed * 0.3;
+            // ★上品で自然なまたたき (2周期重ね合わせ)
+            const time = Date.now() * 0.001; 
+            twinklingStars.forEach(star => {
+                const ud = star.userData;
+                const slowSpeed = ud.speed * 0.32;
+                const wave1 = Math.sin(time * slowSpeed + ud.phase);
+                const wave2 = Math.sin(time * slowSpeed * 2.3 + ud.phase * 1.7);
+                const flicker = 0.84 + 0.11 * wave1 + 0.05 * wave2;
 
-    // 揺らぎの係数 (0.7 ～ 1.0)
-    const flicker = 0.85 + 0.15 * Math.sin(time * slowSpeed + ud.phase);
+                const currentSize = ud.baseSize * flicker;
+                star.scale.set(currentSize, currentSize, 1);
+                star.material.opacity = Math.min(1.0, 0.72 + 0.28 * ((flicker - 0.68) / 0.32));
+            });
 
-    // ★修正: 「基準サイズ」に「揺らぎ」を掛け算する！
-    const currentSize = ud.baseSize * flicker;
-    star.scale.set(currentSize, currentSize, 1);
-    
-    // 透明度の揺らぎ
-    star.material.opacity = flicker; // (0.7~1.0の範囲で明滅)
-});
-
-
-
-            // TimeLapse Logic
+            // TimeLapse Logic (端末のリフレッシュレートに依存しない一定速度: 1秒 = 1時間)
+            const nowMs = performance.now();
+            const dtSec = state.lastFrameTime ? Math.min(0.1, (nowMs - state.lastFrameTime) / 1000) : (1 / 60);
+            state.lastFrameTime = nowMs;
             if(state.isTimeLapse) {
-                state.simulatedDate = new Date(state.simulatedDate.getTime() + 60000); 
+                state.simulatedDate = new Date(state.simulatedDate.getTime() + dtSec * 3600000); 
                 updateCelestialRotation(state.simulatedDate);
                 
                 state.frameCounter++;
                 if(state.frameCounter % 3 === 0) {
                     updatePlanets(state.simulatedDate);
                     const d = state.simulatedDate;
-                    document.getElementById('clock-date').innerText = `${d.getMonth()+1}/${d.getDate()}`;
-                    document.getElementById('clock-time').innerText = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+                    document.getElementById('clock-date').innerText = (d.getMonth() + 1) + '/' + d.getDate();
+                    document.getElementById('clock-time').innerText = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
                 }
             }
 
+            // 背景の星々（4レイヤー個別の穏やかな瞬き）
             if (stardustGroup && stardustGroup.children.length > 0) {
-                if (Math.random() > 0.5) stardustGroup.children[0].material.opacity = 0.6 + Math.random() * 0.4;
+                for (let i = 0; i < stardustGroup.children.length; i++) {
+                    const layer = stardustGroup.children[i];
+                    const ud = layer.userData;
+                    if (ud && layer.material) {
+                        const twinkle = 0.82 + 0.18 * Math.sin(time * ud.speed + ud.phase);
+                        layer.material.opacity = ud.baseOpacity * twinkle;
+                    }
+                }
             }
 
             createShootingStar();
             shootingStars = shootingStars.filter(s => s.update());
 
-            // Nav Logic
+            // Nav Logic & 画面外誘導矢印
+            const navArrow = document.getElementById('nav-arrow');
+            const navPointer = document.getElementById('nav-arrow-pointer');
+            const navLabel = document.getElementById('nav-arrow-label');
+
             if (state.activeConstellation) {
                 const data = CONSTELLATION_DB[state.activeConstellation];
-                const targetKey = data.navTarget || (data.lines[0] ? data.lines[0][0] : null);
+                const targetKey = data ? (data.navTarget || (data.lines && data.lines[0] ? data.lines[0][0] : null)) : null;
                 
                 if (cstLines[state.activeConstellation]) {
                     const line = cstLines[state.activeConstellation];
@@ -5701,7 +6249,7 @@ twinklingStars.forEach(star => {
 
                 if (targetKey) {
                     let pos;
-                    if (PLANET_DB[targetKey]) {
+                    if (PLANET_DB[targetKey] && planetMeshes[targetKey]) {
                         pos = planetMeshes[targetKey].position;
                     } else if (STAR_DB[targetKey]) {
                         const s = STAR_DB[targetKey];
@@ -5716,10 +6264,54 @@ twinklingStars.forEach(star => {
                             const s = 1 + 0.3 * Math.sin(Date.now() * 0.01);
                             navMarker.scale.set(s,s,s);
                         }
+
+                        if (navArrow && navPointer && navLabel && celestialGroup) {
+                            if (state.isCapturing) {
+                                navArrow.style.display = 'none';
+                            } else {
+                                celestialGroup.updateMatrixWorld();
+                                camera.updateMatrixWorld();
+                                const worldPos = pos.clone().applyMatrix4(celestialGroup.matrixWorld);
+                                const camSpacePos = worldPos.clone().applyMatrix4(camera.matrixWorldInverse);
+                                const ndc = worldPos.clone().project(camera);
+                                const inFront = camSpacePos.z < 0;
+                                const inView = inFront && Math.abs(ndc.x) <= 0.94 && Math.abs(ndc.y) <= 0.94;
+
+                                if (inView) {
+                                    navArrow.style.display = 'none';
+                                } else {
+                                    const dirNorm = camSpacePos.clone().normalize();
+                                    const cosAngle = Math.max(-1, Math.min(1, -dirNorm.z));
+                                    const degDist = Math.round(Math.acos(cosAngle) * (180 / Math.PI));
+
+                                    let sx = camSpacePos.x;
+                                    let sy = -camSpacePos.y;
+                                    if (Math.abs(sx) < 1e-5 && Math.abs(sy) < 1e-5) {
+                                        sx = 0;
+                                        sy = -1;
+                                    }
+                                    const angleRad = Math.atan2(sy, sx);
+                                    const angleDeg = angleRad * (180 / Math.PI) + 90;
+                                    const orbitR = Math.min(170, Math.min(window.innerWidth, window.innerHeight) * 0.28);
+                                    const offsetX = Math.cos(angleRad) * orbitR;
+                                    const offsetY = Math.sin(angleRad) * orbitR;
+
+                                    navArrow.style.display = 'flex';
+                                    navArrow.style.transform = 'translate(calc(-50% + ' + offsetX.toFixed(1) + 'px), calc(-50% + ' + offsetY.toFixed(1) + 'px))';
+                                    navPointer.style.transform = 'rotate(' + angleDeg.toFixed(1) + 'deg)';
+                                    navLabel.innerText = data.jpName + ' ' + degDist + '°';
+                                }
+                            }
+                        }
+                    } else if (navArrow) {
+                        navArrow.style.display = 'none';
                     }
+                } else if (navArrow) {
+                    navArrow.style.display = 'none';
                 }
             } else {
                 if(navMarker) navMarker.visible = false;
+                if(navArrow) navArrow.style.display = 'none';
             }
 
             renderer.render(scene, camera);
@@ -5745,7 +6337,7 @@ twinklingStars.forEach(star => {
             });
         }
 
-  function updateVisuals() {
+        function updateVisuals() {
             // Update Constellations and Planets Labels
             for(const [key, line] of Object.entries(cstLines)) {
                 const data = CONSTELLATION_DB[key] || PLANET_DB[key]; 
@@ -5754,18 +6346,23 @@ twinklingStars.forEach(star => {
                 const rank = data.rank || "normal";
                 let visible = false;
                 
-                // 1. 基本フィルター判定
-                if (state.filter[rank]) visible = true;
-                
-                // 2. 特例判定 (isSpecialかつobjectフィルターONなら表示)
-                if (data.isSpecial) {
-                    if(state.filter.object) visible = true;
-                    else if(rank === 'object') visible = false; // rankがobjectなら強制OFF
-                }
+                if (key === 'milky_way') {
+                    // 天の川ラベルは「🌌 天の川」フィルターに連動
+                    visible = Boolean(state.filter.milkyway);
+                } else {
+                    // 1. 基本フィルター判定
+                    if (state.filter[rank]) visible = true;
+                    
+                    // 2. 特例判定 (isSpecialかつobjectフィルターONなら表示)
+                    if (data.isSpecial) {
+                        if(state.filter.object) visible = true;
+                        else if(rank === 'object') visible = false; // rankがobjectなら強制OFF
+                    }
 
-                // 3. objectランクの強制同期 (重要: ここでカノープス等を消す)
-                if (rank === 'object' && !state.filter.object) {
-                    visible = false;
+                    // 3. objectランクの強制同期 (重要: ここでカノープス等を消す)
+                    if (rank === 'object' && !state.filter.object) {
+                        visible = false;
+                    }
                 }
 
                 // 線の表示更新
@@ -5794,15 +6391,21 @@ twinklingStars.forEach(star => {
                                else if(Math.abs(age-7.4) < 1) displaySub = "上弦の月";
                                else if(Math.abs(age-14.8) < 1.5) displaySub = "満月 - 満ちる光";
                                else if(Math.abs(age-22.1) < 1) displaySub = "下弦の月";
-                               else displaySub = `月齢 ${age.toFixed(1)}`;
+                               else displaySub = (age < 14.8) ? "満ちゆく月" : "欠けゆく月";
                            }
                         }
 
-                        // テキスト内容が変わった場合のみ更新（負荷軽減）
-                        // ※今回は厳密な比較は省略し、常に更新する（確実性重視）
-                        const newSp = createTextSprite(displayName, displaySub, PLANET_DB[key] ? PLANET_DB[key].color : null);
-                        sprite.material.map.dispose(); // メモリリーク防止
-                        sprite.material.map = newSp.material.map;
+                        const colorHex = PLANET_DB[key] ? PLANET_DB[key].color : null;
+                        const nextKey = displayName + '|' + (displaySub || '') + '|' + (colorHex || '');
+
+                        // テキスト内容が変わった場合のみ更新（毎秒リーク防止）
+                        if (sprite.userData.labelKey !== nextKey) {
+                            const newTex = createTextTexture(displayName, displaySub, colorHex);
+                            if (sprite.material.map) sprite.material.map.dispose();
+                            sprite.material.map = newTex;
+                            sprite.material.needsUpdate = true;
+                            sprite.userData.labelKey = nextKey;
+                        }
                     }
                 }
             }
@@ -5811,12 +6414,14 @@ twinklingStars.forEach(star => {
             if (milkyWayGroup) milkyWayGroup.visible = state.filter.milkyway;
             if (stardustGroup) stardustGroup.visible = state.filter.stardust;
             if (planetGroup) planetGroup.visible = state.filter.planet;
+            updateMoonAgeLabel();
         }
 
 
         function renderEncyclopedia(category) {
             const list = document.getElementById('encyclopedia-list');
             list.innerHTML = '';
+            list.scrollTop = 0;
             
             for(const [key, data] of Object.entries(CONSTELLATION_DB)) {
                 // もしランクが一致するか、または「タブがminorで、中身がobject」なら表示
@@ -5824,13 +6429,11 @@ if (data.rank === category || (category === 'minor' && data.rank === 'object')) 
 
                     const card = document.createElement('div');
                     card.className = 'constellation-card';
-                    card.innerHTML = `
-                        <div class="card-info">
-                            <h4><span class="tag">${data.rank.toUpperCase()}</span>${data.jpName}</h4>
-                            <p>${data.catch || ''}</p>
-                        </div>
-                        <button class="btn-rect" onclick="openGuide('${key}')" style="background:var(--accent-color); color:#000; border:none; padding:8px 12px; font-size:0.8rem;">解説</button>
-                    `;
+                    card.innerHTML = '<div class="card-info">' +
+                        '<h4><span class="tag">' + data.rank.toUpperCase() + '</span>' + data.jpName + '</h4>' +
+                        '<p>' + (data.catch || '') + '</p>' +
+                        '</div>' +
+                        '<button class="btn-rect" onclick="openGuide(\'' + key + '\')" style="background:var(--accent-color); color:#000; border:none; padding:8px 12px; font-size:0.8rem;">解説</button>';
                     list.appendChild(card);
                 }
             }
@@ -5849,7 +6452,12 @@ if (data.rank === category || (category === 'minor' && data.rank === 'object')) 
                     offsetPos.y += 15;
                     cstLabels[key].position.copy(offsetPos);
                 }
+
+                if (key === 'moon' && moonAgeSprite) {
+                    moonAgeSprite.position.copy(starPos.clone().normalize().multiplyScalar(CONFIG.starDistance * 0.98));
+                }
             }
+            updateMoonAgeLabel();
             if(!state.isTimeLapse) updateVisuals(); 
         }
 
@@ -5857,8 +6465,9 @@ if (data.rank === category || (category === 'minor' && data.rank === 'object')) 
             const knownNewMoon = new Date("2024-01-11T20:57:00+09:00");
             const diffTime = date - knownNewMoon;
             const diffDays = diffTime / (1000 * 60 * 60 * 24); 
-            let age = diffDays % 29.53;
-            if (age < 0) age += 29.53;
+            const synodicMonth = 29.530588853;
+            let age = diffDays % synodicMonth;
+            if (age < 0) age += synodicMonth;
             return age;
         }
 
@@ -5874,13 +6483,18 @@ if (data.rank === category || (category === 'minor' && data.rank === 'object')) 
             let sub = data.catch || "";
             if(cstId === 'moon') {
                 const age = getMoonAge(state.simulatedDate);
-                sub += ` (月齢: ${age.toFixed(1)})`;
+                sub += ' (月齢: ' + age.toFixed(1) + ')';
             }
             document.getElementById('guide-subtitle').innerText = sub;
+
+            // ナビ対象がない天体（地球など）ではナビボタンを隠す
+            const hasNavTarget = Boolean(data.navTarget || (data.lines && data.lines.length > 0));
+            const navBtn = document.getElementById('btn-nav-start');
+            if (navBtn) navBtn.style.display = hasNavTarget ? 'block' : 'none';
             
             switchGuideTab('science'); 
             
-     // 設定画面は開いたままにする（背景に残る） // document.getElementById('settings-modal').classList.remove('active'); 
+            // 設定画面は開いたままにする（背景に残る）
             document.getElementById('guide-modal').classList.add('active');
         };
 
@@ -5892,7 +6506,9 @@ if (data.rank === category || (category === 'minor' && data.rank === 'object')) 
             
             const data = CONSTELLATION_DB[currentGuideId];
             const content = data.info[tabName] || "データがありません";
-            document.getElementById('guide-content').innerText = content;
+            const guideContent = document.getElementById('guide-content');
+            guideContent.innerText = content;
+            guideContent.scrollTop = 0;
         };
 function closeGuide() {
     // 解説モーダルだけを閉じる
@@ -5900,53 +6516,72 @@ function closeGuide() {
     document.getElementById('guide-modal').classList.remove('active');
 }
 
+function restoreConstellationColors() {
+    for (const k in cstLines) {
+        const data = CONSTELLATION_DB[k];
+        if (data && cstLines[k].material && cstLines[k].material.color) {
+            if (ZODIAC_LIST.includes(k)) {
+                cstLines[k].material.color.setHex(0x00ff77);
+                cstLines[k].material.opacity = 0.5;
+            } else {
+                const isSpecial = data.isSpecial || data.rank === 'object';
+                cstLines[k].material.color.setHex(isSpecial ? 0x8888ff : 0x555555);
+                cstLines[k].material.opacity = isSpecial ? 0.8 : 0.7;
+            }
+        }
+    }
+}
+
 function startNavigation() {
     if(!currentGuideId) return;
+    const data = CONSTELLATION_DB[currentGuideId];
+    if (!data || (!data.navTarget && (!data.lines || data.lines.length === 0))) {
+        showToast("この天体はナビゲーション対象外です");
+        return;
+    }
+
+    // 非表示カテゴリの天体が選ばれた場合は自動で表示ONに同期
+    const targetRank = data.rank || "normal";
+    if (state.filter[targetRank] === false) {
+        state.filter[targetRank] = true;
+        const chip = document.querySelector('.filter-chip[data-val="' + targetRank + '"]');
+        if (chip) chip.classList.add('selected');
+    }
+    if (currentGuideId === 'milky_way' && state.filter.milkyway === false) {
+        state.filter.milkyway = true;
+        const mwChip = document.querySelector('.filter-chip[data-val="milkyway"]');
+        if (mwChip) mwChip.classList.add('selected');
+    }
+
     state.activeConstellation = currentGuideId;
+    restoreConstellationColors();
+    updateVisuals();
     
     closeGuide(); // 解説を閉じる
     document.getElementById('settings-modal').classList.remove('active'); // ★ 設定も閉じる！
     
-    showToast(`★ ${CONSTELLATION_DB[currentGuideId].jpName} ナビゲーション開始`);
-            document.getElementById('btn-stop-nav').style.display = 'block';
+    showToast('★ ' + data.jpName + ' ナビゲーション開始');
+    document.getElementById('btn-stop-nav').style.display = 'block';
 
-            for(const k in cstLines) {
-                if(k !== currentGuideId && cstLines[k].material && cstLines[k].material.color) {
-                    cstLines[k].material.color.setHex(0x555555);
-                    cstLines[k].material.opacity = 0.3;
-                }
-            }
-        }
-
-
-
-        function stopNavigation() {
-            state.activeConstellation = null;
-            document.getElementById('btn-stop-nav').style.display = 'none';
-            if(navMarker) navMarker.visible = false;
-    showToast("ナビゲーションを終了しました");
-    
-    updateVisuals();
     for(const k in cstLines) {
-         const data = CONSTELLATION_DB[k];
-         if(data && cstLines[k].material && cstLines[k].material.color) {
-             
-             // ★ここを変更: 色を戻すロジック
-             if (ZODIAC_LIST.includes(k)) {
-                 // 12星座なら緑に戻す
-                 cstLines[k].material.color.setHex(0x00ff77);
-                 cstLines[k].material.opacity = 0.5;
-             } else {
-                 // それ以外
-                 const isSpecial = data.isSpecial || data.rank === 'object';
-                 cstLines[k].material.color.setHex(isSpecial ? 0x8888ff : 0x555555);
-                 cstLines[k].material.opacity = isSpecial ? 0.8 : 0.7;
-             }
-         }
+        if(k !== currentGuideId && cstLines[k].material && cstLines[k].material.color) {
+            cstLines[k].material.color.setHex(0x555555);
+            cstLines[k].material.opacity = 0.3;
+        }
     }
 }
 
-
+function stopNavigation() {
+    state.activeConstellation = null;
+    document.getElementById('btn-stop-nav').style.display = 'none';
+    if(navMarker) navMarker.visible = false;
+    const navArrow = document.getElementById('nav-arrow');
+    if(navArrow) navArrow.style.display = 'none';
+    showToast("ナビゲーションを終了しました");
+    
+    updateVisuals();
+    restoreConstellationColors();
+}
 
         // --- Utils ---
         function showToast(msg) {
@@ -5971,8 +6606,15 @@ function startNavigation() {
         // Dev Mode Controls
         function setupDevControls() {
             let drag=false, lx=0, ly=0;
+            const isUiElement = (target) => {
+                if (!target) return true;
+                return target.tagName === 'BUTTON' ||
+                       target.tagName === 'INPUT' ||
+                       Boolean(target.closest('.modal-overlay, .modal-sheet, .glass-panel, #time-controls, #btn-stop-nav, #clock-panel, #start-screen'));
+            };
+
             document.addEventListener('mousedown', e => {
-                if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.closest('.modal-sheet')) return;
+                if(isUiElement(e.target)) return;
                 drag=true; lx=e.clientX; ly=e.clientY;
                 document.getElementById('canvas-container').style.cursor = 'grabbing';
             });
@@ -5990,8 +6632,11 @@ function startNavigation() {
             });
 	// --- ★ 追加: タッチ操作 (Chromebook/PCタッチパネル用) ---
             document.addEventListener('touchstart', e => {
-                // ボタンや入力欄を触ったときは反応させない
-                if(e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.closest('.modal-sheet')) return;
+                // 2本指ピンチズームやUI操作時はドラッグしない
+                if(e.touches.length !== 1 || isUiElement(e.target)) {
+                    drag = false;
+                    return;
+                }
                 
                 drag = true; 
                 lx = e.touches[0].clientX; 
@@ -6004,6 +6649,10 @@ function startNavigation() {
 
             document.addEventListener('touchmove', e => {
                 if(drag) {
+                    if (e.touches.length !== 1) {
+                        drag = false;
+                        return;
+                    }
                     e.preventDefault(); // 画面スクロール（ページ全体の移動）を防ぐ
                     
                     // マウス操作と同じ計算式を、指の座標(touches[0])で実行
@@ -6038,7 +6687,7 @@ function requestGPS() {
     }
 
     // 取得中の表示に変更
-    btn.innerHTML = `📡 測位中...<br><span style="font-size:9px; color:#aaa;">Please wait</span>`;
+    btn.innerHTML = '📡 測位中...<br><span style="font-size:9px; color:#aaa;">Please wait</span>';
     btn.style.borderColor = "#ffd700"; // 黄色枠に
 
     navigator.geolocation.getCurrentPosition(
@@ -6050,25 +6699,24 @@ function requestGPS() {
             CONFIG.userLat = lat;
             CONFIG.userLon = lon;
 
-            // 星空の傾き（北極星の高さ）を現在地に合わせる
+            // 星空の傾き（北極星の高さ）と経度差を現在地に合わせる
             if(celestialGroup) {
                 const latRad = lat * (Math.PI / 180);
                 celestialGroup.rotation.x = -(Math.PI / 2 - latRad);
+                updateCelestialRotation(state.simulatedDate);
             }
 
             // ボタン表示を更新
-            btn.innerHTML = `📍 現在地<br><span style="font-size:9px; color:#0f0;">${lat.toFixed(4)}°, ${lon.toFixed(4)}°</span>`;
-            btn.style.borderColor = "#0f0"; // 緑枠に
-            btn.style.background = "rgba(0, 50, 0, 0.5)";
+            updateGPSDisplay(lat, lon);
             
             showToast("GPS座標を更新しました！");
         },
         (err) => {
             // 失敗したら元に戻す
-            btn.innerHTML = `⚠️ 取得失敗<br><span style="font-size:9px; color:#f88;">権限を確認してください</span>`;
+            btn.innerHTML = '⚠️ 取得失敗<br><span style="font-size:9px; color:#f88;">権限を確認してください</span>';
             btn.style.borderColor = "red";
-            console.error(err);
-            showToast("GPS取得エラー: " + err.message);
+            console.warn("GPS取得失敗:", err && err.message ? err.message : err);
+            showToast("GPS取得エラー: " + (err && err.message ? err.message : "位置情報を取得できませんでした"));
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
@@ -6078,3 +6726,4 @@ function requestGPS() {
     </script>
 </body>
 </html>
+
