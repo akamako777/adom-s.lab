@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OCR Scan & Motion Capture</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -19,7 +19,15 @@
             overscroll-behavior-y: none;
             -webkit-user-select: none;
             user-select: none;
-            touch-action: pan-y;
+            touch-action: manipulation;
+        }
+        @supports (height: 100dvh) {
+            body {
+                height: 100dvh !important;
+            }
+        }
+        #gallery-container {
+            touch-action: pan-x;
         }
         
         /* ギャラリー用カスタムスクロールバー (スタイリッシュな細身デザイン) */
@@ -69,91 +77,94 @@
 </head>
 <body class="bg-gray-950 text-white h-screen w-full flex flex-col overflow-hidden font-sans">
 
-    <!-- アプリケーションヘッダー -->
-    <header class="bg-gray-900 px-4 py-3 flex justify-between items-center z-20 shadow-md">
-        <h1 class="text-lg font-bold tracking-wider text-blue-400">SCAN & MOTION</h1>
-        <div class="flex items-center space-x-3">
-            <span id="counter-badge" class="text-sm font-mono bg-gray-800 px-2 py-1 rounded-md text-gray-300">
+    <!-- アプリケーションヘッダー（PC幅ではモードタブを中央統合、スマホ幅では2段表示） -->
+    <header class="bg-gray-900 px-3 sm:px-4 py-2 flex flex-wrap md:flex-nowrap justify-between items-center gap-x-2 gap-y-2 border-b border-gray-800 z-20 shadow-md shrink-0">
+        <h1 class="order-1 text-base sm:text-lg font-bold tracking-wider text-blue-400 whitespace-nowrap truncate">SCAN & MOTION</h1>
+
+        <!-- モード切り替えタブ -->
+        <div class="order-3 w-full flex justify-center pt-1.5 border-t border-gray-800/80 md:order-2 md:w-auto md:pt-0 md:border-t-0">
+            <div class="flex space-x-1 bg-gray-800 p-1 rounded-lg">
+                <button id="tab-document" class="mode-tab active px-4 py-1.5 rounded-md text-sm font-bold text-white bg-gray-700 shadow transition-all">📄 ドキュメント</button>
+                <button id="tab-motion" class="mode-tab px-4 py-1.5 rounded-md text-sm font-bold text-gray-400 hover:text-white transition-all">🎬 モーション</button>
+            </div>
+        </div>
+
+        <div class="order-2 md:order-3 flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+            <span id="counter-badge" class="text-sm font-mono bg-gray-800 px-2 py-1 rounded-md text-gray-300 whitespace-nowrap">
                 0%
             </span>
-            <button id="btn-clear-all" class="text-gray-400 hover:text-red-500 transition-colors p-1" title="全削除" disabled>
+            <button id="btn-clear-all" class="text-gray-400 hover:text-red-500 transition-colors p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center" title="全削除" aria-label="全削除" disabled>
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
             </button>
-            <button id="btn-export-pdf" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <button id="btn-export-pdf" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 min-h-[44px] rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
                 PDF生成
             </button>
-            <button id="btn-open-video-modal" class="hidden bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <button id="btn-open-video-modal" class="hidden bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 min-h-[44px] rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap">
                 動画出力
             </button>
         </div>
     </header>
 
-    <!-- モード切り替えタブ -->
-    <div class="bg-gray-900 w-full flex justify-center pb-2 border-b border-gray-800 z-20">
-        <div class="flex space-x-1 bg-gray-800 p-1 rounded-lg">
-            <button id="tab-document" class="mode-tab active px-4 py-1.5 rounded-md text-sm font-bold text-white bg-gray-700 shadow transition-all">📄 ドキュメント</button>
-            <button id="tab-motion" class="mode-tab px-4 py-1.5 rounded-md text-sm font-bold text-gray-400 hover:text-white transition-all">🎬 モーション</button>
-        </div>
-    </div>
+    <!-- メイン：カメラビュー＆独立コントロールパネル（ガイド枠への被りを防止） -->
+    <main class="flex-1 min-h-0 relative bg-black overflow-hidden flex flex-col md:flex-row">
+        <!-- 純粋なファインダー領域 -->
+        <div class="flex-1 min-h-0 min-w-0 relative bg-black overflow-hidden" id="camera-container">
+            <!-- カメラ映像 -->
+            <video id="camera-stream" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline muted></video>
+            
+            <!-- オニオンスキン (透かしレイヤー) -->
+            <img id="onion-skin-view" src="" class="absolute inset-0 w-full h-full object-cover pointer-events-none hidden onion-skin-active" alt="Onion Skin">
 
-    <!-- メイン：カメラビュー -->
-    <main class="flex-1 relative bg-black overflow-hidden flex flex-col" id="camera-container">
-        <!-- カメラ映像 -->
-        <video id="camera-stream" class="absolute inset-0 w-full h-full object-cover" autoplay playsinline muted></video>
-        
-        <!-- オニオンスキン (透かしレイヤー) -->
-        <img id="onion-skin-view" src="" class="absolute inset-0 w-full h-full object-cover pointer-events-none hidden onion-skin-active" alt="Onion Skin">
+            <!-- A4ガイドライン（枠の外側を暗くする処理含む） -->
+            <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden" id="guideline-container">
+                <div id="a4-guideline" class="relative rounded-sm"></div>
+            </div>
 
-        <!-- A4ガイドライン（枠の外側を暗くする処理含む） -->
-        <div class="absolute inset-0 pointer-events-none flex items-center justify-center overflow-hidden" id="guideline-container">
-            <div id="a4-guideline" class="relative rounded-sm"></div>
+            <!-- シャッターフラッシュ用オーバーレイ -->
+            <div id="flash-overlay" class="absolute inset-0 pointer-events-none opacity-0 z-10"></div>
         </div>
 
-        <!-- シャッターフラッシュ用オーバーレイ -->
-        <div id="flash-overlay" class="absolute inset-0 pointer-events-none opacity-0 z-10"></div>
-
-        <!-- ドラッグ＆ドロップ オーバーレイ (追加) -->
+        <!-- ドラッグ＆ドロップ オーバーレイ -->
         <div id="drop-overlay" class="absolute inset-0 bg-blue-500/80 z-[40] hidden flex-col items-center justify-center backdrop-blur-sm transition-opacity border-4 border-dashed border-white m-4 rounded-xl pointer-events-none">
             <svg class="w-20 h-20 text-white mb-4 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
             <p class="text-white text-2xl font-bold tracking-wider text-center">ここにファイルをドロップ</p>
             <p class="text-gray-200 mt-2">画像・PDF対応</p>
         </div>
 
-        <!-- コントロール領域 -->
-        <div class="absolute bottom-0 w-full p-4 bg-gradient-to-t from-gray-950 via-gray-900/80 to-transparent z-20 flex flex-col items-center pb-6">
+        <!-- コントロール領域（スマホ：カメラ直下の独立操作バー / PC：右サイドドック） -->
+        <aside id="capture-controls" class="bg-gray-950 border-t md:border-t-0 md:border-l border-gray-800 shrink-0 z-20 flex flex-col items-center justify-center px-4 py-2.5 md:py-5 md:px-3 md:w-36 lg:w-44 gap-2.5 md:gap-6">
             
             <!-- ドキュメント用 フィルター選択 -->
-            <div id="capture-filters" class="flex space-x-4 mb-6 bg-gray-800/80 backdrop-blur rounded-full p-1 border border-gray-700">
-                <button class="filter-btn active bg-gray-700 text-white text-xs px-4 py-1.5 rounded-full transition-colors" data-filter="normal">カラー</button>
-                <button class="filter-btn text-gray-400 text-xs px-4 py-1.5 rounded-full transition-colors" data-filter="grayscale">白黒(軽量)</button>
+            <div id="capture-filters" class="flex flex-row md:flex-col gap-1 md:w-full bg-gray-800/90 rounded-full md:rounded-xl p-1 border border-gray-700">
+                <button class="filter-btn active bg-gray-700 text-white text-xs px-4 py-1.5 md:px-2 md:py-2 rounded-full md:rounded-lg transition-colors whitespace-nowrap" data-filter="normal">カラー</button>
+                <button class="filter-btn text-gray-400 text-xs px-4 py-1.5 md:px-2 md:py-2 rounded-full md:rounded-lg transition-colors whitespace-nowrap" data-filter="grayscale">白黒(軽量)</button>
             </div>
 
-            <!-- シャッターボタン & カメラ切り替えボタン領域 (修正箇所: absolute廃止, z-10, shrink-0付与) -->
-            <div class="w-full flex justify-center items-center space-x-8 sm:space-x-12 max-w-md">
+            <!-- シャッターボタン & カメラ切り替えボタン領域 -->
+            <div class="w-full flex flex-row md:flex-col justify-center items-center gap-8 sm:gap-12 md:gap-5 max-w-md">
                 <!-- インポートボタン -->
-                <button id="btn-import" class="w-12 h-12 rounded-full bg-gray-800/80 text-white border border-gray-600 focus:outline-none active:scale-95 transition-transform flex items-center justify-center shadow-lg hover:bg-gray-700 z-10 shrink-0" title="ファイルから読み込み">
+                <button id="btn-import" class="w-12 h-12 rounded-full bg-gray-800/90 text-white border border-gray-600 focus:outline-none active:scale-95 transition-transform flex items-center justify-center shadow-lg hover:bg-gray-700 z-10 shrink-0" title="ファイルから読み込み" aria-label="ファイルから読み込み">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                 </button>
-                <input type="file" id="file-input" class="hidden" multiple accept="image/*,application/pdf">
+                <input type="file" id="file-input" class="hidden" multiple accept="image/*,application/pdf,.heic,.heif,.tif,.tiff">
 
                 <!-- シャッターボタン -->
-                <button id="btn-capture" class="w-16 h-16 rounded-full bg-white border-4 border-gray-400 focus:outline-none active:scale-95 transition-transform flex items-center justify-center relative z-10 shrink-0">
+                <button id="btn-capture" class="w-16 h-16 rounded-full bg-white border-4 border-gray-400 focus:outline-none active:scale-95 transition-transform flex items-center justify-center relative z-10 shrink-0 shadow-xl" title="撮影" aria-label="撮影">
                     <div class="w-12 h-12 rounded-full bg-white border border-gray-200 shadow-lg"></div>
                 </button>
                 
                 <!-- カメラ切り替えボタン -->
-                <button id="btn-switch-camera" class="w-12 h-12 rounded-full bg-gray-800/80 text-white border border-gray-600 focus:outline-none active:scale-95 transition-transform flex items-center justify-center shadow-lg hover:bg-gray-700 z-10 shrink-0">
+                <button id="btn-switch-camera" class="w-12 h-12 rounded-full bg-gray-800/90 text-white border border-gray-600 focus:outline-none active:scale-95 transition-transform flex items-center justify-center shadow-lg hover:bg-gray-700 z-10 shrink-0" title="カメラ切り替え" aria-label="カメラ切り替え">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                 </button>
             </div>
-        </div>
+        </aside>
     </main>
 
     <!-- 下部：サムネイルギャラリー -->
-    <!-- min-h を少し増やしてスクロールバーと干渉しないように調整 -->
-    <footer class="bg-gray-900 min-h-[170px] border-t border-gray-800 flex-shrink-0 flex flex-col justify-center px-2 z-20 overflow-hidden pb-1">
+    <footer class="bg-gray-900 min-h-[156px] md:min-h-[168px] border-t border-gray-800 flex-shrink-0 flex flex-col justify-center px-2 z-20 overflow-hidden">
         <!-- hide-scrollbar を custom-scrollbar に変更し、paddingを調整 -->
-        <div id="gallery-container" class="flex overflow-x-auto custom-scrollbar w-full pt-4 pb-2 px-2 items-center h-full">
+        <div id="gallery-container" class="flex overflow-x-auto custom-scrollbar w-full py-2 px-2 items-center h-full">
             <p id="empty-state" class="text-gray-500 text-sm w-full text-center">撮影された画像はありません</p>
             <!-- サムネイルとインサートバーがここに追加される -->
         </div>
@@ -162,14 +173,14 @@
     <!-- 動画プレビュー＆エクスポートモーダル -->
     <div id="video-export-modal" class="fixed inset-0 bg-black/95 z-50 hidden flex-col transition-opacity">
         <div class="flex justify-between items-center p-4 bg-gray-900 border-b border-gray-800 shrink-0">
-            <button id="btn-close-video-modal" class="text-gray-400 hover:text-white p-2">キャンセル</button>
+            <button id="btn-close-video-modal" class="text-gray-400 hover:text-white px-3 py-2 min-h-[44px] flex items-center">キャンセル</button>
             <h3 class="text-white font-bold tracking-widest text-sm hidden sm:block">MOTION CAPTURE</h3>
             <div class="flex space-x-2">
-                <button id="btn-start-export-video-download" class="bg-green-600 hover:bg-green-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-1 shadow-lg">
+                <button id="btn-start-export-video-download" class="bg-green-600 hover:bg-green-500 text-white px-3 py-1.5 min-w-[44px] min-h-[44px] rounded-lg text-sm font-semibold transition-colors flex items-center justify-center space-x-1 shadow-lg" title="動画を保存" aria-label="動画を保存">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                     <span class="hidden sm:inline">保存</span>
                 </button>
-                <button id="btn-start-export-video-share" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors flex items-center space-x-1 shadow-lg">
+                <button id="btn-start-export-video-share" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 min-w-[44px] min-h-[44px] rounded-lg text-sm font-semibold transition-colors flex items-center justify-center space-x-1 shadow-lg" title="動画を共有" aria-label="動画を共有">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
                     <span class="hidden sm:inline">共有</span>
                 </button>
@@ -203,11 +214,11 @@
     <!-- 画像拡大確認モーダル -->
     <div id="edit-modal" class="fixed inset-0 bg-black/95 z-50 hidden flex-col transition-opacity">
         <div class="flex justify-between items-center p-4 bg-gray-900">
-            <button id="btn-close-modal" class="text-white p-2"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+            <button id="btn-close-modal" class="text-white p-2 min-w-[44px] min-h-[44px] flex items-center justify-center" title="閉じる" aria-label="閉じる"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             <span class="text-white text-sm font-mono" id="modal-index-label">1 / 5</span>
             <div class="flex space-x-2">
-                <button id="btn-modal-rotate" class="text-blue-400 p-2 hover:bg-gray-800 rounded-full transition-colors" title="90度回転"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg></button>
-                <button id="btn-modal-delete" class="text-red-500 p-2 hover:bg-gray-800 rounded-full transition-colors" title="削除"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                <button id="btn-modal-rotate" class="text-blue-400 p-2 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-gray-800 rounded-full transition-colors" title="90度回転" aria-label="90度回転"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg></button>
+                <button id="btn-modal-delete" class="text-red-500 p-2 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-gray-800 rounded-full transition-colors" title="削除" aria-label="削除"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
             </div>
         </div>
         <div class="flex-1 flex items-center justify-center p-4 overflow-hidden relative">
@@ -229,7 +240,7 @@
     </div>
 
     <!-- トースト通知 -->
-    <div id="toast" class="fixed top-16 left-1/2 transform -translate-x-1/2 bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded-full shadow-xl z-50 transition-all duration-300 opacity-0 translate-y-[-20px] pointer-events-none flex items-center space-x-2">
+    <div id="toast" class="fixed top-16 left-1/2 transform -translate-x-1/2 bg-gray-800 border border-gray-700 text-white px-4 py-2 rounded-full shadow-xl z-[70] transition-all duration-300 opacity-0 translate-y-[-20px] pointer-events-none flex items-center space-x-2">
         <span id="toast-icon">ℹ️</span>
         <span id="toast-msg" class="text-sm">通知メッセージ</span>
     </div>
@@ -240,8 +251,8 @@
             <h3 class="text-lg font-bold text-white mb-2">すべての画像を削除</h3>
             <p class="text-gray-400 text-sm mb-6">撮影したすべての画像データが消去されます。<br>この操作は取り消せません。</p>
             <div class="flex space-x-3">
-                <button id="btn-confirm-cancel" class="flex-1 bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white py-2 rounded-lg font-semibold transition-colors">キャンセル</button>
-                <button id="btn-confirm-ok" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-2 rounded-lg font-semibold transition-colors">削除する</button>
+                <button id="btn-confirm-cancel" class="flex-1 bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white py-2 min-h-[44px] rounded-lg font-semibold transition-colors">キャンセル</button>
+                <button id="btn-confirm-ok" class="flex-1 bg-red-600 hover:bg-red-500 text-white py-2 min-h-[44px] rounded-lg font-semibold transition-colors">削除する</button>
             </div>
         </div>
     </div>
@@ -255,11 +266,11 @@
             <div class="mb-4 text-left">
                 <label class="block text-gray-400 text-xs font-bold mb-2 uppercase">ページの向き</label>
                 <div class="flex space-x-2">
-                    <button id="btn-pdf-portrait" class="flex-1 bg-blue-600 text-white py-2 rounded-lg font-semibold transition-colors flex items-center justify-center space-x-2 border-2 border-blue-400 shadow-inner">
+                    <button id="btn-pdf-portrait" class="flex-1 bg-blue-600 text-white py-2 min-h-[44px] rounded-lg font-semibold transition-colors flex items-center justify-center space-x-2 border-2 border-blue-400 shadow-inner">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                         <span>縦</span>
                     </button>
-                    <button id="btn-pdf-landscape" class="flex-1 bg-gray-800 text-gray-400 hover:bg-gray-700 py-2 rounded-lg font-semibold transition-colors flex items-center justify-center space-x-2 border-2 border-transparent">
+                    <button id="btn-pdf-landscape" class="flex-1 bg-gray-800 text-gray-400 hover:bg-gray-700 py-2 min-h-[44px] rounded-lg font-semibold transition-colors flex items-center justify-center space-x-2 border-2 border-transparent">
                         <svg class="w-5 h-5 transform -rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                         <span>横</span>
                     </button>
@@ -281,7 +292,7 @@
                 </div>
             </div>
             
-            <button id="btn-pdf-cancel" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white py-2 rounded-lg font-semibold transition-colors">キャンセル</button>
+            <button id="btn-pdf-cancel" class="w-full bg-gray-800 hover:bg-gray-700 border border-gray-600 text-white py-2 min-h-[44px] rounded-lg font-semibold transition-colors">キャンセル</button>
         </div>
     </div>
 
@@ -308,11 +319,14 @@
         let insertIndex = -1;
         let currentFacingMode = 'environment';
         let currentStream = null;
+        let isImporting = false;
+        let cameraRequestId = 0;
+        let isRotating = false;
 
         // PDF.js worker setup (Blob hack for CORS in iframe environments)
         if (window.pdfjsLib) {
             const workerUrl = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-            const workerBlob = new Blob([`importScripts("${workerUrl}");`], { type: 'text/javascript' });
+            const workerBlob = new Blob(['importScripts("' + workerUrl + '");'], { type: 'text/javascript' });
             pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(workerBlob);
         }
 
@@ -332,9 +346,14 @@
         // ==========================================
         const dbName = 'OCR_Scanner_DB';
         const storeName = 'images_store';
+        let dbPromise = null;
+        let isSavingDB = false;
+        let pendingSaveData = null;
+        let activeSavePromise = null;
         
         const initDB = () => {
-            return new Promise((resolve, reject) => {
+            if (dbPromise) return dbPromise;
+            dbPromise = new Promise((resolve, reject) => {
                 const request = indexedDB.open(dbName, 1);
                 request.onupgradeneeded = (e) => {
                     const db = e.target.result;
@@ -342,19 +361,62 @@
                         db.createObjectStore(storeName, { keyPath: 'id' });
                     }
                 };
-                request.onsuccess = () => resolve(request.result);
-                request.onerror = () => reject(new Error("DB Connection Error"));
+                request.onsuccess = () => {
+                    const db = request.result;
+                    db.onversionchange = () => {
+                        db.close();
+                        dbPromise = null;
+                    };
+                    db.onclose = () => {
+                        dbPromise = null;
+                    };
+                    resolve(db);
+                };
+                request.onerror = () => {
+                    dbPromise = null;
+                    reject(new Error("DB Connection Error"));
+                };
             });
+            return dbPromise;
         };
 
-        const saveToDB = async (imagesArray) => {
-            try {
-                const db = await initDB();
-                const tx = db.transaction(storeName, 'readwrite');
-                const store = tx.objectStore(storeName);
-                store.clear(); 
-                imagesArray.forEach(img => store.put(img));
-            } catch (e) { console.error("DB Save Error:", e); }
+        const saveToDB = (imagesArray) => {
+            pendingSaveData = imagesArray.map((img, idx) => ({
+                id: img.id,
+                dataUrl: img.dataUrl,
+                order: idx
+            }));
+            if (isSavingDB && activeSavePromise) {
+                return activeSavePromise;
+            }
+            isSavingDB = true;
+            activeSavePromise = (async () => {
+                try {
+                    while (pendingSaveData !== null) {
+                        const snapshot = pendingSaveData;
+                        pendingSaveData = null;
+                        const db = await initDB();
+                        await new Promise((resolve, reject) => {
+                            const tx = db.transaction(storeName, 'readwrite');
+                            const store = tx.objectStore(storeName);
+                            store.clear();
+                            snapshot.forEach(item => {
+                                store.put(item);
+                            });
+                            tx.oncomplete = () => resolve();
+                            tx.onerror = () => reject(tx.error || new Error("DB Transaction Error"));
+                            tx.onabort = () => reject(tx.error || new Error("DB Transaction Aborted"));
+                        });
+                    }
+                } catch (e) {
+                    console.error("DB Save Error:", e);
+                    showToast('ローカル保存に失敗しました（容量不足の可能性があります）。', 'error');
+                } finally {
+                    isSavingDB = false;
+                    activeSavePromise = null;
+                }
+            })();
+            return activeSavePromise;
         };
 
         const loadFromDB = async () => {
@@ -363,16 +425,41 @@
                 const tx = db.transaction(storeName, 'readonly');
                 const store = tx.objectStore(storeName);
                 const request = store.getAll();
-                return new Promise((resolve) => request.onsuccess = () => resolve(request.result || []));
-            } catch (e) { return []; }
+                const rawItems = await new Promise((resolve, reject) => {
+                    request.onsuccess = () => resolve(request.result || []);
+                    request.onerror = () => reject(request.error || new Error("DB Read Error"));
+                });
+                const items = rawItems.filter(item => item && typeof item.dataUrl === 'string' && item.dataUrl.indexOf('data:image/') === 0);
+                items.sort((a, b) => {
+                    const orderA = typeof a.order === 'number' ? a.order : Number.MAX_SAFE_INTEGER;
+                    const orderB = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER;
+                    if (orderA !== orderB) return orderA - orderB;
+                    return a.id - b.id;
+                });
+                return items;
+            } catch (e) {
+                console.error("DB Load Error:", e);
+                return [];
+            }
         };
 
         const clearDB = async () => {
             try {
+                pendingSaveData = null;
+                if (activeSavePromise) {
+                    await activeSavePromise;
+                }
                 const db = await initDB();
-                const tx = db.transaction(storeName, 'readwrite');
-                tx.objectStore(storeName).clear();
-            } catch (e) {}
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    tx.objectStore(storeName).clear();
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error || new Error("DB Clear Error"));
+                    tx.onabort = () => reject(tx.error || new Error("DB Clear Aborted"));
+                });
+            } catch (e) {
+                console.error("DB Clear Error:", e);
+            }
         };
 
         // ==========================================
@@ -399,12 +486,17 @@
             if ('wakeLock' in navigator) try { wakeLock = await navigator.wakeLock.request('screen'); } catch (err) {}
         };
         const releaseWakeLock = () => {
-            if (wakeLock !== null) { wakeLock.release(); wakeLock = null; }
+            if (wakeLock !== null) {
+                const lock = wakeLock;
+                wakeLock = null;
+                lock.release().catch(() => {});
+            }
         };
 
         const getStorageUsageMB = () => {
             let totalBytes = 0;
             capturedImages.forEach(img => {
+                if (!img || typeof img.dataUrl !== 'string') return;
                 const base64Length = img.dataUrl.length - (img.dataUrl.indexOf(',') + 1);
                 totalBytes += Math.floor(base64Length * 0.75);
             });
@@ -413,7 +505,7 @@
 
         const checkStorageLimit = () => {
             if (getStorageUsageMB() >= MAX_STORAGE_MB) {
-                showToast(`容量の上限（約${MAX_STORAGE_MB}MB）です。`, 'error');
+                showToast('容量の上限（約' + MAX_STORAGE_MB + 'MB）です。', 'error');
                 return true;
             }
             return false;
@@ -428,7 +520,7 @@
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
             showToast('保存しました！', 'success');
         };
 
@@ -451,50 +543,88 @@
 
         const processImportedFiles = async (files) => {
             if (!files || files.length === 0) return;
+            if (isImporting) {
+                showToast('現在ファイルを処理中です。完了までお待ちください。', 'info');
+                return;
+            }
+            isImporting = true;
             await requestWakeLock();
             toggleLoading(true, 'ファイルを処理中...');
             
+            const beforeCount = capturedImages.length;
+            let hasError = false;
+            let limitReached = false;
+            let unsupportedCount = 0;
+
             try {
                 for (let i = 0; i < files.length; i++) {
                     const file = files[i];
                     
-                    if (checkStorageLimit()) break;
+                    if (checkStorageLimit()) {
+                        limitReached = true;
+                        break;
+                    }
                     
                     const fileName = file.name ? file.name.toLowerCase() : '';
 
-                    if (fileName.endsWith('.tif') || fileName.endsWith('.tiff')) {
-                        toggleLoading(true, `TIFF変換中...`);
-                        await processTIFFImport(file);
-                    } else if (file.type === 'image/heic' || file.type === 'image/heif' || fileName.endsWith('.heic') || fileName.endsWith('.heif')) {
-                        toggleLoading(true, `HEIC/iPhone画像変換中...`);
-                        await processHEICImport(file);
-                    } else if (file.type.startsWith('image/')) {
-                        await processImageImport(file);
-                    } else if (file.type === 'application/pdf') {
-                        await processPDFImport(file);
-                    } else {
-                        showToast(`${file.name || '不明なファイル'} はサポート外の形式です。`, 'error');
+                    try {
+                        if (fileName.endsWith('.tif') || fileName.endsWith('.tiff')) {
+                            toggleLoading(true, 'TIFF変換中...');
+                            await processTIFFImport(file);
+                        } else if (file.type === 'image/heic' || file.type === 'image/heif' || fileName.endsWith('.heic') || fileName.endsWith('.heif')) {
+                            toggleLoading(true, 'HEIC/iPhone画像変換中...');
+                            await processHEICImport(file);
+                        } else if (file.type && file.type.startsWith('image/')) {
+                            await processImageImport(file);
+                        } else if (file.type === 'application/pdf' || fileName.endsWith('.pdf')) {
+                            const pdfRes = await processPDFImport(file);
+                            if (pdfRes && pdfRes.limitReached) {
+                                limitReached = true;
+                                break;
+                            }
+                        } else {
+                            unsupportedCount++;
+                            showToast((file.name || '不明なファイル') + ' はサポート外の形式です。', 'error');
+                        }
+                    } catch (fileErr) {
+                        hasError = true;
+                        console.error('Import Error (' + (file.name || 'unknown') + '):', fileErr.message || fileErr);
                     }
                 }
-                saveToDB(capturedImages);
-                updateUI();
-                showToast('インポートが完了しました。', 'success');
-            } catch (err) {
-                console.error("Import Error:", err.message || err);
-                showToast('インポート中にエラーが発生しました。', 'error');
             } finally {
+                const importedCount = capturedImages.length - beforeCount;
+                if (importedCount > 0) {
+                    await saveToDB(capturedImages);
+                    updateUI();
+                }
+
+                if (limitReached) {
+                    // 容量上限トーストを優先表示
+                } else if (hasError && importedCount > 0) {
+                    showToast(importedCount + '件をインポートしましたが、一部ファイルでエラーが発生しました。', 'error');
+                } else if (hasError) {
+                    showToast('インポート中にエラーが発生しました。', 'error');
+                } else if (importedCount > 0 && unsupportedCount === 0) {
+                    showToast('インポートが完了しました。', 'success');
+                } else if (importedCount > 0 && unsupportedCount > 0) {
+                    showToast(importedCount + '件をインポートしました（一部サポート外形式をスキップ）。', 'info');
+                }
+
                 toggleLoading(false);
                 releaseWakeLock();
-                document.getElementById('file-input').value = ''; 
-                // スクロールを最新の位置へ移動
-                setTimeout(() => {
-                    if (insertIndex === -1) {
-                        galleryContainer.scrollLeft = galleryContainer.scrollWidth;
-                    } else {
-                        const insertedEl = galleryContainer.children[(insertIndex - 1) * 2 + 1];
-                        if (insertedEl) insertedEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-                    }
-                }, 50);
+                document.getElementById('file-input').value = '';
+                isImporting = false;
+                if (importedCount > 0) {
+                    // スクロールを最新の位置へ移動
+                    setTimeout(() => {
+                        if (insertIndex === -1) {
+                            galleryContainer.scrollLeft = galleryContainer.scrollWidth;
+                        } else {
+                            const insertedEl = galleryContainer.children[(insertIndex - 1) * 2 + 1];
+                            if (insertedEl) insertedEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                        }
+                    }, 50);
+                }
             }
         };
 
@@ -506,6 +636,10 @@
                 img.onload = () => {
                     URL.revokeObjectURL(objectUrl); // メモリ解放
                     try {
+                        if (!img.width || !img.height) {
+                            reject(new Error("画像サイズが無効です"));
+                            return;
+                        }
                         const canvas = document.createElement('canvas');
                         let w = img.width, h = img.height;
                         
@@ -513,12 +647,16 @@
                         const maxDim = currentMode === 'document' ? MAX_IMAGE_DIMENSION_CROP : MAX_IMAGE_DIMENSION_FULL;
                         if (w > maxDim || h > maxDim) {
                             const ratio = Math.min(maxDim / w, maxDim / h);
-                            w = Math.floor(w * ratio);
-                            h = Math.floor(h * ratio);
+                            w = Math.max(1, Math.floor(w * ratio));
+                            h = Math.max(1, Math.floor(h * ratio));
                         }
                         
                         canvas.width = w; canvas.height = h;
                         const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            reject(new Error("描画コンテキストを取得できませんでした"));
+                            return;
+                        }
                         ctx.fillStyle = 'white'; // 透過PNG等を白背景にする
                         ctx.fillRect(0, 0, w, h);
                         ctx.drawImage(img, 0, 0, w, h);
@@ -555,7 +693,7 @@
             const jpegBlob = await heic2any({
                 blob: file,
                 toType: "image/jpeg",
-                quality: 0.8
+                quality: 0.92
             });
             // heic2anyはアニメーションHEICの場合配列を返すことがあるため先頭を取得
             const blob = Array.isArray(jpegBlob) ? jpegBlob[0] : jpegBlob;
@@ -572,11 +710,13 @@
             const rgba = UTIF.toRGBA8(ifds[0]);
             const w = ifds[0].width;
             const h = ifds[0].height;
+            if (!w || !h) throw new Error("TIFF画像のサイズが無効です");
             
             // UTIFが生成したピクセル配列を一時Canvasへ描画
             const tempCanvas = document.createElement('canvas');
             tempCanvas.width = w; tempCanvas.height = h;
             const tempCtx = tempCanvas.getContext('2d');
+            if (!tempCtx) throw new Error("描画コンテキストを取得できませんでした");
             const imgData = tempCtx.createImageData(w, h);
             imgData.data.set(rgba);
             tempCtx.putImageData(imgData, 0, 0);
@@ -586,13 +726,14 @@
             let targetW = w, targetH = h;
             if (w > maxDim || h > maxDim) {
                 const ratio = Math.min(maxDim / w, maxDim / h);
-                targetW = Math.floor(w * ratio);
-                targetH = Math.floor(h * ratio);
+                targetW = Math.max(1, Math.floor(w * ratio));
+                targetH = Math.max(1, Math.floor(h * ratio));
             }
             
             const finalCanvas = document.createElement('canvas');
             finalCanvas.width = targetW; finalCanvas.height = targetH;
             const finalCtx = finalCanvas.getContext('2d');
+            if (!finalCtx) throw new Error("描画コンテキストを取得できませんでした");
             finalCtx.fillStyle = 'white'; // 透過部分への白背景処理
             finalCtx.fillRect(0, 0, targetW, targetH);
             finalCtx.drawImage(tempCanvas, 0, 0, targetW, targetH);
@@ -613,67 +754,90 @@
         };
 
         const processPDFImport = async (file) => {
+            if (!window.pdfjsLib) throw new Error("PDF.jsライブラリが読み込まれていません");
             const arrayBuffer = await file.arrayBuffer();
             const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-            const numPages = pdf.numPages;
-            
-            for (let i = 1; i <= numPages; i++) {
-                if (checkStorageLimit()) break;
-                toggleLoading(true, `PDFページ処理中... (${i}/${numPages})`);
+            let limitReached = false;
+            try {
+                const numPages = pdf.numPages;
                 
-                const page = await pdf.getPage(i);
-                let viewport = page.getViewport({ scale: 1.0 });
-                
-                // リサイズ制限に合わせたスケールを計算 (文字つぶれを防ぐため高画質2倍基準)
-                const maxDim = currentMode === 'document' ? MAX_IMAGE_DIMENSION_CROP : MAX_IMAGE_DIMENSION_FULL;
-                let scale = 2.0; 
-                if (viewport.width * scale > maxDim || viewport.height * scale > maxDim) {
-                    scale = Math.min(maxDim / viewport.width, maxDim / viewport.height);
+                for (let i = 1; i <= numPages; i++) {
+                    if (checkStorageLimit()) {
+                        limitReached = true;
+                        break;
+                    }
+                    toggleLoading(true, 'PDFページ処理中... (' + i + '/' + numPages + ')');
+                    
+                    const page = await pdf.getPage(i);
+                    try {
+                        let viewport = page.getViewport({ scale: 1.0 });
+                        
+                        // リサイズ制限に合わせたスケールを計算 (文字つぶれを防ぐため高画質2倍基準)
+                        const maxDim = currentMode === 'document' ? MAX_IMAGE_DIMENSION_CROP : MAX_IMAGE_DIMENSION_FULL;
+                        let scale = 2.0; 
+                        if (viewport.width * scale > maxDim || viewport.height * scale > maxDim) {
+                            scale = Math.min(maxDim / viewport.width, maxDim / viewport.height);
+                        }
+                        
+                        viewport = page.getViewport({ scale: scale });
+                        
+                        const canvas = document.createElement('canvas');
+                        canvas.width = viewport.width;
+                        canvas.height = viewport.height;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            throw new Error("描画コンテキストを取得できませんでした");
+                        }
+                        
+                        // 白背景でレンダリング
+                        ctx.fillStyle = 'white';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        
+                        await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+                        
+                        applyCaptureFilter(ctx, canvas.width, canvas.height);
+                        
+                        const newImg = {
+                            id: Date.now() + Math.random(),
+                            dataUrl: canvas.toDataURL('image/jpeg', 0.8)
+                        };
+                        
+                        if (insertIndex !== -1) {
+                            capturedImages.splice(insertIndex, 0, newImg);
+                            insertIndex++;
+                        } else {
+                            capturedImages.push(newImg);
+                        }
+                    } finally {
+                        try {
+                            page.cleanup();
+                        } catch (cleanupErr) {}
+                    }
                 }
-                
-                viewport = page.getViewport({ scale: scale });
-                
-                const canvas = document.createElement('canvas');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
-                const ctx = canvas.getContext('2d');
-                
-                // 白背景でレンダリング
-                ctx.fillStyle = 'white';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-                
-                await page.render({ canvasContext: ctx, viewport: viewport }).promise;
-                
-                applyCaptureFilter(ctx, canvas.width, canvas.height);
-                
-                const newImg = {
-                    id: Date.now() + Math.random(),
-                    dataUrl: canvas.toDataURL('image/jpeg', 0.8)
-                };
-                
-                if (insertIndex !== -1) {
-                    capturedImages.splice(insertIndex, 0, newImg);
-                    insertIndex++;
-                } else {
-                    capturedImages.push(newImg);
-                }
+            } finally {
+                try {
+                    await pdf.destroy();
+                } catch (destroyErr) {}
             }
+            return { limitReached: limitReached };
         };
 
         // ==========================================
         // Camera & Guideline Geometry
         // ==========================================
+        const cameraContainerEl = document.getElementById('camera-container');
         const updateGuideline = () => {
-            if (currentMode !== 'document') return;
+            if (currentMode !== 'document' || !cameraContainerEl) return;
             
             // カメラコンテナのサイズを取得
-            const cw = document.getElementById('camera-container').offsetWidth;
-            const ch = document.getElementById('camera-container').offsetHeight;
+            const cw = cameraContainerEl.offsetWidth;
+            const ch = cameraContainerEl.offsetHeight;
+            if (!cw || !ch) return;
             
             // マージン(余白)を設ける
-            const margin = 20; 
-            const availW = cw - margin * 2;
-            const availH = ch - margin * 2;
+            const margin = Math.min(20, Math.max(8, Math.floor(Math.min(cw, ch) * 0.04)));
+            const availW = Math.max(0, cw - margin * 2);
+            const availH = Math.max(0, ch - margin * 2);
             
             let guideW, guideH;
             
@@ -695,11 +859,15 @@
                 }
             }
 
-            guidelineBox.style.width = `${guideW}px`;
-            guidelineBox.style.height = `${guideH}px`;
+            guidelineBox.style.width = guideW + 'px';
+            guidelineBox.style.height = guideH + 'px';
         };
 
         window.addEventListener('resize', updateGuideline);
+        if (typeof ResizeObserver !== 'undefined' && cameraContainerEl) {
+            const guidelineResizeObserver = new ResizeObserver(() => updateGuideline());
+            guidelineResizeObserver.observe(cameraContainerEl);
+        }
 
         // ==========================================
         // Core UI & Logic
@@ -717,6 +885,7 @@
                 captureFilters.classList.remove('hidden');
                 guidelineContainer.classList.remove('hidden');
                 updateGuideline();
+                requestAnimationFrame(updateGuideline);
             } else {
                 tabMotion.className = "mode-tab active px-4 py-1.5 rounded-md text-sm font-bold text-white bg-purple-600 shadow transition-all";
                 tabDoc.className = "mode-tab px-4 py-1.5 rounded-md text-sm font-bold text-gray-400 hover:text-white transition-all";
@@ -747,10 +916,10 @@
 
         const createInsertPoint = (index) => {
             const pt = document.createElement('div');
-            pt.className = 'flex-shrink-0 cursor-pointer w-8 h-32 flex items-center justify-center group relative mx-1';
+            pt.className = 'flex-shrink-0 cursor-pointer w-8 h-28 md:h-32 flex items-center justify-center group relative mx-1';
             const bar = document.createElement('div');
             const isActive = insertIndex === index;
-            bar.className = `w-1.5 h-full rounded-full transition-all duration-300 ${isActive ? 'bg-blue-500 shadow-[0_0_12px_4px_rgba(59,130,246,0.8)]' : 'bg-transparent group-hover:bg-blue-500/30'}`;
+            bar.className = 'w-1.5 h-full rounded-full transition-all duration-300 ' + (isActive ? 'bg-blue-500 shadow-[0_0_12px_4px_rgba(59,130,246,0.8)]' : 'bg-transparent group-hover:bg-blue-500/30');
             pt.appendChild(bar);
             pt.onclick = () => {
                 insertIndex = isActive ? -1 : index;
@@ -765,18 +934,20 @@
         const updateUI = () => {
             const currentMB = getStorageUsageMB();
             const percent = Math.min(100, Math.round((currentMB / MAX_STORAGE_MB) * 100));
-            counterBadge.textContent = `${percent}%`;
-            counterBadge.className = `text-sm font-mono bg-gray-800 px-2 py-1 rounded-md ${percent >= 90 ? 'text-red-400' : 'text-gray-300'}`;
+            counterBadge.textContent = percent + '%';
+            counterBadge.className = 'text-sm font-mono bg-gray-800 px-2 py-1 rounded-md ' + (percent >= 90 ? 'text-red-400' : 'text-gray-300');
 
             btnExportPdf.disabled = capturedImages.length === 0;
             btnOpenVideoModal.disabled = capturedImages.length === 0;
             const btnClearAll = document.getElementById('btn-clear-all');
             btnClearAll.disabled = capturedImages.length === 0;
-            btnClearAll.className = `p-1 transition-colors ${capturedImages.length === 0 ? 'text-gray-700' : 'text-gray-400 hover:text-red-500'}`;
+            btnClearAll.className = 'p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center transition-colors ' + (capturedImages.length === 0 ? 'text-gray-700' : 'text-gray-400 hover:text-red-500');
 
             if (insertIndex > capturedImages.length) insertIndex = -1;
             refreshOnionSkin();
 
+            const prevScrollLeft = galleryContainer.scrollLeft;
+            const isDocumentMode = currentMode === 'document';
             galleryContainer.innerHTML = '';
             if (capturedImages.length === 0) {
                 galleryContainer.innerHTML = '<p id="empty-state" class="text-gray-500 text-sm w-full text-center">撮影された画像はありません</p>';
@@ -785,10 +956,10 @@
                 
                 capturedImages.forEach((imgObj, index) => {
                     const cardWrapper = document.createElement('div');
-                    cardWrapper.className = 'flex-shrink-0 flex flex-col items-center w-24 bg-gray-800 rounded-lg overflow-hidden border border-gray-700 shadow-md relative';
+                    cardWrapper.className = 'flex-shrink-0 flex flex-col items-center ' + (isDocumentMode ? 'w-44' : 'w-36') + ' bg-gray-800 rounded-lg overflow-hidden border border-gray-700 shadow-md relative';
                     
                     const imgContainer = document.createElement('div');
-                    imgContainer.className = 'relative w-full h-28 cursor-pointer hover:opacity-80 transition-opacity bg-black flex items-center justify-center';
+                    imgContainer.className = 'relative w-full h-20 md:h-24 cursor-pointer hover:opacity-80 transition-opacity bg-black flex items-center justify-center';
                     
                     const img = document.createElement('img');
                     img.src = imgObj.dataUrl;
@@ -803,26 +974,40 @@
                     imgContainer.addEventListener('click', () => openEditModal(index));
                     
                     const controls = document.createElement('div');
-                    controls.className = 'w-full flex justify-between items-center bg-gray-900 p-1 border-t border-gray-700';
+                    controls.className = 'w-full flex justify-between items-center bg-gray-900 border-t border-gray-700';
                     
                     const btnLeft = document.createElement('button');
                     btnLeft.innerHTML = '<svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>';
-                    btnLeft.className = 'p-1 hover:bg-gray-700 rounded active:scale-90 disabled:opacity-30';
+                    btnLeft.className = 'flex-1 min-h-[44px] flex items-center justify-center hover:bg-gray-700 rounded active:scale-90 disabled:opacity-30';
+                    btnLeft.setAttribute('aria-label', '左へ移動');
                     btnLeft.disabled = index === 0;
                     btnLeft.addEventListener('click', () => moveImage(index, -1));
 
+                    controls.appendChild(btnLeft);
+
+                    if (isDocumentMode) {
+                        const btnRotate = document.createElement('button');
+                        btnRotate.innerHTML = '<svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>';
+                        btnRotate.className = 'flex-1 min-h-[44px] flex items-center justify-center hover:bg-gray-700 rounded active:scale-90';
+                        btnRotate.setAttribute('title', '90度回転');
+                        btnRotate.setAttribute('aria-label', '90度回転');
+                        btnRotate.addEventListener('click', () => rotateImageByIndex(index, false));
+                        controls.appendChild(btnRotate);
+                    }
+
                     const btnTrash = document.createElement('button');
                     btnTrash.innerHTML = '<svg class="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>';
-                    btnTrash.className = 'p-1 hover:bg-gray-700 rounded active:scale-90';
+                    btnTrash.className = 'flex-1 min-h-[44px] flex items-center justify-center hover:bg-gray-700 rounded active:scale-90';
+                    btnTrash.setAttribute('aria-label', '削除');
                     btnTrash.addEventListener('click', () => deleteImage(index));
 
                     const btnRight = document.createElement('button');
                     btnRight.innerHTML = '<svg class="w-5 h-5 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>';
-                    btnRight.className = 'p-1 hover:bg-gray-700 rounded active:scale-90 disabled:opacity-30';
+                    btnRight.className = 'flex-1 min-h-[44px] flex items-center justify-center hover:bg-gray-700 rounded active:scale-90 disabled:opacity-30';
+                    btnRight.setAttribute('aria-label', '右へ移動');
                     btnRight.disabled = index === capturedImages.length - 1;
                     btnRight.addEventListener('click', () => moveImage(index, 1));
 
-                    controls.appendChild(btnLeft);
                     controls.appendChild(btnTrash);
                     controls.appendChild(btnRight);
 
@@ -832,21 +1017,31 @@
                     galleryContainer.appendChild(cardWrapper);
                     galleryContainer.appendChild(createInsertPoint(index + 1));
                 });
+                galleryContainer.scrollLeft = prevScrollLeft;
             }
         };
 
         const initCamera = async () => {
-            if (currentStream) currentStream.getTracks().forEach(track => track.stop());
+            const reqId = ++cameraRequestId;
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
             try {
                 // なるべく高解像度（4K要求）で映像を取得する
                 const stream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: currentFacingMode, width: { ideal: 3840 }, height: { ideal: 2160 } },
                     audio: false
                 });
+                if (reqId !== cameraRequestId) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
                 currentStream = stream;
                 video.srcObject = stream;
                 video.onloadedmetadata = () => updateGuideline();
-            } catch (err) { 
+            } catch (err) {
+                if (reqId !== cameraRequestId) return;
                 console.warn("Camera init failed:", err.message || err);
                 showToast('カメラを利用できません。', 'error'); 
             }
@@ -861,7 +1056,12 @@
         // Capture & Smart Crop
         // ==========================================
         const captureFrame = () => {
+            if (isImporting) return;
             if (checkStorageLimit()) return;
+            if (!video.srcObject || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+                showToast('カメラの準備ができていません。', 'error');
+                return;
+            }
             
             const flash = document.getElementById('flash-overlay');
             flash.classList.remove('animate-flash');
@@ -870,7 +1070,11 @@
 
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
-            
+            if (!ctx) {
+                showToast('描画コンテキストを取得できませんでした。', 'error');
+                return;
+            }
+
             const vidW = video.videoWidth;
             const vidH = video.videoHeight;
             
@@ -907,18 +1111,18 @@
                 
                 // スケール比を掛けて、実際のビデオピクセル上のクロップ座標を算出
                 const scale = vidW / displayedW;
-                sourceX = (guideLeft + offsetX) * scale;
-                sourceY = (guideTop + offsetY) * scale;
-                sourceW = guideRect.width * scale;
-                sourceH = guideRect.height * scale;
+                sourceX = Math.max(0, Math.min(vidW - 1, (guideLeft + offsetX) * scale));
+                sourceY = Math.max(0, Math.min(vidH - 1, (guideTop + offsetY) * scale));
+                sourceW = Math.max(1, Math.min(vidW - sourceX, guideRect.width * scale));
+                sourceH = Math.max(1, Math.min(vidH - sourceY, guideRect.height * scale));
                 
                 // 超高解像度制限
                 let ratio = 1;
                 if (sourceW > MAX_IMAGE_DIMENSION_CROP || sourceH > MAX_IMAGE_DIMENSION_CROP) {
                     ratio = Math.min(MAX_IMAGE_DIMENSION_CROP / sourceW, MAX_IMAGE_DIMENSION_CROP / sourceH);
                 }
-                drawW = Math.floor(sourceW * ratio);
-                drawH = Math.floor(sourceH * ratio);
+                drawW = Math.max(1, Math.floor(sourceW * ratio));
+                drawH = Math.max(1, Math.floor(sourceH * ratio));
                 
             } else {
                 // モーションモード：クロップせず全体を保存
@@ -926,8 +1130,8 @@
                 if (vidW > MAX_IMAGE_DIMENSION_FULL || vidH > MAX_IMAGE_DIMENSION_FULL) {
                     ratio = Math.min(MAX_IMAGE_DIMENSION_FULL / vidW, MAX_IMAGE_DIMENSION_FULL / vidH);
                 }
-                drawW = Math.floor(vidW * ratio);
-                drawH = Math.floor(vidH * ratio);
+                drawW = Math.max(1, Math.floor(vidW * ratio));
+                drawH = Math.max(1, Math.floor(vidH * ratio));
             }
 
             canvas.width = drawW; 
@@ -963,6 +1167,7 @@
         };
 
         const moveImage = (index, dir) => {
+            if (isImporting) return;
             const newIndex = index + dir;
             if (newIndex >= 0 && newIndex < capturedImages.length) {
                 const temp = capturedImages[index];
@@ -974,6 +1179,7 @@
         };
 
         const deleteImage = (index) => {
+            if (isImporting) return;
             capturedImages.splice(index, 1);
             insertIndex = -1; 
             updateUI(); saveToDB(capturedImages);
@@ -988,12 +1194,13 @@
         };
         const closeEditModal = () => {
             document.getElementById('edit-modal').classList.add('hidden'); document.getElementById('edit-modal').classList.remove('flex');
+            document.getElementById('modal-preview-img').src = '';
             editingIndex = -1;
         };
         const refreshModalUI = () => {
             if (editingIndex < 0 || editingIndex >= capturedImages.length) { closeEditModal(); return; }
             document.getElementById('modal-preview-img').src = capturedImages[editingIndex].dataUrl;
-            document.getElementById('modal-index-label').textContent = `${editingIndex + 1} / ${capturedImages.length}`;
+            document.getElementById('modal-index-label').textContent = (editingIndex + 1) + ' / ' + capturedImages.length;
             ['btn-modal-prev', 'modal-tap-left'].forEach(id => document.getElementById(id).style.display = editingIndex === 0 ? 'none' : 'block');
             ['btn-modal-next', 'modal-tap-right'].forEach(id => document.getElementById(id).style.display = editingIndex === capturedImages.length - 1 ? 'none' : 'block');
         };
@@ -1003,22 +1210,40 @@
         };
         const deleteFromModal = () => { deleteImage(editingIndex); refreshModalUI(); };
         
-        const rotateFromModal = async () => {
-            if (editingIndex < 0 || editingIndex >= capturedImages.length) return;
-            toggleLoading(true, '回転中...');
+        const rotateImageByIndex = async (targetIndex, showLoader) => {
+            if (isImporting || isRotating) return;
+            if (targetIndex < 0 || targetIndex >= capturedImages.length) return;
+            const targetImgObj = capturedImages[targetIndex];
+            if (!targetImgObj) return;
+            isRotating = true;
+            if (showLoader) toggleLoading(true, '回転中...');
             try {
-                const imgObj = capturedImages[editingIndex];
-                const img = new Image();
-                img.src = imgObj.dataUrl;
-                await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
-                const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
-                canvas.width = img.height; canvas.height = img.width;
-                ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(90 * Math.PI / 180);
+                const img = await loadImageElement(targetImgObj.dataUrl);
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                if (!ctx) throw new Error('描画コンテキストを取得できませんでした');
+                canvas.width = img.height;
+                canvas.height = img.width;
+                ctx.translate(canvas.width / 2, canvas.height / 2);
+                ctx.rotate(90 * Math.PI / 180);
                 ctx.drawImage(img, -img.width / 2, -img.height / 2);
-                imgObj.dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-                saveToDB(capturedImages); updateUI(); refreshModalUI();
-            } catch (err) { showToast('画像の回転に失敗しました。', 'error'); } finally { toggleLoading(false); }
+                if (capturedImages[targetIndex] === targetImgObj) {
+                    targetImgObj.dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                    saveToDB(capturedImages);
+                    updateUI();
+                    if (editingIndex === targetIndex) {
+                        refreshModalUI();
+                    }
+                }
+            } catch (err) {
+                showToast('画像の回転に失敗しました。', 'error');
+            } finally {
+                isRotating = false;
+                if (showLoader) toggleLoading(false);
+            }
         };
+
+        const rotateFromModal = () => rotateImageByIndex(editingIndex, true);
 
         // ==========================================
         // Filters & Motion Video Engine
@@ -1041,7 +1266,7 @@
                     data[i+1] = g;
                     data[i+2] = Math.min(255, b * 1.2);
                 } else if (filterType === 'high-contrast') {
-                    const f = (259 * (128 + 255)) / (255 * (259 - 128));
+                    const f = (259 * (64 + 255)) / (255 * (259 - 64));
                     data[i]   = Math.min(255, Math.max(0, f * (r - 128) + 128));
                     data[i+1] = Math.min(255, Math.max(0, f * (g - 128) + 128));
                     data[i+2] = Math.min(255, Math.max(0, f * (b - 128) + 128));
@@ -1060,92 +1285,278 @@
             ctx.putImageData(imgData, 0, 0);
         };
 
-        let previewAnimId; let previewCtx; let currentFrameIndex = 0; let lastFrameTime = 0;
+        let previewAnimId;
+        let previewCtx;
+        let currentFrameIndex = 0;
+        let lastDrawnFrameIndex = 0;
+        let lastFrameTime = 0;
+        let isPreviewRunning = false;
+        let previewSessionId = 0;
+        let previewRenderToken = 0;
+        let isDrawingPreviewFrame = false;
 
-        const startVideoPreview = () => {
-            if (capturedImages.length === 0) return;
-            const modal = document.getElementById('video-export-modal'); modal.classList.remove('hidden'); modal.classList.add('flex');
-            const canvas = document.getElementById('video-preview-canvas');
-            const firstImg = new Image();
-            firstImg.onload = () => {
-                const MAX_PREVIEW_DIM = 1080;
-                let w = firstImg.width; let h = firstImg.height;
-                if (w > MAX_PREVIEW_DIM || h > MAX_PREVIEW_DIM) {
-                    const ratio = Math.min(MAX_PREVIEW_DIM / w, MAX_PREVIEW_DIM / h); w = Math.floor(w * ratio); h = Math.floor(h * ratio);
-                }
-                canvas.width = w; canvas.height = h; previewCtx = canvas.getContext('2d');
-                currentFrameIndex = 0; lastFrameTime = performance.now(); cancelAnimationFrame(previewAnimId); previewLoop(performance.now());
-            };
-            firstImg.src = capturedImages[0].dataUrl;
+        const loadImageElement = (src) => {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+                img.src = src;
+            });
         };
 
-        const stopVideoPreview = () => { cancelAnimationFrame(previewAnimId); const modal = document.getElementById('video-export-modal'); modal.classList.add('hidden'); modal.classList.remove('flex'); };
+        const drawImageToCanvas = (ctx, canvas, img, filterType) => {
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const imgRatio = img.width / img.height;
+            const canvasRatio = canvas.width / canvas.height;
+            let drawW = canvas.width, drawH = canvas.height;
+            if (imgRatio > canvasRatio) drawH = canvas.width / imgRatio; else drawW = canvas.height * imgRatio;
+            ctx.drawImage(img, (canvas.width - drawW) / 2, (canvas.height - drawH) / 2, drawW, drawH);
+            applyCanvasFilter(ctx, canvas.width, canvas.height, filterType);
+        };
+
+        const startVideoPreview = async () => {
+            if (capturedImages.length === 0) return;
+            const modal = document.getElementById('video-export-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const sessionId = ++previewSessionId;
+            isPreviewRunning = true;
+            isDrawingPreviewFrame = false;
+            cancelAnimationFrame(previewAnimId);
+
+            const canvas = document.getElementById('video-preview-canvas');
+            try {
+                let firstImg = null;
+                let firstValidIndex = -1;
+                for (let i = 0; i < capturedImages.length; i++) {
+                    if (!isPreviewRunning || sessionId !== previewSessionId) return;
+                    try {
+                        firstImg = await loadImageElement(capturedImages[i].dataUrl);
+                        firstValidIndex = i;
+                        break;
+                    } catch (imgErr) {
+                        console.warn('Preview frame skipped:', imgErr);
+                    }
+                }
+                if (!isPreviewRunning || sessionId !== previewSessionId || !firstImg) return;
+
+                const MAX_PREVIEW_DIM = 1080;
+                let w = firstImg.width;
+                let h = firstImg.height;
+                if (w > MAX_PREVIEW_DIM || h > MAX_PREVIEW_DIM) {
+                    const ratio = Math.min(MAX_PREVIEW_DIM / w, MAX_PREVIEW_DIM / h);
+                    w = Math.floor(w * ratio);
+                    h = Math.floor(h * ratio);
+                }
+                canvas.width = Math.max(1, w);
+                canvas.height = Math.max(1, h);
+                previewCtx = canvas.getContext('2d');
+                if (!previewCtx) return;
+
+                const selectedFilter = document.querySelector('input[name="video-filter"]:checked').value;
+                drawImageToCanvas(previewCtx, canvas, firstImg, selectedFilter);
+                lastDrawnFrameIndex = firstValidIndex;
+                lastFrameTime = performance.now();
+
+                if (capturedImages.length > 1) {
+                    currentFrameIndex = (firstValidIndex + 1) % capturedImages.length;
+                    previewAnimId = requestAnimationFrame(previewLoop);
+                }
+            } catch (err) {
+                console.error(err);
+                showToast('プレビューの読み込みに失敗しました。', 'error');
+            }
+        };
+
+        const stopVideoPreview = () => {
+            isPreviewRunning = false;
+            isDrawingPreviewFrame = false;
+            previewSessionId++;
+            previewRenderToken++;
+            cancelAnimationFrame(previewAnimId);
+            const modal = document.getElementById('video-export-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
 
         const previewLoop = (now) => {
-            if (capturedImages.length === 0) return;
-            const fps = parseInt(document.getElementById('fps-slider').value, 10); const frameDuration = 1000 / fps;
-            if (now - lastFrameTime >= frameDuration) { drawPreviewFrame(currentFrameIndex); currentFrameIndex = (currentFrameIndex + 1) % capturedImages.length; lastFrameTime = now; }
+            if (!isPreviewRunning || capturedImages.length <= 1) return;
+            const fps = parseInt(document.getElementById('fps-slider').value, 10);
+            const frameDuration = 1000 / fps;
+            if (!isDrawingPreviewFrame && now - lastFrameTime >= frameDuration) {
+                const idx = currentFrameIndex;
+                currentFrameIndex = (currentFrameIndex + 1) % capturedImages.length;
+                lastFrameTime = now;
+                drawPreviewFrame(idx, false);
+            }
             previewAnimId = requestAnimationFrame(previewLoop);
         };
 
-        const drawPreviewFrame = (index) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.getElementById('video-preview-canvas'); if (!previewCtx) return;
-                previewCtx.fillStyle = 'black'; previewCtx.fillRect(0, 0, canvas.width, canvas.height);
-                const imgRatio = img.width / img.height; const canvasRatio = canvas.width / canvas.height;
-                let drawW = canvas.width, drawH = canvas.height;
-                if (imgRatio > canvasRatio) drawH = canvas.width / imgRatio; else drawW = canvas.height * imgRatio;
-                previewCtx.drawImage(img, (canvas.width - drawW) / 2, (canvas.height - drawH) / 2, drawW, drawH);
-                applyCanvasFilter(previewCtx, canvas.width, canvas.height, document.querySelector('input[name="video-filter"]:checked').value);
-            };
-            img.src = capturedImages[index].dataUrl;
+        const drawPreviewFrame = async (index, forceImmediate) => {
+            if (!isPreviewRunning || !previewCtx) return;
+            if (isDrawingPreviewFrame && !forceImmediate) return;
+            if (index < 0 || index >= capturedImages.length) return;
+
+            const sessionId = previewSessionId;
+            const token = ++previewRenderToken;
+            isDrawingPreviewFrame = true;
+            try {
+                const img = await loadImageElement(capturedImages[index].dataUrl);
+                if (!isPreviewRunning || sessionId !== previewSessionId || token !== previewRenderToken) return;
+                const canvas = document.getElementById('video-preview-canvas');
+                const selectedFilter = document.querySelector('input[name="video-filter"]:checked').value;
+                drawImageToCanvas(previewCtx, canvas, img, selectedFilter);
+                lastDrawnFrameIndex = index;
+            } catch (err) {
+                console.warn('Preview frame skipped:', err);
+            } finally {
+                if (token === previewRenderToken) {
+                    isDrawingPreviewFrame = false;
+                }
+            }
+        };
+
+        const redrawCurrentPreviewFrame = () => {
+            if (isPreviewRunning && capturedImages.length > 0) {
+                const targetIdx = Math.max(0, Math.min(capturedImages.length - 1, lastDrawnFrameIndex));
+                drawPreviewFrame(targetIdx, true);
+            }
         };
 
         const generateVideo = async (action) => {
             if (capturedImages.length === 0) return;
+            if (typeof MediaRecorder === 'undefined') {
+                showToast('お使いのブラウザは動画録画に対応していません。', 'error');
+                return;
+            }
             await requestWakeLock(); stopVideoPreview(); toggleLoading(true, '動画をエンコード中...');
+            let stream = null;
             try {
-                const fps = parseInt(document.getElementById('fps-slider').value, 10); const selectedFilter = document.querySelector('input[name="video-filter"]:checked').value;
-                const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
-                const firstImg = new Image(); firstImg.src = capturedImages[0].dataUrl; await new Promise(r => firstImg.onload = r);
-                const MAX_VID_DIM = 1080; let w = firstImg.width, h = firstImg.height;
-                if (w > MAX_VID_DIM || h > MAX_VID_DIM) { const ratio = Math.min(MAX_VID_DIM/w, MAX_VID_DIM/h); w = Math.floor(w * ratio); h = Math.floor(h * ratio); }
-                canvas.width = w % 2 === 0 ? w : w - 1; canvas.height = h % 2 === 0 ? h : h - 1;
-
-                const stream = canvas.captureStream(fps);
-                let mimeType = 'video/webm'; let fileExt = 'webm';
-                if (MediaRecorder.isTypeSupported('video/mp4')) {
-                    mimeType = 'video/mp4'; fileExt = 'mp4';
+                const fps = parseInt(document.getElementById('fps-slider').value, 10);
+                const selectedFilter = document.querySelector('input[name="video-filter"]:checked').value;
+                const canvas = document.createElement('canvas');
+                if (typeof canvas.captureStream !== 'function') {
+                    throw new Error('captureStreamに未対応の環境です');
                 }
-                const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5000000 });
-                const chunks = []; recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-                const recPromise = new Promise(resolve => recorder.onstop = resolve); recorder.start();
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    throw new Error('描画コンテキストを取得できませんでした');
+                }
+
+                // 最初の有効画像のみを先に読み込み、キャンバスサイズ決定と先頭フレーム描画を行う
+                let firstImg = null;
+                let firstValidIndex = -1;
+                for (let i = 0; i < capturedImages.length; i++) {
+                    try {
+                        firstImg = await loadImageElement(capturedImages[i].dataUrl);
+                        firstValidIndex = i;
+                        break;
+                    } catch (frameErr) {
+                        console.warn('Video frame skipped:', frameErr);
+                    }
+                }
+                if (!firstImg) {
+                    throw new Error('動画に使用できる有効な画像がありません');
+                }
+
+                const MAX_VID_DIM = 1080;
+                let w = firstImg.width, h = firstImg.height;
+                if (w > MAX_VID_DIM || h > MAX_VID_DIM) {
+                    const ratio = Math.min(MAX_VID_DIM / w, MAX_VID_DIM / h);
+                    w = Math.floor(w * ratio);
+                    h = Math.floor(h * ratio);
+                }
+                canvas.width = Math.max(2, w % 2 === 0 ? w : w - 1);
+                canvas.height = Math.max(2, h % 2 === 0 ? h : h - 1);
+
+                // 先頭黒フレームを防ぐため録画開始前に1フレーム目を描画
+                drawImageToCanvas(ctx, canvas, firstImg, selectedFilter);
+                firstImg = null;
+
+                stream = canvas.captureStream(fps);
+                const candidates = [
+                    { mime: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+                    { mime: 'video/mp4', ext: 'mp4' },
+                    { mime: 'video/webm;codecs=vp9', ext: 'webm' },
+                    { mime: 'video/webm;codecs=vp8', ext: 'webm' },
+                    { mime: 'video/webm', ext: 'webm' }
+                ];
+                let selectedType = null;
+                if (typeof MediaRecorder.isTypeSupported === 'function') {
+                    for (let c = 0; c < candidates.length; c++) {
+                        if (MediaRecorder.isTypeSupported(candidates[c].mime)) {
+                            selectedType = candidates[c];
+                            break;
+                        }
+                    }
+                }
+                const recorderOptions = selectedType
+                    ? { mimeType: selectedType.mime, videoBitsPerSecond: 5000000 }
+                    : { videoBitsPerSecond: 5000000 };
+                const recorder = new MediaRecorder(stream, recorderOptions);
+                const actualMime = recorder.mimeType || (selectedType ? selectedType.mime : 'video/webm');
+                const fileExt = actualMime.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+
+                const chunks = [];
+                recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+                const recPromise = new Promise((resolve, reject) => {
+                    recorder.onstop = resolve;
+                    recorder.onerror = (e) => reject(e.error || new Error('録画処理中にエラーが発生しました'));
+                });
+                recorder.start();
 
                 const frameDuration = 1000 / fps;
-                for (let i = 0; i < capturedImages.length; i++) {
-                    const img = new Image(); img.src = capturedImages[i].dataUrl; await new Promise(r => img.onload = r);
-                    ctx.fillStyle = 'black'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-                    const imgRatio = img.width / img.height; const canvasRatio = canvas.width / canvas.height;
-                    let drawW = canvas.width, drawH = canvas.height;
-                    if (imgRatio > canvasRatio) drawH = canvas.width / imgRatio; else drawW = canvas.height * imgRatio;
-                    ctx.drawImage(img, (canvas.width - drawW)/2, (canvas.height - drawH)/2, drawW, drawH);
-                    applyCanvasFilter(ctx, canvas.width, canvas.height, selectedFilter);
-                    await new Promise(r => setTimeout(r, frameDuration));
+                const encodeStart = performance.now();
+                let drawnCount = 1;
+
+                for (let i = firstValidIndex + 1; i < capturedImages.length; i++) {
+                    let img = null;
+                    try {
+                        img = await loadImageElement(capturedImages[i].dataUrl);
+                    } catch (frameErr) {
+                        console.warn('Video frame skipped:', frameErr);
+                        continue;
+                    }
+                    const prevFrameEnd = encodeStart + drawnCount * frameDuration;
+                    const waitMs = Math.max(0, prevFrameEnd - performance.now());
+                    if (waitMs > 0) {
+                        await new Promise(r => setTimeout(r, waitMs));
+                    }
+                    drawImageToCanvas(ctx, canvas, img, selectedFilter);
+                    img = null;
+                    drawnCount++;
                 }
-                recorder.stop(); await recPromise; stream.getTracks().forEach(t => t.stop());
+
+                // 最後のフレームの表示時間を確保
+                const finalEnd = encodeStart + drawnCount * frameDuration;
+                const finalWaitMs = Math.max(0, finalEnd - performance.now());
+                if (finalWaitMs > 0) {
+                    await new Promise(r => setTimeout(r, finalWaitMs));
+                }
+
+                if (recorder.state !== 'inactive') {
+                    recorder.stop();
+                }
+                await recPromise;
+                stream.getTracks().forEach(t => t.stop());
+                stream = null;
                 
-                const blob = new Blob(chunks, { type: mimeType });
-                const fileName = `Motion_${new Date().toISOString().slice(0,10)}.${fileExt}`;
+                const blob = new Blob(chunks, { type: actualMime });
+                const fileName = 'Motion_' + new Date().toISOString().slice(0, 10) + '.' + fileExt;
                 
                 if (action === 'share') {
-                    const fileToShare = new File([blob], fileName, { type: mimeType });
+                    const fileToShare = new File([blob], fileName, { type: actualMime });
                     if (navigator.canShare && navigator.canShare({ files: [fileToShare] })) {
                         try {
                             await navigator.share({ files: [fileToShare], title: 'モーション動画' });
                             showToast('共有が完了しました。', 'success');
                         } catch (shareErr) {
-                            if (shareErr.name !== 'AbortError') throw new Error('共有処理中にエラーが発生しました');
+                            if (shareErr.name !== 'AbortError') {
+                                showToast('共有を開始できなかったため、端末へ直接保存します。', 'info');
+                                downloadBlob(blob, fileName);
+                            }
                         }
                     } else {
                         showToast('お使いの環境は共有機能に未対応のため、ダウンロードします。', 'info');
@@ -1154,7 +1565,14 @@
                 } else {
                     downloadBlob(blob, fileName);
                 }
-            } catch (err) { console.error(err); showToast('動画生成に失敗しました。', 'error'); } finally { toggleLoading(false); releaseWakeLock(); }
+            } catch (err) {
+                console.error(err);
+                showToast('動画生成に失敗しました。', 'error');
+            } finally {
+                if (stream) stream.getTracks().forEach(t => t.stop());
+                toggleLoading(false);
+                releaseWakeLock();
+            }
         };
 
         // ==========================================
@@ -1164,6 +1582,10 @@
 
         const generatePDF = async (action) => {
             if (capturedImages.length === 0) return;
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showToast('PDF生成ライブラリの読み込みに失敗しています。', 'error');
+                return;
+            }
             const orientation = selectedPdfOrientation;
             
             // モーダルを閉じる
@@ -1176,26 +1598,23 @@
                 const { jsPDF } = window.jspdf;
                 const pdf = new jsPDF(orientation, 'mm', 'a4');
                 const pdfW = pdf.internal.pageSize.getWidth(), pdfH = pdf.internal.pageSize.getHeight();
-                const margin = 0; // クロップ済みなのでマージンをなくし全面に配置する
                 
                 for (let i = 0; i < capturedImages.length; i++) {
                     if (i > 0) pdf.addPage();
                     const imgData = capturedImages[i].dataUrl;
                     
-                    // クロップ済み画像はA4比率に近い形になっている前提
-                    // 縦長(A4 Portrait)か、横長(A4 Landscape)かを判定してPDF上の配置を最適化
+                    // 画像と用紙のアスペクト比を比較し、歪み・はみ出しなく最大サイズで中央配置
                     const props = pdf.getImageProperties(imgData);
-                    const isLandscape = props.width > props.height;
+                    const imgRatio = props.width / props.height;
+                    const pdfRatio = pdfW / pdfH;
                     
                     let drawW, drawH;
-                    if (isLandscape) {
-                        // 画像が横長の場合は、A4用紙の中央にレターボックス(上下余白)で配置
+                    if (imgRatio > pdfRatio) {
                         drawW = pdfW;
-                        drawH = drawW * (props.height / props.width);
+                        drawH = pdfW / imgRatio;
                     } else {
-                        // 画像が縦長の場合は、A4用紙全面にフィット
-                        drawW = pdfW;
                         drawH = pdfH;
+                        drawW = pdfH * imgRatio;
                     }
                     
                     const x = (pdfW - drawW) / 2;
@@ -1204,7 +1623,7 @@
                     pdf.addImage(imgData, 'JPEG', x, y, drawW, drawH, undefined, 'FAST');
                 }
                 
-                const fileName = `OCR_Scan_${new Date().toISOString().slice(0,10)}.pdf`;
+                const fileName = 'OCR_Scan_' + new Date().toISOString().slice(0, 10) + '.pdf';
                 const pdfBlob = pdf.output('blob'); // 1. メモリ上にBlobとしてPDFデータを出力
                 
                 if (action === 'share') {
@@ -1214,7 +1633,10 @@
                             await navigator.share({ files: [fileToShare], title: 'スキャンデータ' });
                             showToast('共有が完了しました。', 'success');
                         } catch (shareErr) {
-                            if (shareErr.name !== 'AbortError') throw new Error('共有処理中にエラーが発生しました');
+                            if (shareErr.name !== 'AbortError') {
+                                showToast('共有を開始できなかったため、端末へ直接保存します。', 'info');
+                                downloadBlob(pdfBlob, fileName);
+                            }
                         }
                     } else {
                         showToast('お使いの環境は共有機能に未対応のため、ダウンロードします。', 'info');
@@ -1233,7 +1655,7 @@
         // ==========================================
         // Initialization & Event Listeners
         // ==========================================
-        document.getElementById('tab-document').onclick = () => { currentMode = 'document'; updateModeUI(); updateUI(); };
+        document.getElementById('tab-document').onclick = () => { currentMode = 'document'; insertIndex = -1; updateModeUI(); updateUI(); };
         document.getElementById('tab-motion').onclick = () => { currentMode = 'motion'; updateModeUI(); updateUI(); };
         document.getElementById('btn-switch-camera').onclick = switchCamera;
 
@@ -1288,11 +1710,23 @@
         document.getElementById('btn-start-export-video-download').onclick = () => generateVideo('download');
         document.getElementById('btn-start-export-video-share').onclick = () => generateVideo('share');
         
-        document.getElementById('fps-slider').oninput = (e) => document.getElementById('fps-label').textContent = `${e.target.value} fps`;
+        document.getElementById('fps-slider').oninput = (e) => document.getElementById('fps-label').textContent = e.target.value + ' fps';
+        document.querySelectorAll('input[name="video-filter"]').forEach(radio => {
+            radio.addEventListener('change', redrawCurrentPreviewFrame);
+        });
         
         document.getElementById('btn-clear-all').onclick = () => { document.getElementById('confirm-modal').classList.remove('hidden'); document.getElementById('confirm-modal').classList.add('flex'); };
         document.getElementById('btn-confirm-cancel').onclick = () => { document.getElementById('confirm-modal').classList.add('hidden'); document.getElementById('confirm-modal').classList.remove('flex'); };
-        document.getElementById('btn-confirm-ok').onclick = async () => { capturedImages = []; insertIndex = -1; await clearDB(); updateUI(); document.getElementById('confirm-modal').classList.add('hidden'); document.getElementById('confirm-modal').classList.remove('flex'); showToast('すべての画像を削除しました。', 'info'); };
+        document.getElementById('btn-confirm-ok').onclick = async () => {
+            if (isImporting || isRotating) return;
+            capturedImages = [];
+            insertIndex = -1;
+            await clearDB();
+            updateUI();
+            document.getElementById('confirm-modal').classList.add('hidden');
+            document.getElementById('confirm-modal').classList.remove('flex');
+            showToast('すべての画像を削除しました。', 'info');
+        };
 
         document.getElementById('btn-close-modal').onclick = closeEditModal;
         document.getElementById('btn-modal-rotate').onclick = rotateFromModal;
@@ -1312,22 +1746,31 @@
 
         // Drag & Drop
         let dragCounter = 0;
+        const hasDraggedFiles = (e) => {
+            return !!(e.dataTransfer && e.dataTransfer.types && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') !== -1);
+        };
         window.addEventListener('dragenter', (e) => {
+            if (!hasDraggedFiles(e)) return;
             e.preventDefault();
             dragCounter++;
             dropOverlay.classList.remove('hidden');
             dropOverlay.classList.add('flex');
         });
         window.addEventListener('dragleave', (e) => {
+            if (!hasDraggedFiles(e)) return;
             e.preventDefault();
-            dragCounter--;
+            dragCounter = Math.max(0, dragCounter - 1);
             if (dragCounter === 0) {
                 dropOverlay.classList.add('hidden');
                 dropOverlay.classList.remove('flex');
             }
         });
-        window.addEventListener('dragover', (e) => e.preventDefault());
+        window.addEventListener('dragover', (e) => {
+            if (!hasDraggedFiles(e)) return;
+            e.preventDefault();
+        });
         window.addEventListener('drop', (e) => {
+            if (!hasDraggedFiles(e)) return;
             e.preventDefault();
             dragCounter = 0;
             dropOverlay.classList.add('hidden');
@@ -1337,13 +1780,37 @@
             }
         });
 
+        window.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (!document.getElementById('loading-overlay').classList.contains('hidden')) return;
+            if (!document.getElementById('video-export-modal').classList.contains('hidden')) {
+                stopVideoPreview();
+            } else if (!document.getElementById('edit-modal').classList.contains('hidden')) {
+                closeEditModal();
+            } else if (!document.getElementById('confirm-modal').classList.contains('hidden')) {
+                document.getElementById('confirm-modal').classList.add('hidden');
+                document.getElementById('confirm-modal').classList.remove('flex');
+            } else if (!document.getElementById('pdf-export-modal').classList.contains('hidden')) {
+                document.getElementById('pdf-export-modal').classList.add('hidden');
+                document.getElementById('pdf-export-modal').classList.remove('flex');
+            }
+        });
+
+        window.addEventListener('pagehide', () => {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
+            releaseWakeLock();
+        });
+
         window.addEventListener('DOMContentLoaded', async () => {
             updateModeUI();
             initCamera();
             const savedData = await loadFromDB();
             if (savedData && savedData.length > 0) {
                 capturedImages = savedData; updateUI();
-                showToast(`前回の未保存データ(${savedData.length}枚)を復元しました。`, 'success');
+                showToast('前回の未保存データ(' + savedData.length + '枚)を復元しました。', 'success');
             }
         });
     </script>
