@@ -27,12 +27,12 @@
         /* プレビュー領域 */
         .preview-container {
             width: 100%; height: 100%; overflow: auto; background: #e5e7eb;
-            padding: 2rem 1rem; box-sizing: border-box; text-align: center;
+            padding: 4.5rem 1rem 2rem 1rem; box-sizing: border-box; text-align: center;
         }
 
         #pages-container {
             display: inline-flex; flex-direction: column; align-items: center; gap: 2rem;
-            padding-bottom: 4rem; cursor: text;
+            padding-bottom: 4rem; cursor: default;
             margin: 0 auto; text-align: left;
         }
 
@@ -41,17 +41,40 @@
             background-color: white; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
             width: 794px; height: 1123px; position: relative; padding: 40px;
             box-sizing: border-box; display: flex; flex-direction: column;
+            overflow: hidden;
         }
         .a4-page.landscape { width: 1123px; height: 794px; }
 
+        /* プレビュー限定のとじしろガイド線（印刷時は非表示） */
+        .binding-guide {
+            position: absolute;
+            background: rgba(59, 130, 246, 0.07);
+            pointer-events: none;
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(37, 99, 235, 0.65);
+            font-family: 'Noto Sans JP', sans-serif;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.1em;
+            box-sizing: border-box;
+        }
+        .binding-guide-left { top: 0; bottom: 0; left: 0; border-right: 1px dashed rgba(59, 130, 246, 0.55); writing-mode: vertical-rl; }
+        .binding-guide-right { top: 0; bottom: 0; right: 0; border-left: 1px dashed rgba(59, 130, 246, 0.55); writing-mode: vertical-rl; }
+        .binding-guide-top { left: 0; right: 0; top: 0; border-bottom: 1px dashed rgba(59, 130, 246, 0.55); }
+        .binding-guide-bottom { left: 0; right: 0; bottom: 0; border-top: 1px dashed rgba(59, 130, 246, 0.55); }
+        .binding-guide-equal { border: 1px dashed rgba(59, 130, 246, 0.45); background: transparent; }
+
         /* ヘッダー */
         .print-header {
-            width: 100%; display: flex; justify-content: space-between; align-items: flex-end;
+            width: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem;
             border-bottom: 2px solid #333; padding-bottom: 0.5rem; margin-bottom: 1rem;
             font-family: 'Noto Sans JP', sans-serif; height: 45px; box-sizing: content-box;
         }
-        .print-header-title { font-size: 1.5rem; font-weight: bold; }
-        .print-header-info { font-size: 1.1rem; display: flex; gap: 1.5rem; }
+        .print-header-title { font-size: 1.5rem; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+        .print-header-info { font-size: 1.1rem; display: flex; gap: 1.5rem; flex-shrink: 0; white-space: nowrap; }
 
         /* 段組みコンテナ */
         .column { position: relative; height: 100%; overflow: hidden; }
@@ -59,6 +82,7 @@
 
         /* 4線と文字領域 */
         .four-lines-svg { position: absolute; left: 0; width: 100%; z-index: 1; pointer-events: none; }
+        .four-lines-svg svg { overflow: visible; }
         .text-content { position: absolute; left: 0; width: 100%; z-index: 2; line-height: 1; white-space: pre; pointer-events: none; }
         
         /* ルビ領域 (自動縮小のための設定を追加) */
@@ -69,7 +93,7 @@
             white-space: nowrap; transform-origin: left bottom;
         }
 
-        .page-number { position: absolute; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; color: #4b5563; }
+        .page-number { position: absolute; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; color: #4b5563; z-index: 5; }
         .page-number.top-right { text-align: right; }
         .page-number.bottom-center { left: 0; width: 100%; text-align: center; }
 
@@ -89,12 +113,13 @@
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
-<body class="h-screen flex flex-col md:flex-row overflow-hidden bg-gray-200">
+<body class="h-screen h-[100dvh] flex flex-col md:flex-row overflow-hidden bg-gray-200">
 
     <!-- ローディング -->
     <div id="loading">
         <div class="spinner"></div>
         <p id="loading-text" class="mt-4 text-gray-700 font-medium">AIが処理中です...</p>
+        <button id="btn-cancel-loading" onclick="cancelActiveRequest()" class="mt-4 px-4 py-2 bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 rounded-lg text-xs font-medium shadow-sm transition">キャンセル</button>
     </div>
 
     <!-- トースト通知 -->
@@ -116,11 +141,24 @@
                 <h1 class="text-xl font-bold mb-1">AI英語プリント</h1>
                 <p class="text-xs text-blue-200">ルビ・なぞり書き・音声対応</p>
             </div>
-            <button onclick="toggleSidebar()" class="md:hidden text-white bg-blue-700 hover:bg-blue-800 w-8 h-8 flex items-center justify-center rounded-full transition">✕</button>
+            <button onclick="toggleSidebar()" aria-label="メニューを閉じる" class="md:hidden text-white bg-blue-700 hover:bg-blue-800 w-10 h-10 flex items-center justify-center rounded-full text-base transition">✕</button>
         </div>
 
         <div class="p-5 flex-1 flex flex-col gap-6">
             
+            <!-- クイック設定プリセット -->
+            <div class="bg-emerald-50 p-3 rounded-lg border border-emerald-200">
+                <div class="text-xs font-bold text-emerald-800 mb-2">⚡ クイック用途切替</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="quick-preset-normal" data-quick-preset="normal" onclick="applyQuickPreset('normal')" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded py-2 px-2 text-xs font-medium transition text-center">通常（標準）</button>
+                    <button id="quick-preset-trace" data-quick-preset="trace" onclick="applyQuickPreset('trace')" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded py-2 px-2 text-xs font-medium transition text-center">なぞり練習</button>
+                    <button id="quick-preset-intensive" data-quick-preset="intensive" onclick="applyQuickPreset('intensive')" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded py-2 px-2 text-xs font-medium transition text-center">しっかり練習</button>
+                    <button id="quick-preset-vocab" data-quick-preset="vocab" onclick="applyQuickPreset('vocab')" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded py-2 px-2 text-xs font-medium transition text-center">単語3列</button>
+                    <button id="quick-preset-long" data-quick-preset="long" onclick="applyQuickPreset('long')" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded py-2 px-2 text-xs font-medium transition text-center">長文・横向き</button>
+                    <button id="quick-preset-test" data-quick-preset="test" onclick="applyQuickPreset('test')" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded py-2 px-2 text-xs font-medium transition text-center">英作文テスト</button>
+                </div>
+            </div>
+
             <!-- AI・音声ツールパネル -->
             <div class="bg-blue-50 p-4 rounded-lg border border-blue-200 shadow-sm">
                 <div class="flex justify-between items-center cursor-pointer" onclick="toggleAIPanel()">
@@ -135,12 +173,27 @@
                     <!-- APIキー入力欄 -->
                     <div>
                         <div class="flex justify-between items-end mb-1">
-                            <label class="block text-xs font-bold text-gray-700">Gemini APIキー<span class="text-gray-500 font-normal">（空欄でOK）</span></label>
+                            <label class="block text-xs font-bold text-gray-700">Gemini APIキー<span class="text-gray-500 font-normal">（Canvas内は空欄可）</span></label>
                             <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-[10px] text-blue-600 hover:text-blue-800 hover:underline flex items-center">
                                 ▶ 取得はこちら（無料）
                             </a>
                         </div>
-                        <input type="password" id="api-key" placeholder="未入力の場合は自動設定されます" class="w-full p-2 border border-blue-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="password" id="api-key" placeholder="外部環境でAIを使う場合はキーを入力" class="w-full p-2 border border-blue-300 rounded text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+
+                    <!-- 生成時の反映方法 -->
+                    <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded border border-blue-200 text-xs">
+                        <span class="font-bold text-gray-700">生成結果の反映</span>
+                        <div class="flex items-center gap-3">
+                            <label class="inline-flex items-center text-gray-700 cursor-pointer">
+                                <input type="radio" name="ai-insert-mode" value="append" checked class="w-3 h-3 text-blue-600">
+                                <span class="ml-1">末尾に追加</span>
+                            </label>
+                            <label class="inline-flex items-center text-gray-700 cursor-pointer">
+                                <input type="radio" name="ai-insert-mode" value="replace" class="w-3 h-3 text-blue-600">
+                                <span class="ml-1">上書き</span>
+                            </label>
+                        </div>
                     </div>
 
                     <div class="border-t border-blue-200 pt-3">
@@ -150,6 +203,7 @@
                                 <option value="小学生">小学生</option>
                                 <option value="中学生">中学生</option>
                                 <option value="高校・一般">高校・一般</option>
+                                <option value="英検対策">英検対策</option>
                             </select>
                             <select id="preset-theme" class="p-2 border rounded text-xs bg-white flex-1 min-w-[120px] outline-none"></select>
                         </div>
@@ -162,13 +216,20 @@
                     <div class="border-t border-blue-200 pt-3">
                         <label class="block text-xs font-bold text-gray-700 mb-2">② 自由入力で生成</label>
                         <textarea id="ja-text" rows="2" class="w-full p-2 border rounded text-xs focus:ring-2 focus:ring-blue-500 outline-none" placeholder="例：私は昨日公園に行きました。"></textarea>
-                        <button onclick="generateEnglish()" class="mt-2 w-full bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded text-sm font-medium transition">翻訳して追加</button>
+                        <button onclick="generateEnglish()" class="mt-2 w-full bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded text-sm font-medium transition">翻訳して生成</button>
                     </div>
 
                     <div class="border-t border-blue-200 pt-3">
                         <label class="block text-xs font-bold text-gray-700 mb-2">③ 音声読み上げ (TTS)</label>
+                        <div class="mb-2">
+                            <select id="tts-engine" class="w-full p-2 border rounded text-xs bg-white outline-none">
+                                <option value="auto" selected>自動（AI音声優先・失敗時は標準音声）</option>
+                                <option value="browser">ブラウザ標準音声（オフライン・無料）</option>
+                                <option value="gemini">AI音声のみ（Gemini TTS）</option>
+                            </select>
+                        </div>
                         <div class="flex flex-wrap gap-2">
-                            <select id="tts-speed" class="p-2 border rounded text-xs bg-white flex-1 min-w-[80px] outline-none">
+                            <select id="tts-speed" onchange="onTtsSpeedChange()" class="p-2 border rounded text-xs bg-white flex-1 min-w-[80px] outline-none">
                                 <option value="0.5">とてもゆっくり</option>
                                 <option value="0.75">ゆっくり</option>
                                 <option value="1.0" selected>ふつう</option>
@@ -246,17 +307,27 @@
                             <select id="rows" onchange="updateLayout()" class="w-full p-2 border rounded text-sm bg-white outline-none focus:border-blue-500"></select>
                         </div>
                     </div>
-                    <div>
-                        <label class="block text-xs text-gray-600 mb-1">行間の広さ（余白）</label>
-                        <select id="row-gap" onchange="updateLayout()" class="w-full p-2 border rounded text-sm bg-white outline-none focus:border-blue-500">
-                            <option value="10">狭い</option>
-                            <option value="25" selected>普通</option>
-                            <option value="45">広い</option>
-                            <option value="70">かなり広い</option>
-                        </select>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">行間の広さ（余白）</label>
+                            <select id="row-gap" onchange="updateLayout()" class="w-full p-2 border rounded text-sm bg-white outline-none focus:border-blue-500">
+                                <option value="10">狭い</option>
+                                <option value="25" selected>普通</option>
+                                <option value="45">広い</option>
+                                <option value="70">かなり広い</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">4線の色（コピー対応）</label>
+                            <select id="line-theme" onchange="updateLayout()" class="w-full p-2 border rounded text-sm bg-white outline-none focus:border-blue-500">
+                                <option value="color" selected>カラー（赤・青）</option>
+                                <option value="mono">モノクロ印刷用（濃グレー）</option>
+                                <option value="light">極薄（見本向け）</option>
+                            </select>
+                        </div>
                     </div>
 
-                    <!-- とじしろ設定を追加 -->
+                    <!-- とじしろ設定 -->
                     <div class="pt-3 border-t border-gray-100">
                         <label class="block text-xs font-bold text-gray-700 mb-2">とじしろ（ファイリング用余白）</label>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -309,6 +380,15 @@
                             </select>
                         </div>
                     </div>
+                    <div>
+                        <label class="block text-xs text-gray-600 mb-1">練習シート自動構成</label>
+                        <select id="practice-mode" onchange="updateLayout()" class="w-full p-2 border rounded text-sm bg-white outline-none focus:border-blue-500">
+                            <option value="none" selected>通常（入力そのまま）</option>
+                            <option value="trace-blank">なぞり書き ＋ 自力空行（2行セット）</option>
+                            <option value="model-blank">お手本 ＋ 自力空行（2行セット）</option>
+                            <option value="model-trace-blank">お手本 ＋ なぞり書き ＋ 自力空行（3行セット）</option>
+                        </select>
+                    </div>
                     <div class="bg-gray-50 p-3 rounded border border-gray-200 space-y-3">
                         <div>
                             <div class="flex justify-between items-center mb-1">
@@ -356,8 +436,13 @@
 
             <!-- テキスト入力 -->
             <div class="flex-1 flex flex-col pb-4">
-                <label class="block text-sm font-bold text-blue-700 mb-2 border-b border-blue-200 pb-1">印刷するテキスト</label>
-                <!-- ★ プレースホルダーと初期値にチャンクの提案を追加 ★ -->
+                <div class="flex justify-between items-center mb-2 border-b border-blue-200 pb-1.5">
+                    <label class="block text-sm font-bold text-blue-700">印刷するテキスト</label>
+                    <div class="flex items-center gap-2.5">
+                        <button id="btn-undo-text" onclick="undoMainText()" disabled class="px-2.5 py-1.5 text-xs rounded border border-gray-300 bg-gray-100 text-gray-400 transition disabled:opacity-50">元に戻す</button>
+                        <button onclick="clearMainText()" class="px-2.5 py-1.5 text-xs rounded border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 transition">クリア</button>
+                    </div>
+                </div>
                 <textarea id="main-text" oninput="updateLayout()" class="w-full flex-1 min-h-[150px] p-3 border-2 border-blue-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none resize-none font-sans transition" placeholder="ここに英語を入力してください。&#10;&#10;【入力フォーマット】&#10;英語 / 日本語訳 / カタカナ発音&#10;&#10;【💡長文入力のコツ】&#10;長文は意味の塊（チャンク）ごとに改行して入力すると、ルビが綺麗に配置され、生徒も読みやすくなります！&#10;例：&#10;Today is my birthday. / 今日は私の誕生日です。 / トゥデイ イズ マイ バースデー.&#10;So, I'm looking forward / だから楽しみにしています / ソー アイム ルッキング フォワード&#10;to eating cake. / ケーキを食べるのを / トゥ イーティング ケーキ.">Apple / りんご / アップル
 Banana / バナナ / バナナ
 Cherry / さくらんぼ / チェリー
@@ -394,6 +479,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                         </button>
                         <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importData(event)">
                     </div>
+                    <p class="text-[10px] text-gray-400 text-center">※編集内容は自動で一時保存されます（APIキーは保存されません）</p>
                 </div>
             </div>
             
@@ -409,15 +495,20 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
 
     <!-- 右側：プレビュー -->
     <div class="flex-1 relative bg-gray-200 overflow-hidden flex flex-col">
-        <!-- ズームコントロール -->
-        <div class="absolute top-4 right-4 bg-white rounded-lg shadow-md flex p-1 z-10">
-            <button onclick="changeZoom(-0.1)" class="w-8 h-8 flex items-center justify-center hover:bg-gray-100 rounded text-gray-600 transition">-</button>
-            <span id="zoom-level" class="w-12 flex items-center justify-center text-sm text-gray-700 font-medium">100%</span>
-            <button onclick="changeZoom(0.1)" class="w-8 h-8 flex items-center justify-center hover:bg-gray-100 rounded text-gray-600 transition">+</button>
+        <!-- ページ統計 ＆ ズームコントロール -->
+        <div class="absolute top-3 right-3 left-3 flex flex-wrap items-center justify-end gap-2 z-10 pointer-events-none">
+            <div id="page-stats" class="bg-white/95 backdrop-blur px-3 py-2 rounded-lg shadow-md text-xs font-medium text-gray-700 border border-gray-200 pointer-events-auto">
+                全 1 ページ
+            </div>
+            <div class="bg-white rounded-lg shadow-md flex items-center p-1 pointer-events-auto">
+                <button onclick="changeZoom(-0.1)" aria-label="縮小" class="w-9 h-9 flex items-center justify-center hover:bg-gray-100 rounded text-gray-600 text-base font-medium transition">-</button>
+                <span id="zoom-level" class="w-12 flex items-center justify-center text-sm text-gray-700 font-medium">100%</span>
+                <button onclick="changeZoom(0.1)" aria-label="拡大" class="w-9 h-9 flex items-center justify-center hover:bg-gray-100 rounded text-gray-600 text-base font-medium transition">+</button>
+            </div>
         </div>
 
         <div class="preview-container" id="scroll-area">
-            <div id="pages-container" onclick="focusTextArea()"></div>
+            <div id="pages-container"></div>
         </div>
     </div>
 
@@ -426,8 +517,24 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
     <script>
         let currentAudioSource = null;
         let audioContext = null;
+        let toastTimer = null;
+        let ttsRequestId = 0;
+        let ttsCache = { text: '', buffer: null };
+        let lastTextBackup = null;
+        let draftSaveTimer = null;
+        let isRestoringState = false;
+        let activeAbortController = null;
+        let isRequestCancelledByUser = false;
+        let isGenerating = false;
+        let cachedSpeechVoices = [];
 
         const state = { orientation: 'portrait', columns: 1, rows: 10, zoom: 1.0, text: "" };
+
+        const LINE_THEMES = {
+            color: { outer: '#ff9999', middle: '#99ccff', width: '1' },
+            mono: { outer: '#6b7280', middle: '#9ca3af', width: '1.1' },
+            light: { outer: '#e5e7eb', middle: '#d1d5db', width: '0.8' }
+        };
 
         const presetData = {
             "小学生": [
@@ -436,7 +543,13 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 { label: "身近な動物・果物", prompt: "小学生が習う基本的な動物と果物の英単語を合計15個出力してください。", random: true },
                 { label: "色・数字（1〜20）", prompt: "基本的な色（red, blueなど）と1から20までの数字の英単語を合計15個出力してください。", random: true },
                 { label: "家族・身近な職業", prompt: "小学生が習う家族の呼称（father, motherなど）と身近な職業（teacher, doctorなど）の英単語を合計15個出力してください。", random: true },
-                { label: "基本的な挨拶・声かけ", prompt: "小学生向けの簡単な挨拶や教室で使う短い英語フレーズ（Good morning, Thank youなど）を7文出力してください。", random: true }
+                { label: "基本的な挨拶・声かけ", prompt: "小学生向けの簡単な挨拶や教室で使う短い英語フレーズ（Good morning, Thank youなど）を7文出力してください。", random: true },
+                { label: "フォニックス基本3文字単語", prompt: "小学生のフォニックス練習に適した3文字の基本英単語（cat, dog, sun, pen, cupなど）を15個出力してください。", random: true },
+                { label: "学校のもの・教科", prompt: "小学生が習う学校の持ち物（pencil, eraserなど）と教科（math, music, scienceなど）の英単語を合計15個出力してください。", random: true },
+                { label: "食べ物・飲み物", prompt: "小学生に身近な食べ物や飲み物（bread, milk, curry, juiceなど）の英単語を15個出力してください。", random: true },
+                { label: "天気・自然・季節の行事", prompt: "天気（sunny, rainyなど）、自然（mountain, riverなど）、季節の行事（Christmas, Halloweenなど）の英単語を合計15個出力してください。", random: true },
+                { label: "体のパーツ・気持ちの形容詞", prompt: "体のパーツ（eyes, handなど）と気持ちや状態を表す簡単な形容詞（happy, sleepy, hungryなど）の英単語を合計15個出力してください。", random: true },
+                { label: "1日の生活・基本動作", prompt: "小学生の1日の生活を表す短い英語表現（get up, eat breakfast, go to schoolなど）を10個出力してください。", random: true }
             ],
             "中学生": [
                 { label: "中1 基本動詞20選", prompt: "中学1年生で習う最も基本的な動詞を20個出力してください。", random: true },
@@ -444,7 +557,13 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 { label: "自己紹介フレーズ", prompt: "中学生レベルの簡単な自己紹介フレーズ（趣味、好きなものなど）を5文出力してください。", random: true },
                 { label: "疑問詞(5W1H)の疑問文", prompt: "中学生で習う疑問詞（What, Where, When, Who, Why, How）を使った実践的な疑問文とその答えのセットを5組（計10文）出力してください。", random: true },
                 { label: "場所・時間を示す前置詞", prompt: "in, on, at などの前置詞を使った、場所や時間を表す中学生レベルの短い例文を8文出力してください。", random: true },
-                { label: "中2・中3 重要構文（不定詞・比較など）", prompt: "中学2〜3年生で習う重要文法（不定詞、動名詞、比較、受け身など）を含んだ実践的な例文を7文出力してください。", random: true }
+                { label: "中2・中3 重要構文（不定詞・比較など）", prompt: "中学2〜3年生で習う重要文法（不定詞、動名詞、比較、受け身など）を含んだ実践的な例文を7文出力してください。", random: true },
+                { label: "中1 重要形容詞・反意語ペア", prompt: "中学1年生で習う重要な形容詞と反意語（例：big と small など、1語につき1行ずつ）を合計16語出力してください。", random: true },
+                { label: "助動詞（can・must・should・will）の例文", prompt: "中学生で習う助動詞（can, must, should, will, may）を使った自然な短い例文を8文出力してください。", random: true },
+                { label: "過去形・過去進行形の例文", prompt: "中学生レベルの過去形および過去進行形を使った自然な短い例文を8文出力してください。", random: true },
+                { label: "接続詞（when・if・because・that）の例文", prompt: "中学2年生で習う接続詞（when, if, because, that）を使った分かりやすい例文を7文出力してください。", random: true },
+                { label: "現在完了形・関係代名詞（中3総仕上げ）", prompt: "中学3年生で習う現在完了形（継続・経験・完了）と関係代名詞（who, which, that）を使った重要例文を7文出力してください。", random: true },
+                { label: "定期テスト頻出会話（道案内・買い物・お願い）", prompt: "中学英語の定期テストや高校入試で頻出の会話表現（道案内、買い物、依頼、電話など）を8文出力してください。", random: true }
             ],
             "高校・一般": [
                 { label: "入試頻出・重要単語", prompt: "高校入試や大学入試によく出る重要な英単語を15個出力してください。", random: true },
@@ -452,28 +571,73 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 { label: "名言・ことわざ", prompt: "有名な英語の名言やことわざを5文出力してください。", random: true },
                 { label: "頻出イディオム・熟語（英検準2級〜）", prompt: "大学入試や英検準2級〜2級でよく出題される重要なイディオムや熟語（例: look forward to, depend on など）を使った短い例文を8文出力してください。", random: true },
                 { label: "長文読解のための繋ぎ言葉（副詞・接続詞）", prompt: "However, Therefore, For example など、長文読解で重要になる論理展開を示す副詞や接続詞（ディスコースマーカー）を使った例文を7文出力してください。", random: true },
-                { label: "日本人が間違えやすい英語表現", prompt: "日本人が間違えやすい英語表現や、和製英語の正しい英語表現（例: クレーム -> complaint）を使った例文を6文出力してください。", random: true }
+                { label: "日本人が間違えやすい英語表現", prompt: "日本人が間違えやすい英語表現や、和製英語の正しい英語表現（例: クレーム -> complaint）を使った例文を6文出力してください。", random: true },
+                { label: "紛らわしい英単語・類義語の使い分け", prompt: "つづりや意味が紛らわしい英単語（例：affect と effect、borrow と lend など、1項目につき1行ずつ）の使い分けが分かる重要単語または短いフレーズを合計12個出力してください。", random: true },
+                { label: "海外旅行フレーズ（空港・ホテル・レストラン）", prompt: "海外旅行の空港、ホテル、レストランですぐ使える実用的な英語フレーズを8文出力してください。", random: true },
+                { label: "ビジネス基礎フレーズ（メール・会議）", prompt: "英語のビジネスメールやオンライン会議でよく使う丁寧で実用的なフレーズを7文出力してください。", random: true },
+                { label: "ニュース・時事・IT関連の重要語彙", prompt: "英語ニュース、環境問題、AI・IT分野でよく登場する重要英単語を15個出力してください。", random: true },
+                { label: "仮定法・分詞構文・強調構文の例文", prompt: "高校英語の重要文法（仮定法過去・仮定法過去完了、分詞構文、強調構文）を使った洗練された例文を6文出力してください。", random: true }
+            ],
+            "英検対策": [
+                { label: "英検5級 頻出単語・基本表現", prompt: "英検5級で頻出の基本英単語および短い基本フレーズを15個出力してください。", random: true },
+                { label: "英検4級 頻出単語・重要熟語", prompt: "英検4級で頻出の英単語と重要熟語（look for, get to など）を合計15個出力してください。", random: true },
+                { label: "英検3級 頻出単語・二次面接向け短文", prompt: "英検3級の筆記および二次面接（スピーキング）で役立つ重要表現・短い応答例文を8文出力してください。", random: true },
+                { label: "英検準2級 頻出単語・熟語例文", prompt: "英検準2級でよく出題される重要単語・熟語を含んだ実用的な例文を8文出力してください。", random: true },
+                { label: "英検2級 頻出単語・長文読解表現", prompt: "英検2級の語彙問題や長文読解・英作文で頻出の重要英単語および表現を12個出力してください。", random: true }
             ]
         };
 
+        function initSpeechVoices() {
+            if (!('speechSynthesis' in window) || !window.speechSynthesis.getVoices) return;
+            const load = function() {
+                try {
+                    const list = window.speechSynthesis.getVoices();
+                    if (list && list.length > 0) cachedSpeechVoices = list;
+                } catch (e) {}
+            };
+            load();
+            if (typeof window.speechSynthesis.addEventListener === 'function') {
+                window.speechSynthesis.addEventListener('voiceschanged', load);
+            } else {
+                window.speechSynthesis.onvoiceschanged = load;
+            }
+        }
+
         window.onload = () => {
-            fontChanged(); initRowOptions(); toggleHeaderInputs(); updatePresetThemes(); autoZoom();
+            isRestoringState = true;
+            initSpeechVoices();
+            fontChanged(true);
+            initRowOptions();
+            toggleHeaderInputs(true);
+            updatePresetThemes();
             updateHistorySelect();
-            toggleRubyOptions();
+            toggleRubyOptions(true);
+            restoreDraft();
+            isRestoringState = false;
+            updateLayout();
+            autoZoom();
             window.addEventListener('resize', autoZoom);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => { updateLayout(); });
+            }
         };
 
         function showToast(message, isError = false) {
             const toast = document.getElementById('toast');
+            if (toastTimer) {
+                clearTimeout(toastTimer);
+                toastTimer = null;
+            }
             toast.textContent = message;
-            toast.className = `fixed bottom-4 right-4 px-4 py-3 rounded shadow-lg transform transition-all duration-300 z-50 text-white font-medium text-sm pointer-events-none ${isError ? 'bg-red-600' : 'bg-gray-800'}`;
+            toast.className = 'fixed bottom-4 right-4 px-4 py-3 rounded shadow-lg transform transition-all duration-300 z-50 text-white font-medium text-sm pointer-events-none ' + (isError ? 'bg-red-600' : 'bg-gray-800');
             
             requestAnimationFrame(() => {
                 toast.classList.remove('translate-y-20', 'opacity-0');
             });
 
-            setTimeout(() => {
+            toastTimer = setTimeout(() => {
                 toast.classList.add('translate-y-20', 'opacity-0');
+                toastTimer = null;
             }, 3000);
         }
 
@@ -502,24 +666,179 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             });
         }
 
-        function toggleHeaderInputs() {
+        function toggleHeaderInputs(skipUpdate = false) {
             const show = document.getElementById('show-header').checked;
-            document.getElementById('header-inputs').style.display = show ? 'block' : 'none'; updateLayout();
+            document.getElementById('header-inputs').style.display = show ? 'block' : 'none';
+            if (!skipUpdate) updateLayout();
         }
 
-        function toggleRubyOptions() {
+        function toggleRubyOptions(skipUpdate = false) {
             const show = document.getElementById('show-ruby').checked;
             document.getElementById('ruby-options').style.display = show ? 'block' : 'none';
+            if (!skipUpdate) updateLayout();
+        }
+
+        function backupMainText() {
+            lastTextBackup = document.getElementById('main-text').value;
+            const btn = document.getElementById('btn-undo-text');
+            if (btn) {
+                btn.disabled = false;
+                btn.className = 'px-2.5 py-1.5 text-xs rounded border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 transition';
+            }
+        }
+
+        function clearMainText() {
+            const textarea = document.getElementById('main-text');
+            if (!textarea.value) return;
+            backupMainText();
+            textarea.value = '';
             updateLayout();
+            showToast('テキストをクリアしました（「元に戻す」で復元できます）');
         }
 
-        function focusTextArea() {
-            const sidebar = document.getElementById('sidebar');
-            if (sidebar.classList.contains('-translate-x-full')) toggleSidebar();
-            setTimeout(() => { document.getElementById('main-text').focus(); }, 300);
+        function undoMainText() {
+            if (lastTextBackup === null) return;
+            const textarea = document.getElementById('main-text');
+            const current = textarea.value;
+            textarea.value = lastTextBackup;
+            lastTextBackup = current;
+            updateLayout();
+            showToast('直前のテキストに戻しました');
         }
 
-        function setOrientation(type) {
+        function syncQuickPresetHighlight() {
+            const cols = document.getElementById('columns').value;
+            const rows = document.getElementById('rows').value;
+            const rowGap = document.getElementById('row-gap').value;
+            const textColor = document.getElementById('text-color').value;
+            const practiceMode = document.getElementById('practice-mode').value;
+            const showRuby = document.getElementById('show-ruby').checked;
+            const rubyRadio = document.querySelector('input[name="ruby-type"]:checked');
+            const rubyType = rubyRadio ? rubyRadio.value : 'ja';
+
+            let matched = null;
+            if (showRuby && rubyType === 'ja') {
+                if (state.orientation === 'portrait') {
+                    if (cols === '1' && rows === '15' && rowGap === '25' && textColor === 'color-black' && practiceMode === 'none') {
+                        matched = 'normal';
+                    } else if (cols === '1' && rows === '12' && textColor === 'color-trace-normal' && practiceMode === 'trace-blank') {
+                        matched = 'trace';
+                    } else if (cols === '1' && rows === '12' && textColor === 'color-black' && practiceMode === 'model-trace-blank') {
+                        matched = 'intensive';
+                    } else if (cols === '3' && rows === '12' && textColor === 'color-black' && practiceMode === 'none') {
+                        matched = 'vocab';
+                    } else if (cols === '1' && rows === '12' && textColor === 'color-transparent' && practiceMode === 'none') {
+                        matched = 'test';
+                    }
+                } else if (state.orientation === 'landscape') {
+                    if (cols === '1' && rows === '8' && textColor === 'color-black' && practiceMode === 'none') {
+                        matched = 'long';
+                    }
+                }
+            }
+
+            const buttons = document.querySelectorAll('[data-quick-preset]');
+            for (let i = 0; i < buttons.length; i++) {
+                const btn = buttons[i];
+                if (btn.getAttribute('data-quick-preset') === matched) {
+                    btn.className = 'bg-emerald-600 text-white border border-emerald-700 rounded py-2 px-2 text-xs font-bold shadow-sm transition text-center';
+                } else {
+                    btn.className = 'bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded py-2 px-2 text-xs font-medium transition text-center';
+                }
+            }
+        }
+
+        function applyQuickPreset(mode) {
+            if (mode === 'normal') {
+                setOrientation('portrait', true);
+                document.getElementById('columns').value = '1';
+                initRowOptions();
+                document.getElementById('rows').value = '15';
+                document.getElementById('row-gap').value = '25';
+                document.getElementById('line-theme').value = 'color';
+                document.getElementById('text-color').value = 'color-black';
+                document.getElementById('practice-mode').value = 'none';
+                document.getElementById('show-ruby').checked = true;
+                toggleRubyOptions(true);
+                const jaRadio = document.querySelector('input[name="ruby-type"][value="ja"]');
+                if (jaRadio) jaRadio.checked = true;
+                updateLayout();
+                autoZoom();
+                showToast('「通常（標準）」レイアウトに戻しました');
+            } else if (mode === 'trace') {
+                setOrientation('portrait', true);
+                document.getElementById('columns').value = '1';
+                initRowOptions();
+                document.getElementById('rows').value = '12';
+                document.getElementById('text-color').value = 'color-trace-normal';
+                document.getElementById('practice-mode').value = 'trace-blank';
+                document.getElementById('show-ruby').checked = true;
+                toggleRubyOptions(true);
+                const jaRadio = document.querySelector('input[name="ruby-type"][value="ja"]');
+                if (jaRadio) jaRadio.checked = true;
+                updateLayout();
+                autoZoom();
+                showToast('「なぞり練習」レイアウトに切り替えました');
+            } else if (mode === 'intensive') {
+                setOrientation('portrait', true);
+                document.getElementById('columns').value = '1';
+                initRowOptions();
+                document.getElementById('rows').value = '12';
+                document.getElementById('text-color').value = 'color-black';
+                document.getElementById('practice-mode').value = 'model-trace-blank';
+                document.getElementById('show-ruby').checked = true;
+                toggleRubyOptions(true);
+                const jaRadio = document.querySelector('input[name="ruby-type"][value="ja"]');
+                if (jaRadio) jaRadio.checked = true;
+                updateLayout();
+                autoZoom();
+                showToast('「しっかり練習（お手本＋なぞり＋空行）」に切り替えました');
+            } else if (mode === 'vocab') {
+                setOrientation('portrait', true);
+                document.getElementById('columns').value = '3';
+                initRowOptions();
+                document.getElementById('rows').value = '12';
+                document.getElementById('text-color').value = 'color-black';
+                document.getElementById('practice-mode').value = 'none';
+                document.getElementById('show-ruby').checked = true;
+                toggleRubyOptions(true);
+                const jaRadio = document.querySelector('input[name="ruby-type"][value="ja"]');
+                if (jaRadio) jaRadio.checked = true;
+                updateLayout();
+                autoZoom();
+                showToast('「単語3列」レイアウトに切り替えました');
+            } else if (mode === 'long') {
+                setOrientation('landscape', true);
+                document.getElementById('columns').value = '1';
+                initRowOptions();
+                document.getElementById('rows').value = '8';
+                document.getElementById('text-color').value = 'color-black';
+                document.getElementById('practice-mode').value = 'none';
+                document.getElementById('show-ruby').checked = true;
+                toggleRubyOptions(true);
+                const jaRadio = document.querySelector('input[name="ruby-type"][value="ja"]');
+                if (jaRadio) jaRadio.checked = true;
+                updateLayout();
+                autoZoom();
+                showToast('「長文・横向き（A4横）」レイアウトに切り替えました');
+            } else if (mode === 'test') {
+                setOrientation('portrait', true);
+                document.getElementById('columns').value = '1';
+                initRowOptions();
+                document.getElementById('rows').value = '12';
+                document.getElementById('text-color').value = 'color-transparent';
+                document.getElementById('practice-mode').value = 'none';
+                document.getElementById('show-ruby').checked = true;
+                toggleRubyOptions(true);
+                const jaRadio = document.querySelector('input[name="ruby-type"][value="ja"]');
+                if (jaRadio) jaRadio.checked = true;
+                updateLayout();
+                autoZoom();
+                showToast('「英作文テスト（英語隠し）」に切り替えました');
+            }
+        }
+
+        function setOrientation(type, skipUpdate = false) {
             state.orientation = type;
             const btnP = document.getElementById('btn-portrait'); const btnL = document.getElementById('btn-landscape');
             
@@ -530,7 +849,9 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 btnL.className = "flex-1 py-2 border border-blue-600 bg-blue-50 text-blue-700 rounded text-sm font-medium transition";
                 btnP.className = "flex-1 py-2 border border-gray-300 bg-white text-gray-600 rounded text-sm font-medium hover:bg-gray-50 transition";
             }
-            initRowOptions(); updateLayout(); autoZoom();
+            if (!skipUpdate) {
+                initRowOptions(); updateLayout(); autoZoom();
+            }
         }
 
         function initRowOptions() {
@@ -539,7 +860,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             rowSelect.innerHTML = '';
             let maxRows = isPortrait ? 25 : 15; let defaultRows = isPortrait ? (cols === 1 ? 15 : 12) : 8; 
             for (let i = 1; i <= maxRows; i++) {
-                const opt = document.createElement('option'); opt.value = i; opt.textContent = `${i} 行`;
+                const opt = document.createElement('option'); opt.value = i; opt.textContent = i + ' 行';
                 if (i === defaultRows && !currentVal) opt.selected = true;
                 if (currentVal && i == currentVal) opt.selected = true;
                 rowSelect.appendChild(opt);
@@ -558,7 +879,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             document.getElementById('zoom-level').textContent = Math.round(state.zoom * 100) + '%';
         }
 
-        function fontChanged() {
+        function fontChanged(skipUpdate = false) {
             const fontFamily = document.getElementById('font-family').value;
             const scaleInput = document.getElementById('font-scale'); const offsetInput = document.getElementById('font-offset');
             if (fontFamily === 'font-block') { scaleInput.value = 0.85; offsetInput.value = -12; }
@@ -566,13 +887,123 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             else if (fontFamily === 'font-playpen') { scaleInput.value = 0.80; offsetInput.value = -15; }
             else if (fontFamily === 'font-quicksand') { scaleInput.value = 0.85; offsetInput.value = -14; }
             else { scaleInput.value = 0.85; offsetInput.value = -15; }
-            updateLayoutUI(); 
+            updateLayoutUI(skipUpdate); 
         }
 
-        function updateLayoutUI() {
+        function updateLayoutUI(skipUpdate = false) {
             document.getElementById('val-font-size').textContent = Math.round(document.getElementById('font-scale').value * 100) + '%';
             document.getElementById('val-font-offset').textContent = document.getElementById('font-offset').value + '%';
-            updateLayout();
+            if (!skipUpdate) updateLayout();
+        }
+
+        function expandPracticeLines(wrappedLines, practiceMode, baseTextColor) {
+            if (!practiceMode || practiceMode === 'none') return wrappedLines;
+            const isTestHidden = baseTextColor === 'color-transparent';
+            const modelColor = isTestHidden ? 'color-transparent' : 'color-black';
+            const traceColor = isTestHidden ? 'color-transparent' : (baseTextColor === 'color-black' ? 'color-trace-normal' : baseTextColor);
+            const expanded = [];
+
+            for (let i = 0; i < wrappedLines.length; i++) {
+                const item = wrappedLines[i];
+                if (!item.text && !item.ruby) {
+                    expanded.push(item);
+                    continue;
+                }
+
+                if (practiceMode === 'trace-blank') {
+                    expanded.push({
+                        text: item.text,
+                        ruby: item.ruby,
+                        rubyScale: item.rubyScale,
+                        originalIndex: item.originalIndex,
+                        overrideColorClass: traceColor
+                    });
+                    expanded.push({
+                        text: '',
+                        ruby: '',
+                        rubyScale: 1.0,
+                        originalIndex: item.originalIndex,
+                        overrideColorClass: null
+                    });
+                } else if (practiceMode === 'model-blank') {
+                    expanded.push({
+                        text: item.text,
+                        ruby: item.ruby,
+                        rubyScale: item.rubyScale,
+                        originalIndex: item.originalIndex,
+                        overrideColorClass: modelColor
+                    });
+                    expanded.push({
+                        text: '',
+                        ruby: '',
+                        rubyScale: 1.0,
+                        originalIndex: item.originalIndex,
+                        overrideColorClass: null
+                    });
+                } else if (practiceMode === 'model-trace-blank') {
+                    expanded.push({
+                        text: item.text,
+                        ruby: item.ruby,
+                        rubyScale: item.rubyScale,
+                        originalIndex: item.originalIndex,
+                        overrideColorClass: modelColor
+                    });
+                    expanded.push({
+                        text: item.text,
+                        ruby: '',
+                        rubyScale: 1.0,
+                        originalIndex: item.originalIndex,
+                        overrideColorClass: traceColor
+                    });
+                    expanded.push({
+                        text: '',
+                        ruby: '',
+                        rubyScale: 1.0,
+                        originalIndex: item.originalIndex,
+                        overrideColorClass: null
+                    });
+                } else {
+                    expanded.push(item);
+                }
+            }
+            return expanded;
+        }
+
+        function appendBindingGuide(page, bindingType, extraMargin, isPortrait, isOdd) {
+            if (bindingType === 'none' || extraMargin <= 0) return;
+
+            if (bindingType === 'equal') {
+                const guide = document.createElement('div');
+                guide.className = 'binding-guide binding-guide-equal';
+                guide.style.top = extraMargin + 'px';
+                guide.style.bottom = extraMargin + 'px';
+                guide.style.left = extraMargin + 'px';
+                guide.style.right = extraMargin + 'px';
+                page.appendChild(guide);
+                return;
+            }
+
+            const guide = document.createElement('div');
+            guide.textContent = 'とじしろ';
+
+            if (isPortrait) {
+                if (bindingType === 'single' || (bindingType === 'double' && isOdd)) {
+                    guide.className = 'binding-guide binding-guide-left';
+                    guide.style.width = extraMargin + 'px';
+                } else {
+                    guide.className = 'binding-guide binding-guide-right';
+                    guide.style.width = extraMargin + 'px';
+                }
+            } else {
+                if (bindingType === 'single' || (bindingType === 'double' && isOdd)) {
+                    guide.className = 'binding-guide binding-guide-top';
+                    guide.style.height = extraMargin + 'px';
+                } else {
+                    guide.className = 'binding-guide binding-guide-bottom';
+                    guide.style.height = extraMargin + 'px';
+                }
+            }
+            page.appendChild(guide);
         }
 
         function updateLayout() {
@@ -590,10 +1021,14 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
 
             const fontFamily = document.getElementById('font-family').value;
             const textColorClass = document.getElementById('text-color').value;
+            const lineThemeKey = document.getElementById('line-theme').value;
+            const lineTheme = LINE_THEMES[lineThemeKey] || LINE_THEMES.color;
+            const practiceMode = document.getElementById('practice-mode').value;
             const showHeader = document.getElementById('show-header').checked;
             const showRuby = document.getElementById('show-ruby').checked;
             
-            const rubyType = document.querySelector('input[name="ruby-type"]:checked').value;
+            const rubyRadio = document.querySelector('input[name="ruby-type"]:checked');
+            const rubyType = rubyRadio ? rubyRadio.value : 'ja';
 
             const container = document.getElementById('pages-container'); container.innerHTML = '';
 
@@ -607,19 +1042,45 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             }
 
             const pageHeight = (state.orientation === 'portrait' ? 1123 : 794) - verticalPaddingTotal;
-            const headerTotalHeight = showHeader ? 71 : 0; const availableGridHeight = pageHeight - headerTotalHeight;
-            const rowHeightPx = (availableGridHeight - (rowGap * (state.rows - 1))) / state.rows;
-            const rubyHeightPx = showRuby ? 18 : 0; const fourLinesHeightPx = rowHeightPx - rubyHeightPx; 
-            const fontSizePx = fourLinesHeightPx * fontScale; 
+            const headerTotalHeight = showHeader ? 71 : 0;
+            const availableGridHeight = Math.max(40, pageHeight - headerTotalHeight - 2);
+            const rawRubyHeightPx = showRuby ? 18 : 0;
+            const maxPossibleRowHeight = availableGridHeight / state.rows;
+            const minRowHeightPx = Math.min(rawRubyHeightPx + 18, maxPossibleRowHeight);
+            const maxAllowedGap = state.rows > 1 ? Math.max(0, Math.floor((availableGridHeight - (minRowHeightPx * state.rows)) / (state.rows - 1))) : 0;
+            const effectiveRowGap = Math.min(rowGap, maxAllowedGap);
+            const rowHeightPx = Math.min(maxPossibleRowHeight, Math.max(minRowHeightPx, (availableGridHeight - (effectiveRowGap * (state.rows - 1))) / state.rows));
+            const rubyHeightPx = showRuby ? (rowHeightPx >= 36 ? 18 : Math.max(10, Math.floor(rowHeightPx * 0.45))) : 0;
+            const fourLinesHeightPx = Math.max(10, rowHeightPx - rubyHeightPx);
+            const fontSizePx = Math.max(8, fourLinesHeightPx * fontScale);
 
-            const processedLines = processTextForWrapping(state.text, fontFamily, fontSizePx, state.columns, rubyType, extraMargin, bindingType);
+            const wrappedLines = processTextForWrapping(state.text, fontFamily, fontSizePx, state.columns, rubyType, extraMargin, bindingType);
+            const processedLines = expandPracticeLines(wrappedLines, practiceMode, textColorClass);
             const linesPerPage = state.rows * state.columns;
             const totalPages = Math.max(1, Math.ceil(processedLines.length / linesPerPage));
+            const totalSlots = totalPages * linesPerPage;
+            const remainingLines = Math.max(0, totalSlots - processedLines.length);
+
+            const statsEl = document.getElementById('page-stats');
+            if (statsEl) {
+                statsEl.textContent = remainingLines === 0
+                    ? '全 ' + totalPages + ' ページ（ぴったり）'
+                    : '全 ' + totalPages + ' ページ（残り ' + remainingLines + ' 行空き）';
+            }
+
+            const fourLinesSvgHtml =
+                '<svg width="100%" height="100%" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+                '<line x1="0" y1="0%" x2="100%" y2="0%" stroke="' + lineTheme.outer + '" stroke-width="' + lineTheme.width + '"/>' +
+                '<line x1="0" y1="33.33%" x2="100%" y2="33.33%" stroke="' + lineTheme.middle + '" stroke-width="' + lineTheme.width + '" stroke-dasharray="6,4"/>' +
+                '<line x1="0" y1="66.66%" x2="100%" y2="66.66%" stroke="' + lineTheme.outer + '" stroke-width="' + lineTheme.width + '"/>' +
+                '<line x1="0" y1="100%" x2="100%" y2="100%" stroke="' + lineTheme.outer + '" stroke-width="' + lineTheme.width + '"/>' +
+                '</svg>';
+
             let lineIndex = 0;
 
             for (let p = 0; p < totalPages; p++) {
                 const page = document.createElement('div');
-                page.className = `a4-page ${fontFamily}`;
+                page.className = 'a4-page ' + fontFamily;
                 if (state.orientation === 'landscape') page.classList.add('landscape');
                 
                 // とじしろの個別設定
@@ -627,6 +1088,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 let pBottom = paddingBase;
                 let pLeft = paddingBase;
                 let pRight = paddingBase;
+                const isOdd = p % 2 === 0; // 0-indexedなので 0, 2, 4... が奇数ページ
 
                 if (bindingType === 'equal') {
                     pTop += extraMargin;
@@ -634,7 +1096,6 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                     pLeft += extraMargin;
                     pRight += extraMargin;
                 } else if (bindingType !== 'none') {
-                    const isOdd = p % 2 === 0; // 0-indexedなので 0, 2, 4... が奇数ページ
                     if (state.orientation === 'portrait') {
                         if (bindingType === 'single' || (bindingType === 'double' && isOdd)) {
                             pLeft += extraMargin;
@@ -650,10 +1111,12 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                     }
                 }
                 
-                page.style.paddingTop = `${pTop}px`;
-                page.style.paddingBottom = `${pBottom}px`;
-                page.style.paddingLeft = `${pLeft}px`;
-                page.style.paddingRight = `${pRight}px`;
+                page.style.paddingTop = pTop + 'px';
+                page.style.paddingBottom = pBottom + 'px';
+                page.style.paddingLeft = pLeft + 'px';
+                page.style.paddingRight = pRight + 'px';
+
+                appendBindingGuide(page, bindingType, extraMargin, state.orientation === 'portrait', isOdd);
                 
                 if (showHeader) {
                     const titleVal = document.getElementById('header-title').value;
@@ -661,32 +1124,38 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                     const nameVal = document.getElementById('header-name').value;
                     const headerDiv = document.createElement('div');
                     headerDiv.className = 'print-header';
-                    headerDiv.innerHTML = `<div class="print-header-title">${titleVal}</div><div class="print-header-info"><span>${classVal}</span><span style="min-width: 150px;">${nameVal}</span></div>`;
+                    const titleDiv = document.createElement('div');
+                    titleDiv.className = 'print-header-title';
+                    titleDiv.textContent = titleVal;
+                    const infoDiv = document.createElement('div');
+                    infoDiv.className = 'print-header-info';
+                    const classSpan = document.createElement('span');
+                    classSpan.textContent = classVal;
+                    const nameSpan = document.createElement('span');
+                    nameSpan.style.minWidth = '150px';
+                    nameSpan.textContent = nameVal;
+                    infoDiv.appendChild(classSpan);
+                    infoDiv.appendChild(nameSpan);
+                    headerDiv.appendChild(titleDiv);
+                    headerDiv.appendChild(infoDiv);
                     page.appendChild(headerDiv);
                 }
 
                 const gridDiv = document.createElement('div');
-                gridDiv.style.display = 'grid'; gridDiv.style.gridTemplateColumns = `repeat(${state.columns}, 1fr)`;
+                gridDiv.style.display = 'grid'; gridDiv.style.gridTemplateColumns = 'repeat(' + state.columns + ', 1fr)';
                 gridDiv.style.gap = '20px'; gridDiv.style.flex = '1';
 
                 for (let c = 0; c < state.columns; c++) {
                     const colDiv = document.createElement('div'); colDiv.className = 'column';
                     for (let r = 0; r < state.rows; r++) {
                         const lineDiv = document.createElement('div'); lineDiv.className = 'line-row';
-                        lineDiv.style.height = `${rowHeightPx}px`; 
-                        if (r < state.rows - 1) lineDiv.style.marginBottom = `${rowGap}px`;
+                        lineDiv.style.height = rowHeightPx + 'px'; 
+                        if (r < state.rows - 1) lineDiv.style.marginBottom = effectiveRowGap + 'px';
 
                         const linesBg = document.createElement('div');
                         linesBg.className = 'four-lines-svg';
-                        linesBg.style.top = `${rubyHeightPx}px`; linesBg.style.height = `${fourLinesHeightPx}px`;
-                        linesBg.innerHTML = `
-                            <svg width="100%" height="100%" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-                                <line x1="0" y1="0%" x2="100%" y2="0%" stroke="#ff9999" stroke-width="1"/>
-                                <line x1="0" y1="33.33%" x2="100%" y2="33.33%" stroke="#99ccff" stroke-width="1" stroke-dasharray="6,4"/>
-                                <line x1="0" y1="66.66%" x2="100%" y2="66.66%" stroke="#ff9999" stroke-width="1"/>
-                                <line x1="0" y1="100%" x2="100%" y2="100%" stroke="#ff9999" stroke-width="1"/>
-                            </svg>
-                        `;
+                        linesBg.style.top = rubyHeightPx + 'px'; linesBg.style.height = fourLinesHeightPx + 'px';
+                        linesBg.innerHTML = fourLinesSvgHtml;
                         lineDiv.appendChild(linesBg);
 
                         if (lineIndex < processedLines.length) {
@@ -700,21 +1169,22 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                                 jumpToLine(lineData.originalIndex);
                             };
 
+                            const effectiveColorClass = lineData.overrideColorClass || textColorClass;
                             const textSpan = document.createElement('div');
-                            textSpan.className = `text-content ${textColorClass}`;
-                            textSpan.style.fontSize = `${fontSizePx}px`; textSpan.style.top = `${rubyHeightPx}px`; textSpan.style.height = `${fourLinesHeightPx}px`;
-                            textSpan.style.transform = `translateY(${fontOffset}%)`; textSpan.textContent = lineData.text;
+                            textSpan.className = 'text-content ' + effectiveColorClass;
+                            textSpan.style.fontSize = fontSizePx + 'px'; textSpan.style.top = rubyHeightPx + 'px'; textSpan.style.height = fourLinesHeightPx + 'px';
+                            textSpan.style.transform = 'translateY(' + fontOffset + '%)'; textSpan.textContent = lineData.text;
                             lineDiv.appendChild(textSpan);
 
                             if (showRuby && lineData.ruby) {
                                 const rubySpan = document.createElement('div');
                                 rubySpan.className = 'ruby-content'; 
                                 rubySpan.style.top = '0'; 
-                                rubySpan.style.height = `${rubyHeightPx}px`;
+                                rubySpan.style.height = rubyHeightPx + 'px';
                                 
-                                // ★ 解決策A: ルビが長すぎる場合は自動で縮小して枠内に収める
+                                // ルビが長すぎる場合は自動で縮小して枠内に収める
                                 if (lineData.rubyScale < 1) {
-                                    rubySpan.style.transform = `scale(${lineData.rubyScale})`;
+                                    rubySpan.style.transform = 'scale(' + lineData.rubyScale + ')';
                                 }
                                 
                                 rubySpan.textContent = lineData.ruby;
@@ -731,25 +1201,37 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 if (pageNumPos !== 'none') {
                     const pageNumFormat = document.getElementById('page-num-format').value;
                     let pageText = ''; const current = p + 1;
-                    if (pageNumFormat === 'simple') pageText = current;
-                    else if (pageNumFormat === 'hyphen') pageText = `- ${current} -`;
-                    else if (pageNumFormat === 'fraction') pageText = `${current} / ${totalPages}`;
-                    else if (pageNumFormat === 'english') pageText = `Page ${current}`;
+                    if (pageNumFormat === 'simple') pageText = String(current);
+                    else if (pageNumFormat === 'hyphen') pageText = '- ' + current + ' -';
+                    else if (pageNumFormat === 'fraction') pageText = current + ' / ' + totalPages;
+                    else if (pageNumFormat === 'english') pageText = 'Page ' + current;
                     const pageNumDiv = document.createElement('div');
-                    pageNumDiv.className = `page-number ${pageNumPos}`; pageNumDiv.textContent = pageText;
+                    pageNumDiv.className = 'page-number ' + pageNumPos; pageNumDiv.textContent = pageText;
                     
-                    // ページ番号が穴あけに被らないよう、余白に応じて動的に配置
+                    // ページ番号が穴あけやヘッダー・4線に被らないよう、余白中央へ動的に配置
                     if (pageNumPos === 'top-right') {
-                        pageNumDiv.style.right = `${pRight}px`;
-                        pageNumDiv.style.top = `${pTop / 2}px`;
+                        pageNumDiv.style.right = pRight + 'px';
+                        pageNumDiv.style.top = Math.max(6, (pTop - 18) / 2) + 'px';
                     } else if (pageNumPos === 'bottom-center') {
-                        pageNumDiv.style.bottom = `${pBottom / 2}px`;
+                        pageNumDiv.style.bottom = Math.max(6, (pBottom - 18) / 2) + 'px';
                     }
                     
                     page.appendChild(pageNumDiv);
                 }
                 container.appendChild(page);
             }
+
+            syncQuickPresetHighlight();
+
+            if (!isRestoringState) {
+                scheduleDraftSave();
+            }
+        }
+
+        function splitLineParts(line) {
+            const rawParts = /\s+\/\s+/.test(line) ? line.split(/\s+\/\s+/) : line.split('/');
+            if (rawParts.length <= 3) return rawParts;
+            return [rawParts[0], rawParts[1], rawParts.slice(2).join(' / ')];
         }
 
         function processTextForWrapping(rawText, fontClass, fontSize, colCount, rubyType, extraMargin, bindingType) {
@@ -774,24 +1256,29 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 const line = rawLines[i];
                 if (line === '') { wrappedLines.push({ text: '', ruby: '', rubyScale: 1.0, originalIndex: i }); continue; }
 
-                const parts = line.split('/'); 
+                const parts = splitLineParts(line);
                 const englishPart = parts[0].trim();
                 
                 let rubyPart = '';
                 if (parts.length > 1) {
                     const jaPart = parts[1].trim();
-                    const kanaPart = parts.length > 2 ? parts[2].trim() : jaPart; 
+                    const hasKana = parts.length > 2 && parts[2].trim() !== '';
+                    const kanaPart = hasKana ? parts[2].trim() : jaPart; 
                     
                     if (rubyType === 'kana') {
                         rubyPart = kanaPart;
                     } else if (rubyType === 'both') {
-                        rubyPart = `${kanaPart}（${jaPart}）`;
+                        if (hasKana && jaPart) {
+                            rubyPart = kanaPart + '（' + jaPart + '）';
+                        } else {
+                            rubyPart = hasKana ? kanaPart : jaPart;
+                        }
                     } else {
                         rubyPart = jaPart;
                     }
                 }
 
-                // ★ 解決策A: ルビの幅を測定し、はみ出る場合の縮小率（スケール）を計算
+                // ルビの幅を測定し、はみ出る場合の縮小率（スケール）を計算
                 let rubyScale = 1.0;
                 if (rubyPart) {
                     measureDiv.className = ''; // 英語のフォントを外す
@@ -808,7 +1295,8 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 if (englishPart === '') { wrappedLines.push({ text: '', ruby: rubyPart, rubyScale: rubyScale, originalIndex: i }); continue; }
 
                 // 英語用の測定設定に戻す
-                measureDiv.className = fontClass; measureDiv.style.fontSize = `${fontSize}px`; measureDiv.style.whiteSpace = 'pre'; 
+                measureDiv.style.fontFamily = '';
+                measureDiv.className = fontClass; measureDiv.style.fontSize = fontSize + 'px'; measureDiv.style.whiteSpace = 'pre'; 
 
                 const words = englishPart.split(' '); let currentLine = ''; let isFirstLineOfBlock = true;
 
@@ -878,137 +1366,342 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             const containerHTML = document.getElementById('pages-container').innerHTML;
             const isPortrait = state.orientation === 'portrait'; 
             const pageSize = isPortrait ? 'A4 portrait' : 'A4 landscape';
+            const printWidth = isPortrait ? '793px' : '1122px';
+            const printHeight = isPortrait ? '1122px' : '793px';
 
-            const html = `
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <title>印刷 - AI英語プリントメーカー</title>
-    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Dancing+Script:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=Playpen+Sans:wght@400;700&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">
-    <style>
-        body { margin: 0; padding: 0; background: white; font-family: 'Noto Sans JP', sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-        @page { size: ${pageSize}; margin: 0; }
-        .a4-page { width: ${isPortrait ? '794px' : '1123px'}; height: ${isPortrait ? '1123px' : '794px'}; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; page-break-after: always; position: relative; margin: 0 auto; box-shadow: none; }
-        .font-block { font-family: 'Comic Neue', cursive; } .font-standard { font-family: Arial, Helvetica, sans-serif; } .font-cursive { font-family: 'Dancing Script', cursive; } .font-playpen { font-family: 'Playpen Sans', cursive; } .font-quicksand { font-family: 'Quicksand', sans-serif; }
-        .color-black { color: #000000 !important; } .color-trace-dark { color: #6b7280 !important; } .color-trace-normal { color: #9ca3af !important; } .color-trace-light { color: #d1d5db !important; } .color-transparent { color: transparent !important; }
-        .print-header { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #333; padding-bottom: 0.5rem; margin-bottom: 1rem; font-family: 'Noto Sans JP', sans-serif; height: 45px; box-sizing: content-box; }
-        .print-header-title { font-size: 1.5rem; font-weight: bold; } .print-header-info { font-size: 1.1rem; display: flex; gap: 1.5rem; }
-        .column { position: relative; height: 100%; overflow: hidden; } .line-row { position: relative; width: 100%; }
-        .four-lines-svg { position: absolute; left: 0; width: 100%; z-index: 1; pointer-events: none; }
-        .text-content { position: absolute; left: 0; width: 100%; z-index: 2; line-height: 1; white-space: pre; pointer-events: none; }
-        .ruby-content { position: absolute; left: 0; width: 100%; font-family: 'Noto Sans JP', sans-serif; font-size: 12px; color: #4b5563; z-index: 3; display: flex; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; pointer-events: none; white-space: nowrap; transform-origin: left bottom; }
-        .page-number { position: absolute; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; color: #4b5563; }
-        .page-number.top-right { text-align: right; } .page-number.bottom-center { left: 0; width: 100%; text-align: center; }
-    </style>
-</head>
-<body>
-    ${containerHTML}
-    <script>
-        window.onload = () => { document.fonts.ready.then(() => { setTimeout(() => { window.print(); }, 500); }); };
-    <\/script>
-</body>
-</html>`;
+            const html = '<!DOCTYPE html>\n'
+                + '<html lang="ja">\n'
+                + '<head>\n'
+                + '    <meta charset="UTF-8">\n'
+                + '    <title>印刷 - AI英語プリントメーカー</title>\n'
+                + '    <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&family=Dancing+Script:wght@400;700&family=Noto+Sans+JP:wght@400;500;700&family=Playpen+Sans:wght@400;700&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">\n'
+                + '    <style>\n'
+                + '        body { margin: 0; padding: 0; background: white; font-family: \'Noto Sans JP\', sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }\n'
+                + '        @page { size: ' + pageSize + '; margin: 0; }\n'
+                + '        .a4-page { width: ' + printWidth + '; height: ' + printHeight + '; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; page-break-after: always; break-after: page; position: relative; margin: 0 auto; box-shadow: none; }\n'
+                + '        .a4-page:last-child { page-break-after: auto; break-after: auto; }\n'
+                + '        .binding-guide { display: none !important; }\n'
+                + '        .font-block { font-family: \'Comic Neue\', cursive; } .font-standard { font-family: Arial, Helvetica, sans-serif; } .font-cursive { font-family: \'Dancing Script\', cursive; } .font-playpen { font-family: \'Playpen Sans\', cursive; } .font-quicksand { font-family: \'Quicksand\', sans-serif; }\n'
+                + '        .color-black { color: #000000 !important; } .color-trace-dark { color: #6b7280 !important; } .color-trace-normal { color: #9ca3af !important; } .color-trace-light { color: #d1d5db !important; } .color-transparent { color: transparent !important; }\n'
+                + '        .print-header { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; border-bottom: 2px solid #333; padding-bottom: 0.5rem; margin-bottom: 1rem; font-family: \'Noto Sans JP\', sans-serif; height: 45px; box-sizing: content-box; }\n'
+                + '        .print-header-title { font-size: 1.5rem; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; } .print-header-info { font-size: 1.1rem; display: flex; gap: 1.5rem; flex-shrink: 0; white-space: nowrap; }\n'
+                + '        .column { position: relative; height: 100%; overflow: hidden; } .line-row { position: relative; width: 100%; }\n'
+                + '        .four-lines-svg { position: absolute; left: 0; width: 100%; z-index: 1; pointer-events: none; }\n'
+                + '        .four-lines-svg svg { overflow: visible; }\n'
+                + '        .text-content { position: absolute; left: 0; width: 100%; z-index: 2; line-height: 1; white-space: pre; pointer-events: none; }\n'
+                + '        .ruby-content { position: absolute; left: 0; width: 100%; font-family: \'Noto Sans JP\', sans-serif; font-size: 12px; color: #4b5563; z-index: 3; display: flex; align-items: flex-end; padding-bottom: 2px; box-sizing: border-box; pointer-events: none; white-space: nowrap; transform-origin: left bottom; }\n'
+                + '        .page-number { position: absolute; font-family: \'Noto Sans JP\', sans-serif; font-size: 14px; color: #4b5563; }\n'
+                + '        .page-number.top-right { text-align: right; } .page-number.bottom-center { left: 0; width: 100%; text-align: center; }\n'
+                + '    </style>\n'
+                + '</head>\n'
+                + '<body>\n'
+                + '    ' + containerHTML + '\n'
+                + '    <script>\n'
+                + '        window.onload = function() {\n'
+                + '            var readyPromise = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();\n'
+                + '            var timeoutPromise = new Promise(function(resolve) { setTimeout(resolve, 1500); });\n'
+                + '            Promise.race([readyPromise, timeoutPromise]).then(function() { setTimeout(function() { window.print(); }, 300); });\n'
+                + '        };\n'
+                + '    <\/script>\n'
+                + '</body>\n'
+                + '</html>';
             printWindow.document.open(); printWindow.document.write(html); printWindow.document.close();
         }
 
         function showLoading(text) { document.getElementById('loading-text').textContent = text; document.getElementById('loading').style.display = 'flex'; }
         function hideLoading() { document.getElementById('loading').style.display = 'none'; }
 
+        function cancelActiveRequest() {
+            isRequestCancelledByUser = true;
+            isGenerating = false;
+            ttsRequestId++;
+            if (activeAbortController) {
+                try { activeAbortController.abort(); } catch (e) {}
+                activeAbortController = null;
+            }
+            hideLoading();
+            showToast('処理をキャンセルしました');
+        }
+
+        function isAppendMode() {
+            const radio = document.querySelector('input[name="ai-insert-mode"]:checked');
+            return !radio || radio.value === 'append';
+        }
+
+        function cleanGeneratedText(raw) {
+            if (!raw) return '';
+            const lines = raw.replace(/\r\n/g, '\n').split('\n');
+            const cleaned = [];
+            for (let i = 0; i < lines.length; i++) {
+                let line = lines[i].trim();
+                if (!line) {
+                    if (cleaned.length > 0 && cleaned[cleaned.length - 1] !== '') {
+                        cleaned.push('');
+                    }
+                    continue;
+                }
+                if (/^\x60{3}/.test(line)) continue;
+                line = line.replace(/^([-*•・]\s+|\d+[.)．、]\s*)/, '').trim();
+                if (line) cleaned.push(line);
+            }
+            while (cleaned.length > 0 && cleaned[cleaned.length - 1] === '') {
+                cleaned.pop();
+            }
+            return cleaned.join('\n');
+        }
+
+        function formatApiErrorMessage(error, apiKey) {
+            const msg = error && error.message ? error.message : '';
+            if (error && error.name === 'AbortError') {
+                return '通信がタイムアウトしました。時間をおいて再度お試しください。';
+            }
+            if (msg.indexOf('Client Error: 400') !== -1 || msg.indexOf('Client Error: 401') !== -1 || msg.indexOf('Client Error: 403') !== -1) {
+                return apiKey
+                    ? 'APIキーが無効か権限エラーです。キーの内容を確認してください。'
+                    : 'この環境ではGemini APIキーの入力が必要です（上部入力欄に設定してください）。';
+            }
+            if (msg.indexOf('Server Error: 429') !== -1) {
+                return 'アクセスが集中しています。少し待ってから再度お試しください。';
+            }
+            return '通信エラーが発生しました。APIキーやネットワーク状況を確認してください。';
+        }
+
         async function generatePreset() {
+            if (isGenerating) return;
             const apiKey = document.getElementById('api-key').value.trim();
-            
+            const append = isAppendMode();
             const target = document.getElementById('preset-target').value; const themeIndex = document.getElementById('preset-theme').value;
             const preset = presetData[target][themeIndex];
             const promptBase = preset.prompt;
             
-            let prompt = `あなたは英語教師です。以下の指示に従い出力してください。\n指示: ${promptBase}\n\n重要ルール:\n出力は必ず「英語 / 日本語訳 / カタカナ発音」の形式（間に半角スペースとスラッシュ）にし、1行に1つのペアを書いてください。カタカナ発音は英単語ごとにスペースを空けてください。余計な挨拶や説明は一切含めないでください。`;
+            let prompt = 'あなたは英語教師です。以下の指示に従い出力してください。\n指示: ' + promptBase + '\n\n重要ルール:\n出力は必ず「英語 / 日本語訳 / カタカナ発音」の形式（間に半角スペースとスラッシュ）にし、1行に1つのペアを書いてください。英語・日本語訳・カタカナ発音それぞれの内部には「/」を含めないでください。カタカナ発音は英単語ごとにスペースを空けてください。番号や箇条書き記号、コードブロック、余計な挨拶や説明は一切含めないでください。';
 
-            if (preset.random) {
-                const currentText = document.getElementById('main-text').value.trim();
-                if (currentText) {
-                    prompt += `\n\n【重要】以下の単語やフレーズはすでに出題済みのため、これらとは絶対に重複しない、ランダムで新しい単語を選んで出力してください。\n---\n${currentText}\n---`;
+            if (preset.random && append) {
+                const rawCurrent = document.getElementById('main-text').value.trim();
+                if (rawCurrent) {
+                    const recentLines = rawCurrent.split('\n').filter(function(l) { return l.trim() !== ''; }).slice(-60).join('\n');
+                    if (recentLines) {
+                        prompt += '\n\n【重要】以下の単語やフレーズはすでに出題済みのため、これらとは絶対に重複しない、ランダムで新しい単語を選んで出力してください。\n---\n' + recentLines + '\n---';
+                    }
                 }
             }
 
-            await callGeminiAPI(apiKey, prompt, true);
+            await callGeminiAPI(apiKey, prompt, append);
         }
 
         async function generateEnglish() {
+            if (isGenerating) return;
             const jaText = document.getElementById('ja-text').value.trim();
             if (!jaText) { showToast('日本語のテキストを入力してください。', true); return; }
             
             const apiKey = document.getElementById('api-key').value.trim();
+            const append = isAppendMode();
             
-            const prompt = `以下の日本語を、自然で適切な英語に翻訳してください。\n重要ルール:\n出力は必ず「英語 / 日本語訳 / カタカナ発音」の形式（間に半角スペースとスラッシュ）にしてください。カタカナ発音は英単語ごとにスペースを空けてください。余計な説明は不要です。\n\n${jaText}`;
-            await callGeminiAPI(apiKey, prompt, true);
+            const prompt = '以下の日本語を、自然で適切な英語に翻訳してください。\n重要ルール:\n出力は必ず「英語 / 日本語訳 / カタカナ発音」の形式（間に半角スペースとスラッシュ）にしてください。英語・日本語訳・カタカナ発音それぞれの内部には「/」を含めないでください。カタカナ発音は英単語ごとにスペースを空けてください。番号や箇条書き記号、コードブロック、余計な説明は不要です。\n\n' + jaText;
+            await callGeminiAPI(apiKey, prompt, append);
         }
 
         async function callGeminiAPI(apiKey, prompt, append) {
+            if (isGenerating) return;
+            isGenerating = true;
+            isRequestCancelledByUser = false;
             showLoading("AIがプリント内容を生成中です...");
             try {
-                const modelName = apiKey ? "gemini-2.5-flash" : "gemini-2.5-flash-preview-09-2025";
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-                
-                const response = await fetchWithRetry(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) });
-                if (!response.ok) throw new Error(`API Request failed`);
-                const result = await response.json(); const englishText = result.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (englishText) {
-                    const currentText = document.getElementById('main-text').value;
-                    if (append) document.getElementById('main-text').value = currentText ? currentText + '\n\n' + englishText.trim() : englishText.trim();
-                    else document.getElementById('main-text').value = englishText.trim();
-                    updateLayout();
-                    showToast("テキストを生成しました！");
+                const models = apiKey
+                    ? ['gemini-2.5-flash', 'gemini-2.5-flash-preview-09-2025']
+                    : ['gemini-2.5-flash-preview-09-2025', 'gemini-2.5-flash'];
+                let englishText = '';
+                let lastError = null;
+
+                for (let m = 0; m < models.length; m++) {
+                    if (isRequestCancelledByUser) return;
+                    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + models[m] + ':generateContent?key=' + encodeURIComponent(apiKey);
+                    try {
+                        const response = await fetchWithRetry(url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                        });
+                        if (!response.ok) throw new Error('API Request failed: ' + response.status);
+                        const result = await response.json();
+                        if (isRequestCancelledByUser) return;
+                        const text = result.candidates && result.candidates[0] && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts[0] ? result.candidates[0].content.parts[0].text : '';
+                        const cleaned = cleanGeneratedText(text);
+                        if (cleaned) {
+                            englishText = cleaned;
+                            break;
+                        }
+                        throw new Error('Empty response from API');
+                    } catch (err) {
+                        if (isRequestCancelledByUser) return;
+                        lastError = err;
+                        if (err.message && (err.message.indexOf('Client Error: 400') !== -1 || err.message.indexOf('Client Error: 401') !== -1 || err.message.indexOf('Client Error: 403') !== -1)) {
+                            break;
+                        }
+                    }
                 }
+
+                if (isRequestCancelledByUser) return;
+                if (!englishText) {
+                    throw lastError || new Error('テキストを生成できませんでした');
+                }
+
+                backupMainText();
+                const currentText = document.getElementById('main-text').value;
+                if (append) document.getElementById('main-text').value = currentText ? currentText + '\n\n' + englishText : englishText;
+                else document.getElementById('main-text').value = englishText;
+                updateLayout();
+                showToast(append ? "テキストを追加しました！" : "テキストを上書き生成しました！");
             } catch (error) { 
+                if (isRequestCancelledByUser) return;
                 console.warn("API Error:", error.message); 
-                showToast("エラーが発生しました。APIキーが正しいか確認してください。", true); 
-            } finally { hideLoading(); }
+                showToast(formatApiErrorMessage(error, apiKey), true); 
+            } finally {
+                isGenerating = false;
+                hideLoading();
+            }
+        }
+
+        function onTtsSpeedChange() {
+            const speed = parseFloat(document.getElementById('tts-speed').value);
+            if (currentAudioSource && !isNaN(speed)) {
+                try {
+                    currentAudioSource.playbackRate.value = speed;
+                } catch (e) {}
+            }
+        }
+
+        function playBrowserTTS(text, speed, noticeMessage) {
+            if (!('speechSynthesis' in window)) {
+                showToast('このブラウザは標準音声読み上げに対応していません。', true);
+                return false;
+            }
+            stopTTS(true);
+            try {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'en-US';
+                utterance.rate = isNaN(speed) ? 1.0 : speed;
+                const liveVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+                if (liveVoices.length > 0) cachedSpeechVoices = liveVoices;
+                const voices = liveVoices.length > 0 ? liveVoices : cachedSpeechVoices;
+                const enVoice = voices.find(v => v.lang && v.lang.toLowerCase().indexOf('en-us') === 0)
+                    || voices.find(v => v.lang && v.lang.toLowerCase().indexOf('en') === 0);
+                if (enVoice) utterance.voice = enVoice;
+                window.speechSynthesis.speak(utterance);
+                showToast(noticeMessage || 'ブラウザ標準音声で再生を開始しました');
+                return true;
+            } catch (e) {
+                console.warn('Browser TTS error:', e);
+                showToast('ブラウザ標準音声の再生に失敗しました。', true);
+                return false;
+            }
+        }
+
+        function playAudioBuffer(audioBuffer) {
+            stopTTS(true);
+            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioContext.state === 'suspended') audioContext.resume();
+
+            currentAudioSource = audioContext.createBufferSource();
+            currentAudioSource.buffer = audioBuffer;
+            const speed = parseFloat(document.getElementById('tts-speed').value);
+            currentAudioSource.playbackRate.value = isNaN(speed) ? 1.0 : speed;
+            currentAudioSource.connect(audioContext.destination);
+            currentAudioSource.start();
+            currentAudioSource.onended = () => { currentAudioSource = null; };
         }
 
         async function playTTS() {
             const apiKey = document.getElementById('api-key').value.trim();
+            const engine = document.getElementById('tts-engine').value;
+            const speed = parseFloat(document.getElementById('tts-speed').value);
             
-            const rawText = document.getElementById('main-text').value; if (!rawText.trim()) return;
-            const englishOnlyText = rawText.split('\n').map(line => line.split('/')[0].trim()).filter(line => line).join('. ');
+            const rawText = document.getElementById('main-text').value;
+            if (!rawText.trim()) {
+                showToast("読み上げる英語テキストがありません。", true);
+                return;
+            }
+            const englishOnlyText = rawText
+                .split('\n')
+                .map(line => splitLineParts(line)[0].trim())
+                .filter(line => line)
+                .map(line => /[.!?。！？]$/.test(line) ? line : line + '.')
+                .join(' ');
             if (!englishOnlyText) { showToast("読み上げる英語テキストがありません。", true); return; }
+
+            const myRequestId = ++ttsRequestId;
+            isRequestCancelledByUser = false;
+
+            if (engine === 'browser') {
+                playBrowserTTS(englishOnlyText, speed, 'ブラウザ標準音声で再生を開始しました');
+                return;
+            }
+
+            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioContext.state === 'suspended') {
+                audioContext.resume().catch(() => {});
+            }
+
+            if (ttsCache.text === englishOnlyText && ttsCache.buffer) {
+                playAudioBuffer(ttsCache.buffer);
+                showToast("再生を開始しました");
+                return;
+            }
 
             showLoading("音声を準備しています...");
             try {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+                const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=' + encodeURIComponent(apiKey);
+                const ttsPrompt = 'Say in a tone of a clear English teacher: ' + englishOnlyText;
+                const ttsRetries = engine === 'auto' ? 2 : 3;
+                const ttsTimeout = engine === 'auto' ? 15000 : 30000;
                 const response = await fetchWithRetry(url, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        contents: [{ parts: [{ text: englishOnlyText }] }],
+                        contents: [{ parts: [{ text: ttsPrompt }] }],
                         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } }
                     })
-                });
-                if (!response.ok) throw new Error("TTS API Error");
+                }, ttsRetries, ttsTimeout);
+                if (!response.ok) throw new Error("TTS API Error: " + response.status);
                 const result = await response.json();
-                const base64Data = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-                const mimeType = result.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType; 
+                if (myRequestId !== ttsRequestId || isRequestCancelledByUser) return;
+
+                const inlineData = result.candidates && result.candidates[0] && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts[0] ? result.candidates[0].content.parts[0].inlineData : null;
+                const base64Data = inlineData ? inlineData.data : null;
+                const mimeType = inlineData ? inlineData.mimeType : null; 
                 
                 if (base64Data) {
                     let sampleRate = 24000;
                     if (mimeType && mimeType.includes('rate=')) {
                         const match = mimeType.match(/rate=(\d+)/); if (match) sampleRate = parseInt(match[1]);
                     }
-                    playAudioFromBase64PCM(base64Data, sampleRate);
-                    showToast("再生を開始しました");
+                    const buffer = createAudioBufferFromBase64PCM(base64Data, sampleRate);
+                    if (buffer && myRequestId === ttsRequestId && !isRequestCancelledByUser) {
+                        ttsCache = { text: englishOnlyText, buffer: buffer };
+                        playAudioBuffer(buffer);
+                        showToast("再生を開始しました");
+                    }
+                } else {
+                    throw new Error("Empty TTS audio data");
                 }
             } catch (error) { 
+                if (myRequestId !== ttsRequestId || isRequestCancelledByUser) return;
                 console.warn("TTS Error:", error.message); 
-                showToast("音声の生成に失敗しました。APIキーを確認してください。", true); 
-            } finally { hideLoading(); }
+                if (engine === 'auto') {
+                    const fallbackOk = playBrowserTTS(englishOnlyText, speed, 'AI音声に接続できないため、ブラウザ標準音声で再生しました');
+                    if (fallbackOk) return;
+                }
+                showToast(formatApiErrorMessage(error, apiKey), true); 
+            } finally {
+                if (myRequestId === ttsRequestId) hideLoading();
+            }
         }
 
-        function playAudioFromBase64PCM(base64Data, sampleRate) {
-            stopTTS(); 
+        function createAudioBufferFromBase64PCM(base64Data, sampleRate) {
             if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            if (audioContext.state === 'suspended') audioContext.resume();
-
-            const binaryString = atob(base64Data); const length = binaryString.length / 2;
-            const audioBuffer = audioContext.createBuffer(1, length, sampleRate); const channelData = audioBuffer.getChannelData(0);
+            const binaryString = atob(base64Data); const length = Math.floor(binaryString.length / 2);
+            if (length <= 0) return null;
+            const padSamples = Math.floor(sampleRate * 0.1);
+            const audioBuffer = audioContext.createBuffer(1, length + padSamples, sampleRate); const channelData = audioBuffer.getChannelData(0);
 
             for (let i = 0; i < length; i++) {
                 const byte1 = binaryString.charCodeAt(i * 2); const byte2 = binaryString.charCodeAt(i * 2 + 1);
@@ -1016,34 +1709,62 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 if (int16 >= 0x8000) int16 -= 0x10000; 
                 channelData[i] = int16 / 0x8000; 
             }
-
-            currentAudioSource = audioContext.createBufferSource(); currentAudioSource.buffer = audioBuffer;
-            const speed = parseFloat(document.getElementById('tts-speed').value); currentAudioSource.playbackRate.value = speed;
-            currentAudioSource.connect(audioContext.destination); currentAudioSource.start();
-            currentAudioSource.onended = () => { currentAudioSource = null; };
+            return audioBuffer;
         }
 
-        function stopTTS() {
-            if (currentAudioSource) { 
-                currentAudioSource.stop(); currentAudioSource.disconnect(); currentAudioSource = null; 
-                showToast("再生を停止しました");
+        function stopTTS(silent = false) {
+            let stopped = false;
+            if (!silent) {
+                ttsRequestId++;
+                hideLoading();
             }
+            if (currentAudioSource) { 
+                try {
+                    currentAudioSource.onended = null;
+                    currentAudioSource.stop();
+                    currentAudioSource.disconnect();
+                } catch (e) {}
+                currentAudioSource = null; 
+                stopped = true;
+            }
+            if ('speechSynthesis' in window) {
+                try {
+                    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                        stopped = true;
+                    }
+                    window.speechSynthesis.cancel();
+                } catch (e) {}
+            }
+            if (!silent && stopped) showToast("再生を停止しました");
         }
 
-        async function fetchWithRetry(url, options, retries = 5) {
+        async function fetchWithRetry(url, options, retries = 5, timeoutMs = 60000) {
             const delays = [1000, 2000, 4000, 8000, 16000];
             for (let i = 0; i < retries; i++) {
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    throw new Error('Offline');
+                }
+                const controller = new AbortController();
+                activeAbortController = controller;
+                const timerId = setTimeout(() => controller.abort(), timeoutMs);
                 try {
-                    const response = await fetch(url, options); 
+                    const fetchOptions = Object.assign({}, options, { signal: controller.signal });
+                    const response = await fetch(url, fetchOptions);
+                    clearTimeout(timerId);
+                    if (activeAbortController === controller) activeAbortController = null;
                     if (response.ok) return response;
                     
-                    if (response.status >= 400 && response.status < 500) {
-                        throw new Error(`Client Error: ${response.status}`);
+                    if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+                        throw new Error('Client Error: ' + response.status);
                     }
-                    if (i === retries - 1) throw new Error(`Server Error: ${response.status}`);
+                    if (i === retries - 1) throw new Error('Server Error: ' + response.status);
                     
                 } catch (error) {
-                    if (error.message && error.message.includes('Client Error')) throw error;
+                    clearTimeout(timerId);
+                    if (activeAbortController === controller) activeAbortController = null;
+                    if (error && error.name === 'AbortError') throw error;
+                    if (error && error.message && error.message.indexOf('Client Error') !== -1) throw error;
+                    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw error;
                     
                     if (i === retries - 1) throw error; 
                     await new Promise(resolve => setTimeout(resolve, delays[i]));
@@ -1052,19 +1773,69 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
         }
 
         const HISTORY_KEY = 'ai_english_print_history';
+        const DRAFT_KEY = 'ai_english_print_draft';
         const MAX_HISTORY = 5;
 
+        function safeGetHistory() {
+            try {
+                const raw = localStorage.getItem(HISTORY_KEY);
+                const parsed = JSON.parse(raw || '[]');
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                console.warn('History read error:', e);
+                return [];
+            }
+        }
+
+        function safeSaveHistory(history) {
+            try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+                return true;
+            } catch (e) {
+                console.warn('History save error:', e);
+                return false;
+            }
+        }
+
+        function scheduleDraftSave() {
+            if (draftSaveTimer) clearTimeout(draftSaveTimer);
+            draftSaveTimer = setTimeout(() => {
+                try {
+                    localStorage.setItem(DRAFT_KEY, JSON.stringify(getCurrentState()));
+                } catch (e) {
+                    console.warn('Draft save error:', e);
+                }
+                draftSaveTimer = null;
+            }, 500);
+        }
+
+        function restoreDraft() {
+            try {
+                const raw = localStorage.getItem(DRAFT_KEY);
+                if (!raw) return;
+                const data = JSON.parse(raw);
+                if (data && typeof data === 'object') {
+                    applyState(data, true);
+                }
+            } catch (e) {
+                console.warn('Draft restore error:', e);
+            }
+        }
+
         function getCurrentState() {
+            const rubyRadio = document.querySelector('input[name="ruby-type"]:checked');
             return {
                 text: document.getElementById('main-text').value,
                 orientation: state.orientation,
                 columns: document.getElementById('columns').value,
                 rows: document.getElementById('rows').value,
                 rowGap: document.getElementById('row-gap').value,
+                lineTheme: document.getElementById('line-theme').value,
                 bindingType: document.getElementById('binding-type').value,
                 bindingSize: document.getElementById('binding-size').value,
                 fontFamily: document.getElementById('font-family').value,
                 textColor: document.getElementById('text-color').value,
+                practiceMode: document.getElementById('practice-mode').value,
                 fontScale: document.getElementById('font-scale').value,
                 fontOffset: document.getElementById('font-offset').value,
                 showHeader: document.getElementById('show-header').checked,
@@ -1074,75 +1845,113 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 pageNumPos: document.getElementById('page-num-pos').value,
                 pageNumFormat: document.getElementById('page-num-format').value,
                 showRuby: document.getElementById('show-ruby').checked,
-                rubyType: document.querySelector('input[name="ruby-type"]:checked').value,
+                rubyType: rubyRadio ? rubyRadio.value : 'ja',
                 timestamp: new Date().toISOString()
             };
         }
 
-        function applyState(data) {
-            if (!data) return;
+        function setSelectIfValid(selectId, value) {
+            if (value === undefined || value === null) return;
+            const el = document.getElementById(selectId);
+            if (!el) return;
+            const strVal = String(value);
+            for (let i = 0; i < el.options.length; i++) {
+                if (el.options[i].value === strVal) {
+                    el.value = strVal;
+                    return;
+                }
+            }
+        }
+
+        function applyState(data, skipUpdate = false) {
+            if (!data || typeof data !== 'object') return;
             
-            if (data.text !== undefined) document.getElementById('main-text').value = data.text;
-            if (data.orientation) { setOrientation(data.orientation); }
+            const prevRestoring = isRestoringState;
+            isRestoringState = true;
+
+            if (data.text !== undefined) document.getElementById('main-text').value = String(data.text);
+            if (data.orientation === 'portrait' || data.orientation === 'landscape') {
+                setOrientation(data.orientation, true);
+            }
             
-            if (data.columns) document.getElementById('columns').value = data.columns;
+            setSelectIfValid('columns', data.columns);
             initRowOptions();
-            if (data.rows) document.getElementById('rows').value = data.rows;
+            setSelectIfValid('rows', data.rows);
             
-            if (data.rowGap) document.getElementById('row-gap').value = data.rowGap;
-            if (data.bindingType) document.getElementById('binding-type').value = data.bindingType;
-            if (data.bindingSize) document.getElementById('binding-size').value = data.bindingSize;
-            if (data.fontFamily) document.getElementById('font-family').value = data.fontFamily;
-            if (data.textColor) document.getElementById('text-color').value = data.textColor;
-            if (data.fontScale) document.getElementById('font-scale').value = data.fontScale;
-            if (data.fontOffset) document.getElementById('font-offset').value = data.fontOffset;
+            setSelectIfValid('row-gap', data.rowGap);
+            setSelectIfValid('line-theme', data.lineTheme);
+            setSelectIfValid('binding-type', data.bindingType);
+            setSelectIfValid('binding-size', data.bindingSize);
+            setSelectIfValid('font-family', data.fontFamily);
+            setSelectIfValid('text-color', data.textColor);
+            setSelectIfValid('practice-mode', data.practiceMode);
+
+            if (data.fontScale !== undefined && !isNaN(parseFloat(data.fontScale))) {
+                const clampedScale = Math.min(1.2, Math.max(0.5, parseFloat(data.fontScale)));
+                document.getElementById('font-scale').value = clampedScale;
+            }
+            if (data.fontOffset !== undefined && !isNaN(parseInt(data.fontOffset, 10))) {
+                const clampedOffset = Math.min(50, Math.max(-50, parseInt(data.fontOffset, 10)));
+                document.getElementById('font-offset').value = clampedOffset;
+            }
             
             if (data.showHeader !== undefined) {
-                document.getElementById('show-header').checked = data.showHeader;
-                toggleHeaderInputs();
+                document.getElementById('show-header').checked = Boolean(data.showHeader);
+                toggleHeaderInputs(true);
             }
-            if (data.headerTitle !== undefined) document.getElementById('header-title').value = data.headerTitle;
-            if (data.headerClass !== undefined) document.getElementById('header-class').value = data.headerClass;
-            if (data.headerName !== undefined) document.getElementById('header-name').value = data.headerName;
+            if (data.headerTitle !== undefined) document.getElementById('header-title').value = String(data.headerTitle);
+            if (data.headerClass !== undefined) document.getElementById('header-class').value = String(data.headerClass);
+            if (data.headerName !== undefined) document.getElementById('header-name').value = String(data.headerName);
             
-            if (data.pageNumPos) document.getElementById('page-num-pos').value = data.pageNumPos;
-            if (data.pageNumFormat) document.getElementById('page-num-format').value = data.pageNumFormat;
+            setSelectIfValid('page-num-pos', data.pageNumPos);
+            setSelectIfValid('page-num-format', data.pageNumFormat);
             
             if (data.showRuby !== undefined) {
-                document.getElementById('show-ruby').checked = data.showRuby;
-                toggleRubyOptions();
+                document.getElementById('show-ruby').checked = Boolean(data.showRuby);
+                toggleRubyOptions(true);
             }
-            if (data.rubyType !== undefined) {
-                const radio = document.querySelector(`input[name="ruby-type"][value="${data.rubyType}"]`);
-                if(radio) radio.checked = true;
+            if (data.rubyType === 'ja' || data.rubyType === 'kana' || data.rubyType === 'both') {
+                const radio = document.querySelector('input[name="ruby-type"][value="' + data.rubyType + '"]');
+                if (radio) radio.checked = true;
             }
 
-            document.getElementById('val-font-size').textContent = Math.round(data.fontScale * 100) + '%';
-            document.getElementById('val-font-offset').textContent = data.fontOffset + '%';
+            const currentScale = parseFloat(document.getElementById('font-scale').value);
+            const currentOffset = parseInt(document.getElementById('font-offset').value);
+            document.getElementById('val-font-size').textContent = Math.round((isNaN(currentScale) ? 0.8 : currentScale) * 100) + '%';
+            document.getElementById('val-font-offset').textContent = (isNaN(currentOffset) ? -15 : currentOffset) + '%';
             
-            updateLayout();
+            isRestoringState = prevRestoring;
+            if (!skipUpdate) {
+                updateLayout();
+                autoZoom();
+            }
         }
 
         function saveToHistory() {
             const currentState = getCurrentState();
-            let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            let history = safeGetHistory();
             history.unshift(currentState);
             if (history.length > MAX_HISTORY) { history = history.slice(0, MAX_HISTORY); }
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
-            updateHistorySelect();
-            showToast('状態を履歴に記憶しました');
+            if (safeSaveHistory(history)) {
+                updateHistorySelect();
+                showToast('状態を履歴に記憶しました');
+            } else {
+                showToast('履歴の保存に失敗しました（ストレージ制限を確認してください）', true);
+            }
         }
 
         function updateHistorySelect() {
             const select = document.getElementById('history-select');
             if (!select) return;
             select.innerHTML = '<option value="">🕒 履歴から復元...</option>';
-            const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            const history = safeGetHistory();
             history.forEach((item, index) => {
                 const date = new Date(item.timestamp);
-                const label = `${date.getMonth()+1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+                const label = isNaN(date.getTime())
+                    ? '保存データ'
+                    : (date.getMonth() + 1) + '/' + date.getDate() + ' ' + date.getHours() + ':' + String(date.getMinutes()).padStart(2, '0');
                 const opt = document.createElement('option');
-                opt.value = index; opt.textContent = `[${index + 1}] ${label} の状態`;
+                opt.value = index; opt.textContent = '[' + (index + 1) + '] ' + label + ' の状態';
                 select.appendChild(opt);
             });
         }
@@ -1151,8 +1960,9 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             const select = document.getElementById('history-select');
             const index = select.value;
             if (index === "") return;
-            const history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+            const history = safeGetHistory();
             if (history[index]) {
+                backupMainText();
                 applyState(history[index]);
                 showToast('履歴から復元しました');
                 select.value = "";
@@ -1167,11 +1977,11 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             const a = document.createElement('a'); a.href = url;
             
             const date = new Date();
-            const dateStr = `${date.getFullYear()}${String(date.getMonth()+1).padStart(2,'0')}${String(date.getDate()).padStart(2,'0')}`;
-            a.download = `print-data_${dateStr}.json`;
+            const dateStr = String(date.getFullYear()) + String(date.getMonth() + 1).padStart(2, '0') + String(date.getDate()).padStart(2, '0');
+            a.download = 'print-data_' + dateStr + '.json';
             
             document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            setTimeout(() => { URL.revokeObjectURL(url); }, 1000);
             showToast('ファイルに保存しました');
         }
 
@@ -1182,6 +1992,15 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             reader.onload = function(e) {
                 try {
                     const data = JSON.parse(e.target.result);
+                    const validKeys = ['text', 'orientation', 'columns', 'rows', 'rowGap', 'lineTheme', 'bindingType', 'bindingSize', 'fontFamily', 'textColor', 'practiceMode', 'fontScale', 'fontOffset', 'showHeader', 'headerTitle', 'headerClass', 'headerName', 'pageNumPos', 'pageNumFormat', 'showRuby', 'rubyType'];
+                    const isValidObject = data && typeof data === 'object' && !Array.isArray(data);
+                    const hasKnownKey = isValidObject && validKeys.some(function(k) { return Object.prototype.hasOwnProperty.call(data, k); });
+                    if (!hasKnownKey) {
+                        showToast('このアプリの保存データではないため読み込めませんでした', true);
+                        event.target.value = '';
+                        return;
+                    }
+                    backupMainText();
                     applyState(data);
                     showToast('ファイルから復元しました');
                 } catch (err) {
@@ -1207,4 +2026,3 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
     </script>
 </body>
 </html>
-
