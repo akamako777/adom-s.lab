@@ -9,11 +9,11 @@
     <script src="https://cdn.tailwindcss.com"></script>
     
     <!-- React & ReactDOM -->
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
     
     <!-- Babel -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.6/babel.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.23.6/babel.min.js"></script>
 
     <!-- SheetJS (Excel出力用) -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
@@ -31,6 +31,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Zen+Kurenaido&display=swap" rel="stylesheet">
     <!-- BIZ UDMincho & Gothic: ユニバーサルデザイン (モリサワ) -->
     <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDPMincho:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Klee One: 硬筆・手書き教科書体風 -->
+    <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Yomogi: やさしいペン手書き風 -->
+    <link href="https://fonts.googleapis.com/css2?family=Yomogi&display=swap" rel="stylesheet">
+    <!-- Yusei Magic: サインペン手書き風 -->
+    <link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&display=swap" rel="stylesheet">
 
     <style>
         /* 基本設定 */
@@ -45,6 +51,13 @@
             writing-mode: vertical-rl;
             text-orientation: upright;
             font-feature-settings: "vhal" 1; /* 縦書き用文字詰め */
+        }
+
+        /* 縦書き設定（本文マス・原稿用紙用：「ー」「、」「。」「「」「」」や小書きかなを縦書き原稿用紙の位置・向きへ配置） */
+        .tategaki-cell {
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            font-feature-settings: "vert" 1, "vhal" 0, "vpal" 0, "palt" 0;
         }
 
         /* 十字リーダー（点線） */
@@ -70,11 +83,29 @@
         
         /* 画面表示用の印刷エリアスタイル */
         .print-area {
-            transform-origin: center top;
+            transform-origin: top left;
+        }
+
+        /* プレビュー上の直接クリック編集用ホバー演出（画面表示のみ） */
+        .cell-editable {
+            cursor: pointer;
+            transition: background-color 0.12s ease;
+        }
+        .cell-editable:hover {
+            background-color: rgba(238, 242, 255, 0.85);
+            box-shadow: inset 0 0 0 1.5px #6366f1;
+        }
+        .cell-editing {
+            background-color: rgba(224, 231, 255, 0.95);
+            box-shadow: inset 0 0 0 2px #4f46e5;
         }
         
         @media print {
             .no-print { display: none !important; }
+            .cell-editable:hover, .cell-editing {
+                background-color: transparent !important;
+                box-shadow: none !important;
+            }
         }
         
         /* アニメーション */
@@ -109,7 +140,7 @@
         const FileText = (props) => (<IconBase {...props}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></IconBase>);
         const Save = (props) => (<IconBase {...props}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" /></IconBase>);
         const Download = (props) => (<IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></IconBase>);
-        const Trash2 = (props) => (<IconBase {...props}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2-2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></IconBase>);
+        const Trash2 = (props) => (<IconBase {...props}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" /></IconBase>);
         const Type = (props) => (<IconBase {...props}><polyline points="4 7 4 4 20 4 20 7" /><line x1="9" y1="20" x2="15" y2="20" /><line x1="12" y1="4" x2="12" y2="20" /></IconBase>);
         const BrainCircuit = (props) => (<IconBase {...props}><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" /><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" /><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" /><path d="M17.599 6.5a3 3 0 0 0 .399-1.375" /><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5" /><path d="M3.477 10.896a4 4 0 0 1 .585-.396" /><path d="M19.938 10.5a4 4 0 0 1 .585.396" /><path d="M6 18a4 4 0 0 1-1.97-3.284" /><path d="M17.97 14.716A4 4 0 0 1 18 18" /></IconBase>);
         const Key = (props) => (<IconBase {...props}><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4" /></IconBase>);
@@ -118,24 +149,532 @@
         const Eye = (props) => (<IconBase {...props}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></IconBase>);
         const EyeOff = (props) => (<IconBase {...props}><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></IconBase>);
         const ExternalLink = (props) => (<IconBase {...props}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></IconBase>);
+        const Bookmark = (props) => (<IconBase {...props}><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></IconBase>);
+        const Upload = (props) => (<IconBase {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></IconBase>);
+        const Copy = (props) => (<IconBase {...props}><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></IconBase>);
+        const CheckSquare = (props) => (<IconBase {...props}><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></IconBase>);
+        const Edit3 = (props) => (<IconBase {...props}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></IconBase>);
+        const Plus = (props) => (<IconBase {...props}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></IconBase>);
+        const ArrowUp = (props) => (<IconBase {...props}><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></IconBase>);
+        const ArrowDown = (props) => (<IconBase {...props}><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></IconBase>);
+        const ArrowLeft = (props) => (<IconBase {...props}><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></IconBase>);
+        const ArrowRight = (props) => (<IconBase {...props}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></IconBase>);
 
         // Gemini API設定 (Canvas環境用のデフォルト空キー)
         const DEFAULT_API_KEY = ""; 
 
         // フォント定義
         const FONT_OPTIONS = [
+            { id: 'Klee One', name: '硬筆・手書き教科書風 (Klee One ★)', family: "'Klee One', cursive" },
             { id: 'Yuji Syuku', name: '教科書体風 (Yuji)', family: "'Yuji Syuku', serif" },
+            { id: 'Yomogi', name: 'ペン手書き風 (Yomogi)', family: "'Yomogi', cursive" },
+            { id: 'Yusei Magic', name: 'マジック手書き風 (Yusei)', family: "'Yusei Magic', sans-serif" },
+            { id: 'Zen Kurenaido', name: '手書き風 (Kurenaido)', family: "'Zen Kurenaido', sans-serif" },
             { id: 'BIZ UDPMincho', name: 'UD明朝 (BIZ)', family: "'BIZ UDPMincho', serif" },
             { id: 'BIZ UDPGothic', name: 'UDゴシック (BIZ)', family: "'BIZ UDPGothic', sans-serif" },
             { id: 'Zen Maru Gothic', name: '丸ゴシック (Zen)', family: "'Zen Maru Gothic', sans-serif" },
             { id: 'Noto Serif JP', name: '明朝体 (Noto)', family: "'Noto Serif JP', serif" },
             { id: 'Kaisei Decol', name: 'デコール (Kaisei)', family: "'Kaisei Decol', serif" },
-            { id: 'Zen Kurenaido', name: '手書き風 (Kurenaido)', family: "'Zen Kurenaido', sans-serif" },
         ];
 
         const STORAGE_KEY = 'kanji_drill_saves_v1';
+        const STOCK_STORAGE_KEY = 'kanji_drill_stocks_v1';
         const API_KEY_STORAGE_KEY = 'kanji_drill_api_key_v1';
         const MAX_SAVES = 50;
+        const MAX_STOCKS = 100;
+        const GEMINI_MODELS = ['gemini-3-flash-preview', 'gemini-2.5-flash'];
+        const GEMINI_TIMEOUT_MS = 60000;
+
+        // クリップボードコピー用ヘルパー (iFrame安全)
+        const copyTextSafe = (text) => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-9999px';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (e) {
+                copied = false;
+            }
+            document.body.removeChild(ta);
+            return copied;
+        };
+
+        // 安全なlocalStorageヘルパー
+        const safeStorageGet = (key) => {
+            try {
+                return localStorage.getItem(key);
+            } catch (e) {
+                console.error("Storage read error", e);
+                return null;
+            }
+        };
+
+        const safeStorageSet = (key, value) => {
+            try {
+                localStorage.setItem(key, value);
+                return true;
+            } catch (e) {
+                console.error("Storage write error", e);
+                return false;
+            }
+        };
+
+        // HTMLエスケープヘルパー
+        const escapeHtml = (str) => {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        };
+
+        // 漢字判定ヘルパー（CJK漢字・々・〆・〇）
+        const isKanjiChar = (ch) => /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF々〆〇]/.test(String(ch || ''));
+
+        // 句読点・かぎかっこ・長音符などの記号判定ヘルパー
+        const isPunctuationOrBracket = (ch) => ['、', '。', '，', '．', '「', '」', '『', '』', '（', '）', '！', '？', '・', 'ー', '…'].includes(String(ch || ''));
+
+        // カタカナをひらがなへ正規化するヘルパー（ルビ照合用）
+        const toHiragana = (str) => String(str || '').replace(/[\u30A1-\u30F6]/g, (m) => String.fromCharCode(m.charCodeAt(0) - 0x60));
+
+        // 1行の「文字(ルビ)」テキストを1文字単位の配列へ安全に解析する共通ヘルパー
+        const parseAnnotatedLine = (line) => {
+            const items = [];
+            const chars = Array.from(String(line || ''));
+            let i = 0;
+            while (i < chars.length) {
+                const currentChar = chars[i];
+                const nextChar = chars[i + 1];
+                if (nextChar === '(' || nextChar === '（') {
+                    const closeChar = nextChar === '(' ? ')' : '）';
+                    let closeIdx = -1;
+                    for (let j = i + 2; j < chars.length; j++) {
+                        if (chars[j] === closeChar || chars[j] === ')' || chars[j] === '）') {
+                            closeIdx = j;
+                            break;
+                        }
+                        if (chars[j] === '(' || chars[j] === '（') {
+                            break;
+                        }
+                    }
+                    if (closeIdx > i + 2) {
+                        const rubyText = chars.slice(i + 2, closeIdx).join('');
+                        items.push({
+                            char: currentChar,
+                            ruby: rubyText,
+                            isKanji: true
+                        });
+                        i = closeIdx + 1;
+                        continue;
+                    }
+                }
+                items.push({
+                    char: currentChar,
+                    ruby: currentChar,
+                    isKanji: true
+                });
+                i++;
+            }
+            return items;
+        };
+
+        // AI応答テキストからJSONオブジェクトを安全に抽出するヘルパー
+        const extractJsonFromText = (text) => {
+            const cleaned = String(text || '')
+                .replace(/```json\s*/gi, '')
+                .replace(/```\s*/g, '')
+                .trim();
+            const firstBrace = cleaned.indexOf('{');
+            const lastBrace = cleaned.lastIndexOf('}');
+            if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+                return null;
+            }
+            const candidate = cleaned.slice(firstBrace, lastBrace + 1);
+            try {
+                return JSON.parse(candidate);
+            } catch (e) {
+                return null;
+            }
+        };
+
+        // AIが返した語句・短文を1文字ごとの {char, ruby} 配列へ分解（ルビ省略吸い込み防止・アンカー照合・誤読ガード対応）
+        const splitPhraseToTokens = (phrase, stripPunctuation = true, strictValidate = false) => {
+            const normalized = String(phrase || '')
+                .replace(/（/g, '(')
+                .replace(/）/g, ')')
+                .replace(/[\r\n\t]/g, '')
+                .trim();
+            if (!normalized) return [];
+
+            const tokens = [];
+            const regex = /([^()]+)\(([^()]+)\)|([^()]+)/g;
+            let match;
+            let hasFatalMismatch = false;
+
+            while ((match = regex.exec(normalized)) !== null) {
+                if (match[1] !== undefined && match[2] !== undefined) {
+                    const baseChars = Array.from(match[1]).filter(ch => !/[\s　]/.test(ch));
+                    let rubyClean = match[2].replace(/[\s　()（）]/g, '');
+                    if (baseChars.length === 0) continue;
+
+                    if (baseChars.length === 1) {
+                        const ch = baseChars[0];
+                        const r = rubyClean || ch;
+                        // ひらがな・カタカナに別の読みが誤付与されていないか検証（助詞「は(わ)」「へ(え)」は許容）
+                        if (strictValidate && /^[\u3041-\u3096\u30A1-\u30F6ー]$/.test(ch)) {
+                            const hCh = toHiragana(ch);
+                            const hRuby = toHiragana(r);
+                            const isParticleOk = (hCh === 'は' && hRuby === 'わ') || (hCh === 'へ' && hRuby === 'え');
+                            if (hCh !== hRuby && !isParticleOk) {
+                                hasFatalMismatch = true;
+                                break;
+                            }
+                        }
+                        tokens.push({ char: ch, ruby: r, isKanji: true });
+                    } else {
+                        // 複数文字が「(...)」の直前にまとまった場合（例: 「の中(なか)」「泳ぐ(およぐ)」「プールで泳(およ)ぐ」）
+                        // 1. 先頭の非漢字プレフィックスを切り出す
+                        let startIdx = 0;
+                        while (startIdx < baseChars.length && !isKanjiChar(baseChars[startIdx])) {
+                            startIdx++;
+                        }
+                        const prefixNonKanji = baseChars.slice(0, startIdx);
+
+                        // 2. 末尾の非漢字サフィックスを切り出す
+                        let endIdx = baseChars.length;
+                        while (endIdx > startIdx && !isKanjiChar(baseChars[endIdx - 1])) {
+                            endIdx--;
+                        }
+                        const suffixNonKanji = baseChars.slice(endIdx);
+                        const middleChars = baseChars.slice(startIdx, endIdx);
+
+                        // 全体が非漢字のみの場合（例: 「プール(ぷーる)」「おにぎり(おにぎり)」）
+                        if (middleChars.length === 0) {
+                            const baseHira = toHiragana(baseChars.join(''));
+                            const rubyHira = toHiragana(rubyClean);
+                            if (baseHira === rubyHira) {
+                                for (let k = 0; k < baseChars.length; k++) {
+                                    tokens.push({ char: baseChars[k], ruby: toHiragana(baseChars[k]), isKanji: true });
+                                }
+                            } else if (strictValidate) {
+                                hasFatalMismatch = true;
+                                break;
+                            } else {
+                                for (let k = 0; k < baseChars.length; k++) {
+                                    tokens.push({ char: baseChars[k], ruby: baseChars[k], isKanji: true });
+                                }
+                            }
+                            continue;
+                        }
+
+                        // 先頭非漢字がルビ先頭と一致すればルビから消費、不一致なら「ルビ省略された単独文字」として切り離す（例: 「の中(なか)」→「の(の)」「中(なか)」）
+                        let remainingRuby = rubyClean;
+                        if (prefixNonKanji.length > 0) {
+                            const prefHira = toHiragana(prefixNonKanji.join(''));
+                            const rubyHira = toHiragana(remainingRuby);
+                            if (rubyHira.startsWith(prefHira) && remainingRuby.length > prefHira.length) {
+                                remainingRuby = remainingRuby.slice(prefHira.length);
+                            }
+                            for (let k = 0; k < prefixNonKanji.length; k++) {
+                                tokens.push({ char: prefixNonKanji[k], ruby: prefixNonKanji[k], isKanji: true });
+                            }
+                        }
+
+                        // 末尾非漢字がルビ末尾と一致すればルビから消費して送り仮名として分離（例: 「泳ぐ(およぐ)」→「泳(およ)」「ぐ(ぐ)」）
+                        const suffixTokens = [];
+                        if (suffixNonKanji.length > 0) {
+                            const suffHira = toHiragana(suffixNonKanji.join(''));
+                            const rubyHira = toHiragana(remainingRuby);
+                            if (rubyHira.endsWith(suffHira) && remainingRuby.length > suffHira.length) {
+                                remainingRuby = remainingRuby.slice(0, remainingRuby.length - suffHira.length);
+                                for (let k = 0; k < suffixNonKanji.length; k++) {
+                                    suffixTokens.push({ char: suffixNonKanji[k], ruby: suffixNonKanji[k], isKanji: true });
+                                }
+                            } else if (strictValidate) {
+                                // 末尾非漢字がルビと整合しない場合は誤読防止のため不採用
+                                hasFatalMismatch = true;
+                                break;
+                            } else {
+                                for (let k = 0; k < suffixNonKanji.length; k++) {
+                                    suffixTokens.push({ char: suffixNonKanji[k], ruby: suffixNonKanji[k], isKanji: true });
+                                }
+                            }
+                        }
+
+                        // 中央の漢字群を割り当て
+                        if (middleChars.length === 1) {
+                            if (!remainingRuby) {
+                                if (strictValidate) {
+                                    hasFatalMismatch = true;
+                                    break;
+                                }
+                                remainingRuby = middleChars[0];
+                            }
+                            tokens.push({ char: middleChars[0], ruby: remainingRuby, isKanji: true });
+                        } else {
+                            // 漢字2文字以上にまとめルビが付いている場合：厳格モードでは均等割りズレを防ぐため候補を不採用
+                            if (strictValidate) {
+                                hasFatalMismatch = true;
+                                break;
+                            }
+                            const rubyChars = Array.from(remainingRuby);
+                            const baseCount = middleChars.length;
+                            for (let idx = 0; idx < baseCount; idx++) {
+                                const start = Math.floor((idx * rubyChars.length) / baseCount);
+                                const end = Math.floor(((idx + 1) * rubyChars.length) / baseCount);
+                                const sliceRuby = rubyChars.slice(start, end).join('');
+                                tokens.push({
+                                    char: middleChars[idx],
+                                    ruby: sliceRuby || middleChars[idx],
+                                    isKanji: true
+                                });
+                            }
+                        }
+
+                        for (let k = 0; k < suffixTokens.length; k++) {
+                            tokens.push(suffixTokens[k]);
+                        }
+                    }
+                } else if (match[3] !== undefined) {
+                    const plainChars = Array.from(match[3]).filter(ch => !/[\s　]/.test(ch));
+                    for (let k = 0; k < plainChars.length; k++) {
+                        // 厳格モードで漢字にルビが全く付いていない場合（読み欠落）は不採用
+                        if (strictValidate && isKanjiChar(plainChars[k])) {
+                            hasFatalMismatch = true;
+                            break;
+                        }
+                        tokens.push({ char: plainChars[k], ruby: plainChars[k], isKanji: true });
+                    }
+                    if (hasFatalMismatch) break;
+                }
+            }
+
+            if (hasFatalMismatch) return [];
+
+            return tokens.filter(t => {
+                if (!t.char || /[\s　()（）]/.test(t.char)) return false;
+                if (stripPunctuation && ['、', '。', '，', '．', ',', '.', '・', '「', '」', '！', '？', '!', '?'].includes(t.char)) {
+                    return false;
+                }
+                return true;
+            });
+        };
+
+        // 異なる熟語候補の部分和DP（重複なしで合計len文字になる最良の熟語組み合わせを全計算）
+        const buildIdiomDp = (idiomList, maxLen) => {
+            // dp[len] = 熟語オブジェクト配列（未到達はnull）
+            const dp = new Array(maxLen + 1).fill(null);
+            dp[0] = [];
+            const capped = idiomList.slice(0, 12);
+
+            for (let i = 0; i < capped.length; i++) {
+                const item = capped[i];
+                const len = item.tokens.length;
+                if (len <= 0 || len > maxLen) continue;
+                for (let s = maxLen; s >= len; s--) {
+                    const prev = dp[s - len];
+                    if (prev !== null) {
+                        const candidate = prev.concat([item]);
+                        if (dp[s] === null || candidate.length > dp[s].length) {
+                            dp[s] = candidate;
+                        }
+                    }
+                }
+            }
+            return dp;
+        };
+
+        // 1列分のパーツから「単漢字クッション＋JSパズル調整」でちょうど rows マスぴったりを組み立てる
+        const assembleColumnTokens = (spec, rows, pattern) => {
+            if (!spec || typeof spec !== 'object') return null;
+
+            const kanjiChars = Array.from(String(spec.kanji || '').replace(/[\s　()（）]/g, ''));
+            const mainChar = kanjiChars.length > 0 ? kanjiChars[0] : '';
+            if (!mainChar) return null;
+            const mainRuby = String(spec.ruby || mainChar).replace(/[\s　()（）\r\n]/g, '') || mainChar;
+            const kanjiToken = { char: mainChar, ruby: mainRuby, isKanji: true };
+
+            // 1. 単漢字のみ
+            if (pattern === 'all') {
+                const res = [];
+                for (let i = 0; i < rows; i++) {
+                    res.push({ char: kanjiToken.char, ruby: kanjiToken.ruby, isKanji: true });
+                }
+                return { mainChar, tokens: res };
+            }
+
+            // 熟語候補の重複排除・サニタイズ
+            const seenIdioms = new Set([mainChar]);
+            const rawIdioms = Array.isArray(spec.idioms) ? spec.idioms : [];
+            const idioms = [];
+            for (let i = 0; i < rawIdioms.length; i++) {
+                const tks = splitPhraseToTokens(rawIdioms[i], true, true);
+                if (tks.length < 2 || tks.length > rows) continue;
+                const key = tks.map(t => t.char).join('');
+                if (seenIdioms.has(key)) continue;
+                seenIdioms.add(key);
+                idioms.push({ key, tokens: tks });
+            }
+
+            // 短文候補の重複排除・サニタイズ
+            const seenSentences = new Set();
+            const rawSentences = Array.isArray(spec.sentences) ? spec.sentences : [];
+            const sentences = [];
+            for (let i = 0; i < rawSentences.length; i++) {
+                const tks = splitPhraseToTokens(rawSentences[i], true, true);
+                if (tks.length < 2 || tks.length > rows) continue;
+                const key = tks.map(t => t.char).join('');
+                if (seenSentences.has(key)) continue;
+                seenSentences.add(key);
+                sentences.push({ key, tokens: tks });
+            }
+
+            const makeKanjiPrefix = (count) => {
+                const arr = [];
+                for (let i = 0; i < count; i++) {
+                    arr.push({ char: kanjiToken.char, ruby: kanjiToken.ruby, isKanji: true });
+                }
+                return arr;
+            };
+
+            const flattenItems = (list) => {
+                const out = [];
+                for (let i = 0; i < list.length; i++) {
+                    const tks = list[i].tokens;
+                    for (let j = 0; j < tks.length; j++) {
+                        out.push({ char: tks[j].char, ruby: tks[j].ruby, isKanji: true });
+                    }
+                }
+                return out;
+            };
+
+            const dp = buildIdiomDp(idioms, rows);
+
+            // パターン別の最良パズル探索
+            const solveHalf = () => {
+                const targetK = rows <= 3 ? 1 : Math.max(2, Math.min(rows - 2, Math.floor(rows * 0.4)));
+                let best = null;
+                let bestScore = -1e9;
+                for (let k = 1; k <= rows; k++) {
+                    const need = rows - k;
+                    if (dp[need] !== null) {
+                        const idiomCount = dp[need].length;
+                        if (need > 0 && idiomCount === 0) continue;
+                        const distPenalty = Math.abs(k - targetK) * 12;
+                        const varietyBonus = idiomCount * 8;
+                        const hasIdiomBonus = idiomCount > 0 ? 100 : 0;
+                        const score = hasIdiomBonus + varietyBonus - distPenalty;
+                        if (score > bestScore) {
+                            bestScore = score;
+                            best = makeKanjiPrefix(k).concat(flattenItems(dp[need]));
+                        }
+                    }
+                }
+                return best;
+            };
+
+            const solveIdiomFocus = () => {
+                // 単漢字クッション k=1 を最優先に、異なる熟語の組み合わせで rows ぴったりを探索
+                for (let k = 1; k <= rows; k++) {
+                    const need = rows - k;
+                    if (dp[need] !== null && (need === 0 || dp[need].length > 0)) {
+                        return makeKanjiPrefix(k).concat(flattenItems(dp[need]));
+                    }
+                }
+                return null;
+            };
+
+            let assembled = null;
+
+            if (pattern === 'half') {
+                assembled = solveHalf();
+            } else if (pattern === 'idiom_focus') {
+                assembled = solveIdiomFocus();
+            } else if (pattern === 'mix') {
+                const targetK = rows <= 6 ? 1 : Math.max(1, Math.min(3, Math.floor(rows * 0.2)));
+                const targetIdiomCount = rows <= 6 ? 0 : (rows >= 12 ? 2 : 1);
+                let bestScore = -1e9;
+
+                for (let sIdx = 0; sIdx < sentences.length; sIdx++) {
+                    const sent = sentences[sIdx];
+                    const sLen = sent.tokens.length;
+                    const rem = rows - sLen;
+                    if (rem < 0) continue;
+
+                    for (let k = 1; k <= rem; k++) {
+                        const idiomLen = rem - k;
+                        if (dp[idiomLen] === null) continue;
+                        const chosenIdioms = dp[idiomLen];
+                        // 熟語と短文が完全一致していないかチェック
+                        if (chosenIdioms.some(id => id.key === sent.key)) continue;
+
+                        let score = 200;
+                        if (targetIdiomCount > 0) {
+                            score += chosenIdioms.length > 0 ? 120 : -80;
+                            score -= Math.abs(chosenIdioms.length - targetIdiomCount) * 20;
+                        } else {
+                            score -= chosenIdioms.length * 10;
+                        }
+                        score -= Math.abs(k - targetK) * 15;
+                        score += Math.min(sLen, Math.floor(rows * 0.65)) * 4;
+
+                        if (score > bestScore) {
+                            bestScore = score;
+                            assembled = makeKanjiPrefix(k)
+                                .concat(flattenItems(chosenIdioms))
+                                .concat(sent.tokens.map(t => ({ char: t.char, ruby: t.ruby, isKanji: true })));
+                        }
+                    }
+                }
+                if (!assembled) {
+                    assembled = solveHalf();
+                }
+            } else {
+                assembled = solveHalf();
+            }
+
+            // 最終長さ保証（万一の不足は先頭単漢字クッションで100%埋める）
+            if (!assembled || assembled.length === 0) {
+                assembled = makeKanjiPrefix(rows);
+            }
+            if (assembled.length < rows) {
+                assembled = makeKanjiPrefix(rows - assembled.length).concat(assembled);
+            }
+            if (assembled.length > rows) {
+                assembled = assembled.slice(0, rows);
+            }
+
+            return { mainChar, tokens: assembled };
+        };
+
+        // --- 通知用トーストコンポーネント ---
+        const ToastNotification = ({ toast, onClose }) => {
+            if (!toast) return null;
+            const bgClass = toast.type === 'error'
+                ? 'bg-red-600'
+                : (toast.type === 'success' ? 'bg-emerald-600' : 'bg-gray-800');
+            return (
+                <div className="fixed bottom-5 right-5 z-50 no-print animate-fade-in max-w-sm">
+                    <div className={bgClass + " text-white px-4 py-3 rounded-lg shadow-xl text-sm font-bold flex items-center gap-3"}>
+                        <span className="flex-1 whitespace-pre-wrap">{toast.message}</span>
+                        <button
+                            onClick={onClose}
+                            className="text-white/80 hover:text-white text-xs px-1.5 py-0.5 rounded bg-black/10"
+                            aria-label="閉じる"
+                        >
+                            ×
+                        </button>
+                    </div>
+                </div>
+            );
+        };
 
         // --- 確認用モーダルコンポーネント ---
         const ConfirmModal = ({ isOpen, onClose, onConfirm, message, confirmText = "実行する", confirmColor = "bg-red-500" }) => {
@@ -149,7 +688,296 @@
                         <p className="text-gray-600 mb-6 whitespace-pre-wrap text-sm">{message}</p>
                         <div className="flex justify-end gap-3">
                             <button className="bg-gray-200 text-gray-700 px-4 py-2 rounded text-sm font-bold hover:bg-gray-300 transition-colors" onClick={onClose}>キャンセル</button>
-                            <button className={`${confirmColor} text-white px-4 py-2 rounded text-sm font-bold hover:opacity-80 transition-opacity`} onClick={() => { onConfirm(); onClose(); }}>{confirmText}</button>
+                            <button className={confirmColor + " text-white px-4 py-2 rounded text-sm font-bold hover:opacity-80 transition-opacity"} onClick={() => { onConfirm(); onClose(); }}>{confirmText}</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- プレビューのマス直接編集モーダル ---
+        const CellEditModal = ({
+            editingCell,
+            cellData,
+            rows,
+            cols,
+            isHiddenDisplay,
+            onSave,
+            onClear,
+            onDeleteShift,
+            onNavigate,
+            onClose
+        }) => {
+            const [charInput, setCharInput] = useState('');
+            const [rubyInput, setRubyInput] = useState('');
+            const charInputRef = useRef(null);
+
+            useEffect(() => {
+                if (editingCell) {
+                    const initialChar = cellData ? cellData.char : '';
+                    const initialRuby = cellData ? cellData.ruby : '';
+                    setCharInput(initialChar === '　' ? '' : initialChar);
+                    setRubyInput(initialRuby === '　' ? '' : initialRuby);
+                    setTimeout(() => {
+                        if (charInputRef.current) {
+                            charInputRef.current.focus();
+                            charInputRef.current.select();
+                        }
+                    }, 30);
+                }
+            }, [editingCell, cellData]);
+
+            if (!editingCell) return null;
+
+            const { colIndex, rowIndex } = editingCell;
+
+            const handleCharChange = (e) => {
+                const val = e.target.value;
+                setCharInput(val);
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onSave(colIndex, rowIndex, charInput, rubyInput);
+                onClose();
+            };
+
+            const handleMove = (dCol, dRow) => {
+                const nextCol = colIndex + dCol;
+                const nextRow = rowIndex + dRow;
+                if (nextCol < 0 || nextCol >= cols || nextRow < 0 || nextRow >= rows) return;
+                // 現在の編集内容を保存してから移動
+                const prevChar = (cellData && cellData.char !== '　') ? cellData.char : '';
+                const prevRuby = (cellData && cellData.ruby !== '　') ? cellData.ruby : '';
+                if (charInput !== prevChar || rubyInput !== prevRuby) {
+                    onSave(colIndex, rowIndex, charInput, rubyInput);
+                }
+                onNavigate(nextCol, nextRow);
+            };
+
+            const handleKeyDown = (e) => {
+                if (e.key === 'Escape') {
+                    onClose();
+                }
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 no-print" onClick={onClose} onKeyDown={handleKeyDown}>
+                    <div className="bg-white rounded-xl p-5 shadow-2xl max-w-sm w-full animate-fade-in mx-4" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-base font-bold flex items-center gap-2 text-gray-800">
+                                <Edit3 size={16} className="text-indigo-600" />
+                                マスの直接編集
+                            </h3>
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                                右から {colIndex + 1} 列目・上から {rowIndex + 1} マス目
+                            </span>
+                        </div>
+
+                        {isHiddenDisplay && (
+                            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 mb-3 leading-snug">
+                                ※現在、空欄または非表示設定のためプレビュー上では一部見えませんが、保存するとデータに反映されます。
+                            </p>
+                        )}
+
+                        <form onSubmit={handleSubmit} className="space-y-3">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-xs font-bold text-gray-600 block mb-1">文字 (1文字)</label>
+                                    <input
+                                        ref={charInputRef}
+                                        type="text"
+                                        value={charInput}
+                                        onChange={handleCharChange}
+                                        placeholder="例: 春"
+                                        className="w-full p-2.5 text-center text-2xl font-bold border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="text-xs font-bold text-gray-600 block mb-1">ルビ (読みがな)</label>
+                                    <input
+                                        type="text"
+                                        value={rubyInput}
+                                        onChange={(e) => setRubyInput(e.target.value)}
+                                        placeholder="例: はる"
+                                        className="w-full p-2.5 text-center text-lg font-bold border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                                    />
+                                </div>
+                            </div>
+
+                            <p className="text-[10px] text-gray-400">
+                                ※ルビを空欄で保存すると、文字と同じルビが自動で入ります。複数文字を入れた場合は先頭1文字が反映されます。
+                            </p>
+
+                            {/* 隣接マスへの連続移動 */}
+                            <div className="flex items-center justify-between bg-gray-50 p-2 rounded-lg border border-gray-200">
+                                <span className="text-[11px] font-bold text-gray-500">保存して移動:</span>
+                                <div className="flex items-center gap-1">
+                                    <button type="button" onClick={() => handleMove(1, 0)} disabled={colIndex >= cols - 1} title="左の列へ" className="p-1.5 rounded bg-white border border-gray-200 text-gray-600 hover:bg-indigo-50 disabled:opacity-30"><ArrowLeft size={14} /></button>
+                                    <button type="button" onClick={() => handleMove(0, -1)} disabled={rowIndex <= 0} title="上のマスへ" className="p-1.5 rounded bg-white border border-gray-200 text-gray-600 hover:bg-indigo-50 disabled:opacity-30"><ArrowUp size={14} /></button>
+                                    <button type="button" onClick={() => handleMove(0, 1)} disabled={rowIndex >= rows - 1} title="下のマスへ" className="p-1.5 rounded bg-white border border-gray-200 text-gray-600 hover:bg-indigo-50 disabled:opacity-30"><ArrowDown size={14} /></button>
+                                    <button type="button" onClick={() => handleMove(-1, 0)} disabled={colIndex <= 0} title="右の列へ" className="p-1.5 rounded bg-white border border-gray-200 text-gray-600 hover:bg-indigo-50 disabled:opacity-30"><ArrowRight size={14} /></button>
+                                </div>
+                            </div>
+
+                            {/* アクションボタン */}
+                            <div className="flex gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    onClick={() => { onClear(colIndex, rowIndex); onClose(); }}
+                                    className="flex-1 py-2 px-2 text-xs font-bold rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100"
+                                >
+                                    空白にする
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => { onDeleteShift(colIndex, rowIndex); onClose(); }}
+                                    className="flex-1 py-2 px-2 text-xs font-bold rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
+                                >
+                                    削除して詰める
+                                </button>
+                            </div>
+
+                            <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                                <button type="button" onClick={onClose} className="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-xs font-bold hover:bg-gray-300">
+                                    キャンセル
+                                </button>
+                                <button type="submit" className="bg-indigo-600 text-white px-5 py-2 rounded-lg text-xs font-bold hover:bg-indigo-700 shadow">
+                                    反映する
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- バックアップ・復元モーダル ---
+        const BackupModal = ({
+            isOpen,
+            onClose,
+            savedCount,
+            stockCount,
+            onDownloadJson,
+            onCopyClipboard,
+            onImportJson
+        }) => {
+            const [pasteText, setPasteText] = useState('');
+            const [importMode, setImportMode] = useState('merge'); // 'merge' | 'replace'
+            const fileInputRef = useRef(null);
+
+            if (!isOpen) return null;
+
+            const handleFileChange = (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const text = ev.target && ev.target.result ? String(ev.target.result) : '';
+                    const ok = onImportJson(text, importMode);
+                    if (ok) {
+                        setPasteText('');
+                        onClose();
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            };
+
+            const handlePasteImport = () => {
+                if (!pasteText.trim()) return;
+                const ok = onImportJson(pasteText, importMode);
+                if (ok) {
+                    setPasteText('');
+                    onClose();
+                }
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 no-print" onClick={onClose}>
+                    <div className="bg-white rounded-xl p-5 shadow-2xl max-w-md w-full animate-fade-in mx-4 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+                        <div className="flex items-center justify-between mb-3">
+                            <h3 className="text-base font-bold text-gray-800 flex items-center gap-2">
+                                <Save size={16} className="text-blue-600" />
+                                バックアップ / 復元
+                            </h3>
+                            <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-sm font-bold px-2 py-1">×</button>
+                        </div>
+
+                        <p className="text-xs text-gray-500 mb-4 leading-relaxed">
+                            保存したドリル（{savedCount}件）とストック箱（{stockCount}件）をまとめて退避・復元できます。※APIキーは安全のため含まれません。
+                        </p>
+
+                        {/* 書き出し */}
+                        <div className="bg-blue-50 border border-blue-100 rounded-lg p-3 mb-4 space-y-2">
+                            <h4 className="text-xs font-bold text-blue-800">1. バックアップを書き出す</h4>
+                            <div className="flex gap-2">
+                                <button
+                                    onClick={onDownloadJson}
+                                    className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded flex items-center justify-center gap-1"
+                                >
+                                    <Download size={14} /> JSONファイル保存
+                                </button>
+                                <button
+                                    onClick={onCopyClipboard}
+                                    className="flex-1 py-2 px-3 bg-white hover:bg-gray-50 text-blue-700 border border-blue-200 text-xs font-bold rounded flex items-center justify-center gap-1"
+                                >
+                                    <Copy size={14} /> クリップボードコピー
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* 復元 */}
+                        <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-3">
+                            <h4 className="text-xs font-bold text-gray-700">2. バックアップから復元する</h4>
+
+                            <div className="flex bg-gray-200 p-0.5 rounded text-[11px] font-bold">
+                                <button
+                                    onClick={() => setImportMode('merge')}
+                                    className={"flex-1 py-1.5 rounded " + (importMode === 'merge' ? 'bg-white text-indigo-700 shadow' : 'text-gray-600')}
+                                >
+                                    既存に追加 (安全)
+                                </button>
+                                <button
+                                    onClick={() => setImportMode('replace')}
+                                    className={"flex-1 py-1.5 rounded " + (importMode === 'replace' ? 'bg-white text-red-600 shadow' : 'text-gray-600')}
+                                >
+                                    すべて置き換え
+                                </button>
+                            </div>
+
+                            <div>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept=".json,application/json"
+                                    onChange={handleFileChange}
+                                    className="hidden"
+                                />
+                                <button
+                                    onClick={() => fileInputRef.current && fileInputRef.current.click()}
+                                    className="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded flex items-center justify-center gap-1"
+                                >
+                                    <Upload size={14} /> JSONファイルを選択して復元
+                                </button>
+                            </div>
+
+                            <div className="pt-2 border-t border-gray-200 space-y-2">
+                                <label className="text-[11px] font-bold text-gray-500 block">またはコピーしたJSONテキストを貼り付け:</label>
+                                <textarea
+                                    value={pasteText}
+                                    onChange={(e) => setPasteText(e.target.value)}
+                                    placeholder='{"version":1,"savedDrills":[...],"stocks":[...]}'
+                                    className="w-full h-20 p-2 text-[11px] font-mono border border-gray-300 rounded resize-none"
+                                />
+                                <button
+                                    onClick={handlePasteImport}
+                                    disabled={!pasteText.trim()}
+                                    className="w-full py-2 px-3 bg-gray-700 hover:bg-gray-800 disabled:bg-gray-300 text-white text-xs font-bold rounded"
+                                >
+                                    貼り付けたデータから復元
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -172,7 +1000,7 @@
             const [drillTheme, setDrillTheme] = useState('');
             const [targetKanji, setTargetKanji] = useState('');
             const [drillPattern, setDrillPattern] = useState('half'); 
-            // 'all' | 'half' | 'mix' | 'idiom_focus' | 'sentence_focus' | 'teacher_input'
+            // 'all' | 'half' | 'mix' | 'idiom_focus' | 'teacher_input'
 
             // 用紙・レイアウト設定
             const [orientation, setOrientation] = useState('portrait');
@@ -180,16 +1008,26 @@
             const [cols, setCols] = useState(7);
             const [title, setTitle] = useState("漢字練習");
             const [showGuide, setShowGuide] = useState(true);
-            const [showRubyText, setShowRubyText] = useState(true);
+            const [rubyDisplayMode, setRubyDisplayMode] = useState('on'); // 'on' | 'light' | 'off'
+            const [rubyOnlyKanji, setRubyOnlyKanji] = useState(true);
             const [showKanjiText, setShowKanjiText] = useState(true);
+            const [hideKanjiOnly, setHideKanjiOnly] = useState(false);
             const [mode, setMode] = useState('trace'); 
+            const [traceOpacity, setTraceOpacity] = useState('normal'); // 'light' | 'normal' | 'dark'
+            const [showDateScore, setShowDateScore] = useState(false);
             const [fontFamily, setFontFamily] = useState(FONT_OPTIONS[0].family);
             
             const [isGenerating, setIsGenerating] = useState(false);
+            const [generatingStatus, setGeneratingStatus] = useState("AIが考え中...");
             const [errorMsg, setErrorMsg] = useState("");
             
-            // 保存データ
+            // 保存データ・ストック箱
             const [savedDrills, setSavedDrills] = useState([]);
+            const [stocks, setStocks] = useState([]);
+            const [isStockOpen, setIsStockOpen] = useState(false);
+            const [stockNameInput, setStockNameInput] = useState('');
+            const [stockContentInput, setStockContentInput] = useState('');
+            const [stockTypeInput, setStockTypeInput] = useState('kanji'); // 'kanji' | 'text'
             
             // プレビュー用ズーム
             const [zoom, setZoom] = useState(0.8);
@@ -197,29 +1035,72 @@
             // モーダル制御用State
             const [deleteTargetId, setDeleteTargetId] = useState(null);
             const [loadTargetDrill, setLoadTargetDrill] = useState(null);
+            const [deleteStockTargetId, setDeleteStockTargetId] = useState(null);
+            const [loadStockToTextTarget, setLoadStockToTextTarget] = useState(null);
+            const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
+            const [editingCell, setEditingCell] = useState(null); // { colIndex, rowIndex }
+
+            // トースト通知State
+            const [toast, setToast] = useState(null);
+            const toastTimerRef = useRef(null);
+
+            const showToast = (message, type = 'info') => {
+                if (toastTimerRef.current) {
+                    clearTimeout(toastTimerRef.current);
+                }
+                setToast({ message, type });
+                toastTimerRef.current = setTimeout(() => {
+                    setToast(null);
+                    toastTimerRef.current = null;
+                }, 3500);
+            };
+
+            useEffect(() => {
+                return () => {
+                    if (toastTimerRef.current) {
+                        clearTimeout(toastTimerRef.current);
+                    }
+                };
+            }, []);
 
             // 初期ロード
             useEffect(() => {
                 // ドリルデータのロード
-                const saved = localStorage.getItem(STORAGE_KEY);
+                const saved = safeStorageGet(STORAGE_KEY);
                 if (saved) {
                     try {
-                        setSavedDrills(JSON.parse(saved));
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed)) {
+                            setSavedDrills(parsed);
+                        }
                     } catch (e) {
                         console.error("Save data parse error", e);
                     }
                 }
+
+                // ストックデータのロード
+                const savedStocks = safeStorageGet(STOCK_STORAGE_KEY);
+                if (savedStocks) {
+                    try {
+                        const parsedStocks = JSON.parse(savedStocks);
+                        if (Array.isArray(parsedStocks)) {
+                            setStocks(parsedStocks);
+                        }
+                    } catch (e) {
+                        console.error("Stock data parse error", e);
+                    }
+                }
                 
                 // APIキーのロード
-                const storedKey = localStorage.getItem(API_KEY_STORAGE_KEY);
+                const storedKey = safeStorageGet(API_KEY_STORAGE_KEY);
                 if (storedKey) {
                     setUserApiKey(storedKey);
                     // キーがあれば閉じておく、なければ目立たせるために開くのも手だが、
                     // 初期状態は閉じておき、ユーザーが必要なら開くUXにする
                     setIsApiKeyOpen(false); 
                 } else {
-                    // キーがない場合、初回だけアピールとして開く
-                    setIsApiKeyOpen(true);
+                    // Canvas内自動認証を妨げないよう初期状態は閉じておき、認証エラー時のみ自動で開く
+                    setIsApiKeyOpen(false);
                 }
             }, []);
 
@@ -227,7 +1108,7 @@
             const handleApiKeyChange = (e) => {
                 const newKey = e.target.value;
                 setUserApiKey(newKey);
-                localStorage.setItem(API_KEY_STORAGE_KEY, newKey);
+                safeStorageSet(API_KEY_STORAGE_KEY, newKey);
             };
 
             // --- Constants for Layout (A4) ---
@@ -258,79 +1139,97 @@
                 const rubyDimension = Math.min(rubyAreaWidth, maxRubySizeBasedOnHeight);
 
                 return {
-                    colWidth: `${colWidth}mm`,
-                    cellHeight: `${cellHeight}mm`,
-                    charFontSize: `${charDimension * 0.9}mm`,
-                    rubyFontSize: `${rubyDimension * 0.9}mm`, 
+                    colWidth: colWidth + 'mm',
+                    cellHeight: cellHeight + 'mm',
+                    cellHeightNum: cellHeight,
+                    charFontSize: (charDimension * 0.9) + 'mm',
+                    rubyFontSize: (rubyDimension * 0.9) + 'mm', 
+                    rubyFontSizeNum: rubyDimension * 0.9,
                     rubyWidth: '25%',
                     charWidth: '75%',
                 };
             }, [rows, cols, paperSize]);
 
-            // --- Gemini API Logic (Hybrid Authentication) ---
+            // --- Gemini API Logic (Hybrid Authentication & Model Fallback & Timeout) ---
             const callGemini = async (prompt) => {
                 // ユーザー入力キーがあればそれを使用、なければCanvasデフォルト(空)を使用
                 const finalApiKey = userApiKey.trim() || DEFAULT_API_KEY;
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${finalApiKey}`;
-                const options = {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }]
-                    })
-                };
-
-                // 一時的なエラーに備えた自動再試行の設定 (1秒, 2秒, 4秒, 8秒, 16秒)
-                const delays = [1000, 2000, 4000, 8000, 16000];
                 let lastError = null;
 
-                for (let i = 0; i <= delays.length; i++) {
+                for (let idx = 0; idx < GEMINI_MODELS.length; idx++) {
+                    const modelName = GEMINI_MODELS[idx];
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+
                     try {
-                        const response = await fetch(url, options);
-                        const textData = await response.text();
-                        
-                        let data;
+                        const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + encodeURIComponent(finalApiKey);
+                        const response = await fetch(endpoint, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                contents: [{ parts: [{ text: prompt }] }]
+                            }),
+                            signal: controller.signal
+                        });
+
+                        let data = null;
                         try {
-                            data = JSON.parse(textData);
-                        } catch (e) {
-                            throw new Error("APIからの応答が不正です(JSONパース失敗)。");
+                            data = await response.json();
+                        } catch (parseErr) {
+                            throw new Error("AIサーバーからの応答形式が不正です（HTTP " + response.status + "）。");
                         }
 
-                        // エラーハンドリング
-                        if (data.error) {
-                            if (data.error.code === 400 && data.error.message.includes('API key')) {
-                                // APIキー関連のエラーの場合、ユーザーに設定を開くよう促す
+                        if (!response.ok || (data && data.error)) {
+                            const errStatus = (data && data.error && data.error.code) ? data.error.code : response.status;
+                            const errMessage = (data && data.error && data.error.message) ? data.error.message : ("HTTPエラー (" + response.status + ")");
+                            const isAuthError = errStatus === 401 || errStatus === 403 || (errStatus === 400 && (errMessage.includes('API key') || errMessage.includes('API_KEY')));
+
+                            if (isAuthError) {
                                 setIsApiKeyOpen(true);
-                                throw new Error("APIキーが無効です。左上の設定から正しいキーを入力してください。");
+                                throw new Error("APIキーが無効または設定されていません。左上の設定から正しいキーを入力してください。");
                             }
-                            throw new Error(data.error.message);
+
+                            const isModelFallbackError = errStatus === 404 || errStatus === 429 || (errStatus >= 500 && errStatus < 600);
+                            if (isModelFallbackError && idx < GEMINI_MODELS.length - 1) {
+                                lastError = new Error(errMessage);
+                                continue;
+                            }
+
+                            throw new Error(errMessage);
                         }
 
-                        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-                        if (!text) {
-                            throw new Error("AIから有効な回答が得られませんでした。");
+                        const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+                        if (!text || !text.trim()) {
+                            throw new Error("AIから有効なテキストが返されませんでした。条件を変えて再試行してください。");
                         }
 
                         return text.trim();
                     } catch (err) {
-                        lastError = err;
-                        // APIキー間違いなど、再試行しても無意味なエラーの場合は即座に終了
-                        if (err.message.includes("APIキーが無効です")) {
-                            throw err;
+                        if (err && err.name === 'AbortError') {
+                            lastError = new Error("AIの応答がタイムアウトしました（60秒）。時間を空けて再試行してください。");
+                            if (idx < GEMINI_MODELS.length - 1) {
+                                continue;
+                            }
+                            throw lastError;
                         }
-                        // 再試行前の待機
-                        if (i < delays.length) {
-                            await new Promise(resolve => setTimeout(resolve, delays[i]));
-                        }
+                        throw err;
+                    } finally {
+                        clearTimeout(timeoutId);
                     }
                 }
-                
-                throw new Error("通信エラーが発生しました。ネットワーク環境を確認して再試行してください。(" + (lastError?.message || "") + ")");
+
+                throw lastError || new Error("AI生成に失敗しました。時間を空けて再試行してください。");
             };
+
 
   // --- AI応答クレンジング関数 (お節介テキスト確殺フィルター) ---
   const cleanAiResponse = (text) => {
-    return text.split('\n')
+    return String(text || '')
+      .replace(/```[a-zA-Z]*\n?/g, '')
+      .replace(/```/g, '')
+      .replace(/（/g, '(')
+      .replace(/）/g, ')')
+      .split('\n')
       .map(line => line.trim())
       // 空行を除外 ＆ 「(」と「)」の両方を含まない行(挨拶文や「---」)を強制排除
       .filter(line => line.length > 0 && line.includes('(') && line.includes(')'))
@@ -358,11 +1257,15 @@
 6. 【最重要】出力は変換後のデータのみとしてください。挨拶、解説、区切り線(---)、プロンプトの復唱などは一切出力してはいけません。
 
 入力テキスト:
-${rawText}
+` + rawText + `
       `;
       const result = await callGemini(prompt);
       // 鉄壁のクレンジング処理を適用して不要なテキストをカット
-      setRawText(cleanAiResponse(result));
+      const cleaned = cleanAiResponse(result);
+      if (!cleaned) {
+        throw new Error("AIからの応答を解析できませんでした。入力内容は保持されています。もう一度お試しください。");
+      }
+      setRawText(cleaned);
     } catch (err) {
       console.error("AI Generation Error:", err);
       setErrorMsg(err.message || "AI生成に失敗しました。再試行してください。");
@@ -371,237 +1274,252 @@ ${rawText}
     }
   };
 
-            // ドリル自動生成
+            // ドリル自動生成（①JSパズル＆単漢字クッション ＋ ②3段階テーマ拡張＆不足列おかわり生成）
             const autoGenerateDrill = async () => {
+                if (drillPattern === 'teacher_input' && !targetKanji.trim()) {
+                    setErrorMsg("「先生入力」を使う場合は、「使用する漢字」欄にテキストを入力してください。");
+                    return;
+                }
+
                 setIsGenerating(true);
+                setGeneratingStatus("AIが考え中...");
                 setErrorMsg("");
 
                 try {
-                    const totalCols = cols; 
-                    let specificInstruction = "";
-                    let patternInstruction = ""; // 構成パターン用の指示
+                    const totalCols = cols;
                     let autoTitle = "";
-
-                    // 構成パターンのロジック (修正: 6パターンに対応)
-                    switch (drillPattern) {
-                        case 'all': // 1. 単漢字のみ
-                            patternInstruction = "各列の構成: 指定された漢字のみを反復して埋めてください。熟語や送り仮名は含めず、その漢字一文字だけを繰り返します。";
-                            break;
-                            
-                        case 'half': // 2. 基本 (既存)
-                            patternInstruction = `
-                                各列の構成ルール（厳守）:
-                                1. 列の前半50%は、「単漢字」の反復にしてください。
-                                2. 列の後半50%は、その漢字を使った「熟語」の反復にしてください。
-                                3. 重要: 同じ熟語をできるだけ2回以上繰り返してください（例: 春分 春分）。
-                                4. 文章は禁止です。
-                                5. マスが余る場合は、熟語をさらに繰り返して埋めてください。
-                            `;
-                            break;
-
-                        case 'idiom_focus': // 3. 新規: 熟語重視（語彙力）
-                            patternInstruction = `
-                                各列の構成ルール（厳守）:
-                                1. 最初の1マスだけ「単漢字」を入れてください。
-                                2. 残りのマスは、全てその漢字を使った「熟語（2文字以上）」で埋めてください。
-                                3. 重要: できるだけ多くの種類の熟語を使って、語彙を増やす練習にしてください（例: 春分、立春、新春、春風...）。
-                                4. 1つの熟語は1回ずつで構いません。とにかく種類を多く出してください。
-                                5. 全体として1列の文字数（${rows}文字）に収まるように調整してください。
-                                6. もしネタ切れでマスが余る場合は、最初に出した熟語をもう一度繰り返して埋めてください。
-                            `;
-                            break;
-
-                        case 'mix': // 4. 応用 (既存: mix)
-                            patternInstruction = `
-                                各列の構成ルール（厳守）:
-                                1. まず、その漢字の「単漢字」を数回繰り返します。
-                                2. 次に、その漢字を使った「熟語（2文字以上）」を入れます。同じ熟語を2回繰り返してください（例: 春分 春分）。
-                                3. 最後に、その漢字を使った「短い文（主語＋述語）」を入れます。
-                                4. 重要: 熟語と短文は混ぜずに、順番に配置してください。
-                                5. 全体として1列の文字数（${rows}文字）に収まるように調整してください。
-                                6. マスが余る場合は、単漢字に戻って繰り返してください。
-                            `;
-                            break;
-                            
-                        case 'sentence_focus': // 5. 新規: 実践重視（短文多め）
-                            patternInstruction = `
-                                各列の構成ルール（厳守）:
-                                1. 最初の1マスだけ「単漢字」を入れてください。
-                                2. 次に、その漢字を使った「熟語」を1種類だけ（2文字程度）入れてください。
-                                3. 残りのスペースは、その漢字を使った「短い文（主語＋述語）」で埋めてください。
-                                4. 文脈の中で漢字を使う練習を重視してください。
-                                5. 全体として1列の文字数（${rows}文字）に収まるように調整してください。
-                                6. マスが余る場合は、同じ文を繰り返すか、別の文を入れて埋めてください。
-                            `;
-                            break;
-
-                        case 'teacher_input': // 6. 新規: 先生入力（入力順に配置）
-                             patternInstruction = `
-                                各列の構成ルール（厳守）:
-                                1. 入力されたテキストを、**登場順序を変えずに**そのまま配置してください。
-                                2. AIによる勝手な熟語の追加や削除は禁止です。入力された内容のみを使ってください。
-                                3. 1列の文字数（${rows}文字）に収まるように改行を入れて調整してください。
-                                4. 入力内容が短くマスが余る場合は、入力内容を最初から繰り返して埋めてください。
-                            `;
-                            break;
-
-                        default:
-                            patternInstruction = "各列の構成: 単漢字と熟語をバランスよく入れてください。マスが余ったら繰り返してください。";
-                            break;
-                    }
 
                     let gradeSpecificPrompt = "";
                     if (targetGrade === '小1') {
-                        gradeSpecificPrompt = "★重要★ 対象は小学1年生です。まだ漢字を習っていない場合や、ひらがなの練習が必要な場合は、無理に漢字を使わず「ひらがなの単語」や「ひらがな一文字（あ、い、う...）」の練習を作成してください。";
-                    }
-
-                    if (targetKanji.trim()) {
-                        // 先生入力モードの場合の特別な分岐
-                        if (drillPattern === 'teacher_input') {
-                             specificInstruction = `
-                                先生が入力したテキスト: ${targetKanji}
-                                
-                                指示:
-                                1. 上記の「先生が入力したテキスト」の内容を、一切変更せず、順番通りにマス目に配置してください。
-                                2. 単漢字、熟語、短文など、入力された形式に合わせて適切にルビを振ってください（例: 赤(あか)ちゃん(ちゃん)）。
-                                3. 1列の文字数は${rows}文字以下になるように改行コードを入れてください。
-                                4. ${gradeSpecificPrompt}
-                            `;
-                            autoTitle = `${targetGrade}漢字ドリル - 先生入力`;
-                        } else {
-                            // 通常の生成モード
-                            specificInstruction = `
-                                ユーザー指定の「使用する漢字・熟語」: ${targetKanji}
-                                
-                                指示:
-                                1. 指定された漢字や熟語を使って、${totalCols}列分の練習データを作成してください。
-                                2. 指定された内容が${totalCols}個より少ない場合は、同じ漢字を別の列で使っても構いません。
-                                3. 可能な限り、同じ漢字でも「音読み」と「訓読み」の両方を練習できるように構成してください（例: 生(せい) 生(い)きる）。
-                                4. ${patternInstruction}
-                                5. 1列の文字数は${rows}文字程度になるように調整し、縦のマスを埋めてください。
-                                6. ${gradeSpecificPrompt}
-                            `;
-                            autoTitle = `${targetGrade}漢字練習 - ${targetKanji.slice(0, 5)}...`;
-                        }
-                    } else if (drillTheme.trim()) {
-                        specificInstruction = `
-                            テーマ: ${drillTheme}
-                            
-                            指示:
-                            1. テーマ「${drillTheme}」から連想される、${targetGrade}レベルの漢字を選んでください。
-                            2. 可能な限り、音読みと訓読みを織り交ぜて構成してください。
-                            3. ${patternInstruction}
-                            4. 1列の文字数は${rows}文字程度になるように調整し、縦のマスを埋めてください。
-                            5. ${gradeSpecificPrompt}
-                        `;
-                        autoTitle = `${targetGrade}漢字ドリル - ${drillTheme}`;
+                        gradeSpecificPrompt = "★重要★ 対象は小学1年生です。まだ漢字を習っていない場合や、ひらがなの練習が必要な場合は、無理に漢字を使わず「ひらがなの単語」や「ひらがな一文字（あ、い、う...）」を使ってください。";
                     } else {
-                        specificInstruction = `
-                            指示:
-                            1. ${targetGrade}で習う代表的な漢字をランダムに選んでください。
-                            2. 可能な限り、音読みと訓読みを織り交ぜて構成してください。
-                            3. ${patternInstruction}
-                            4. 1列の文字数は${rows}文字程度になるように調整し、縦のマスを埋めてください。
-                            5. ${gradeSpecificPrompt}
-                        `;
-                        autoTitle = `${targetGrade}漢字ドリル - おまかせ練習`;
+                        gradeSpecificPrompt = "★学年配慮★ 対象は" + targetGrade + "です。熟語や短文の中で使う他の漢字も、原則として" + targetGrade + "までに習う漢字を使い、未習の難しい漢字はひらがなで表記してください。";
                     }
 
-                   const prompt = `
-あなたは日本の国語教師です。以下の条件に合わせて、漢字書き取り練習用のテキストを作成してください。
+                    // --- A. 先生入力モード（入力順を保持してルビ振り＋縦横ぴっちり配置） ---
+                    if (drillPattern === 'teacher_input') {
+                        autoTitle = targetGrade + "漢字ドリル - 先生入力";
+                        const teacherPrompt =
+                            "あなたは日本の国語教師です。先生が入力したテキストの内容・登場順序を一切変えずに、すべての文字を1文字ずつ「文字(ルビ)」形式に変換してください。\n\n" +
+                            "【厳守ルール】:\n" +
+                            "1. 入力された語句の順番や内容を勝手に変更・追加・削除しないでください。\n" +
+                            "2. すべての文字を1文字ずつ「文字(ルビ)」にしてください（例: 赤(あか)ち(ち)ゃ(ゃ)ん(ん)）。\n" +
+                            "3. ひらがな・カタカナにもその文字自身をルビとして振ってください（例: は(は)し(し)）。\n" +
+                            "4. 句読点（、。）がある場合は「、(、)」「。(。)」のように保持してください。\n" +
+                            "5. 入力にある区切り（改行・読点・スペース等）を活かし、データのみを出力してください。挨拶や解説は禁止です。\n" +
+                            "6. " + gradeSpecificPrompt + "\n\n" +
+                            "先生が入力したテキスト:\n" + targetKanji;
 
-基本条件:
-1. 対象学年: ${targetGrade}
-2. 作成する列数: ${totalCols}列
-3. 1列あたりの文字数: 絶対に${rows}文字（これを超えるとペナルティ）
+                        const teacherResult = await callGemini(teacherPrompt);
+                        const cleanedTeacher = cleanAiResponse(teacherResult);
+                        if (!cleanedTeacher) {
+                            throw new Error("AIからの応答を解析できませんでした。もう一度お試しください。");
+                        }
 
-【最重要・レイアウトと空白埋めの絶対ルール】:
-1. 「1行のテキスト」が「ドリル1列分（縦のマス）」になります。
-2. 1列分（${rows}マス）のデータは、**絶対に途中で改行せず、横に繋げて1行で出力**してください。
-3. 全体で必ず「${totalCols}行」のデータを出力してください。
-4. 生成されたテキストが${rows}文字に満たない場合は、「空白を残さず、既に作成した熟語や文章を最初から繰り返して」、1行が必ず${rows}文字になるように埋め尽くしてください。
+                        // JSで入力順を保ちつつ縦(rows)×横(totalCols)を空白ゼロでぴっちり配置
+                        const rawLines = cleanedTeacher.replace(/\r\n?/g, '\n').split('\n');
+                        const baseTokenLines = rawLines
+                            .map(line => splitPhraseToTokens(line, false))
+                            .filter(arr => arr.length > 0);
 
-${specificInstruction}
+                        if (baseTokenLines.length === 0) {
+                            throw new Error("変換結果を解析できませんでした。もう一度お試しください。");
+                        }
 
-出力形式の厳守ルール:
-1. 生成したテキストの全ての文字を「文字(ルビ)」の形式にしてください。
-2. 漢字には正しい読み仮名を振ってください。
-3. 【重要】ひらがな・カタカナにも、その文字自身をルビとして振ってください（例: 「は(は)」「し(し)」）。
-4. 句読点（、。）は含めないでください。
-5. 出力には、生成されたテキストデータのみを含めてください。説明や挨拶は不要です。
+                        // 1行がrowsを超える場合は順序のまま折り返し、足りない行は入力内容を先頭から反復して埋める
+                        const wrappedCols = [];
+                        for (let i = 0; i < baseTokenLines.length; i++) {
+                            const lineTokens = baseTokenLines[i];
+                            for (let offset = 0; offset < lineTokens.length; offset += rows) {
+                                wrappedCols.push(lineTokens.slice(offset, offset + rows));
+                            }
+                        }
 
-出力フォーマット例（1行が1列になります。rows=8、cols=3の場合）:
-競(きそ)競(きそ)競(きそ)競(きそ)競(きそ)う(う)競(きそ)競(きそ)
-憲(けん)憲(けん)憲(けん)憲(けん)憲(けん)法(ぽう)憲(けん)憲(けん)
-復(ふく)復(ふく)復(ふく)復(ふく)雑(ざつ)復(ふく)復(ふく)
-    `;
+                        // 各列をrows文字ぴったりに補完
+                        const allFlatTokens = baseTokenLines.reduce((acc, cur) => acc.concat(cur), []);
+                        const finalCols = [];
+                        for (let c = 0; c < totalCols; c++) {
+                            const source = wrappedCols[c % wrappedCols.length];
+                            const colTokens = source.map(t => ({ char: t.char, ruby: t.ruby, isKanji: true }));
+                            if (colTokens.length < rows) {
+                                const repeatPool = source.length > 0 ? source : allFlatTokens;
+                                let rIdx = 0;
+                                while (colTokens.length < rows && repeatPool.length > 0) {
+                                    const pick = repeatPool[rIdx % repeatPool.length];
+                                    colTokens.push({ char: pick.char, ruby: pick.ruby, isKanji: true });
+                                    rIdx++;
+                                }
+                            }
+                            finalCols.push(colTokens.slice(0, rows));
+                        }
 
-                    
-                   // Step 1: ドリル内容の生成
-                    const draftResult = await callGemini(prompt);
-                   // Step 2: フォーマットの整形（ルビ振り機能の適用）
-    const formatPrompt = `
-あなたは日本の国語教師です。以下のテキストを、漢字練習用のマス目に入れるために分解・整形してください。
+                        setRawText(serializeLinesToRawText(finalCols));
+                        setTitle(autoTitle);
+                        showToast("先生入力を縦" + rows + "×横" + totalCols + "マスにぴったり配置しました！", "success");
+                        return;
+                    }
 
-【システム・絶対遵守ルール】:
-1. すべての文字を「文字(ルビ)」の形式に変換してください。
-2. 「春分(しゅんぶん)」のようにまとまっている場合は、「春(しゅん)分(ぶん)」のように一文字ずつに分解してください。
-3. ひらがな・カタカナにも、その文字自身をルビとして振ってください（例: 「は(は)」「し(し)」）。
-4. 句読点（、。）も「、(、)」のように変換してください。
-5. 【最重要】1列分のデータは途中で改行せず、必ず1行に繋げて出力してください。
-6. 各行の文字数は「絶対に${rows}文字ぴったり」にしてください。足りない場合は前の単語を繰り返し、超えている場合は超えた分を削除してください。
-7. 全体で必ず「${totalCols}行」になるように出力してください。
-8. 出力は変換後のデータのみ。挨拶、返事、解説、区切り線(---)は絶対に含めないでください。
+                    // --- B. 通常パターン（JSONパーツ生成 ＋ JSパズル調整 ＋ 不足列おかわり生成） ---
+                    if (targetKanji.trim()) {
+                        autoTitle = targetGrade + "漢字練習 - " + targetKanji.trim().slice(0, 6);
+                    } else if (drillTheme.trim()) {
+                        autoTitle = targetGrade + "漢字ドリル - " + drillTheme.trim();
+                    } else {
+                        autoTitle = targetGrade + "漢字ドリル - おまかせ練習";
+                    }
 
-入力テキスト:
-${draftResult}
-    `;
+                    const needSentences = (drillPattern === 'mix');
+                    const needIdioms = (drillPattern !== 'all');
 
-    const finalResult = await callGemini(formatPrompt);
-    // 鉄壁のクレンジング処理を適用して不要なテキストをカット
-    setRawText(cleanAiResponse(finalResult));
+                    // 短文の長さターゲットをマス数(rows)に応じて計算
+                    const minSentLen = Math.max(3, Math.min(rows - 2, Math.floor(rows * 0.35)));
+                    const midSentLen = Math.max(minSentLen + 1, Math.min(rows - 1, Math.floor(rows * 0.55)));
+                    const longSentLen = Math.max(midSentLen + 1, Math.min(rows - 1, Math.floor(rows * 0.78)));
 
-    if (autoTitle) {
-      setTitle(autoTitle);
-    }
+                    const buildPartsPrompt = (needCols, excludeChars) => {
+                        let selectionGuide = "";
+                        if (targetKanji.trim()) {
+                            selectionGuide =
+                                "【主役漢字の選定ルール】:\n" +
+                                "ユーザー指定の漢字・語句: " + targetKanji.trim() + "\n" +
+                                "1. 指定された漢字を優先して1列につき1文字ずつ割り当て、必ず " + needCols + " 個分作成してください。\n" +
+                                (excludeChars.length > 0
+                                    ? "2. 既に採用済みの漢字 [" + excludeChars.join("、") + "] は重複しないように避けてください。指定漢字が足りない場合は、同じ意味分野や" + targetGrade + "の関連漢字で補って必ず " + needCols + " 個揃えてください。\n"
+                                    : "2. 指定された漢字が " + needCols + " 個より少ない場合は、指定漢字に関連する" + targetGrade + "レベルの漢字を追加して、必ず合計 " + needCols + " 個の異なる漢字を揃えてください。\n");
+                        } else if (drillTheme.trim()) {
+                            selectionGuide =
+                                "【主役漢字の選定ルール（テーマ連想の3段階拡張）】:\n" +
+                                "テーマ: 「" + drillTheme.trim() + "」\n" +
+                                "ネタ切れで個数が減らないよう、以下の3段階で自然に広げて、必ず互いに異なる " + needCols + " 個の漢字を選んでください:\n" +
+                                "  第1段階: テーマに直接関わる漢字\n" +
+                                "  第2段階: その場面で使う動作・様子・気持ち・季節などを表す漢字\n" +
+                                "  第3段階: それでも足りない分は、" + targetGrade + "で習う重要漢字\n" +
+                                (excludeChars.length > 0 ? "※既に作成済みの漢字 [" + excludeChars.join("、") + "] は絶対に使わないでください。\n" : "");
+                        } else {
+                            selectionGuide =
+                                "【主役漢字の選定ルール】:\n" +
+                                targetGrade + "で習う代表的な漢字から、互いに異なる漢字を必ず " + needCols + " 個選んでください。\n" +
+                                (excludeChars.length > 0 ? "※既に作成済みの漢字 [" + excludeChars.join("、") + "] は絶対に使わないでください。\n" : "");
+                        }
 
-                    
+                        const idiomSpec = needIdioms
+                            ? "  - idioms: その漢字を使った**互いに重複しない異なる熟語・語句**を6〜8個（すべて1文字ずつ「文字(ルビ)」形式、句読点なし）。2文字熟語だけでなく、3文字熟語や送り仮名付きの語（例: 春(はる)風(かぜ)、立(りっ)春(しゅん)、新(しん)春(しゅん)、青(せい)春(しゅん)、春(はる)休(やす)み(み)）を混ぜ、音読み・訓読みの両方を入れてください。\n"
+                            : "  - idioms: []（空配列）\n";
+
+                        const sentenceSpec = needSentences
+                            ? "  - sentences: その漢字を文脈の中で使い、述語まで自然に完結する**短い文**を長さ違いで4パターン作成してください（目安: " + minSentLen + "文字程度、" + midSentLen + "文字程度、" + longSentLen + "文字程度など。すべて1文字ずつ「文字(ルビ)」形式、句読点なし、互いに異なる文）。\n"
+                            : "  - sentences: []（空配列）\n";
+
+                        return (
+                            "あなたは日本の国語教師です。漢字ドリル生成プログラム用の語彙パーツデータをJSON形式で出力してください。\n\n" +
+                            "【基本条件】:\n" +
+                            "1. 対象学年: " + targetGrade + "\n" +
+                            "2. 作成する列データ数: 絶対に " + needCols + " 個（columns配列の長さは必ず " + needCols + " ）\n" +
+                            "3. 1列のマス数目安: " + rows + " マス\n" +
+                            "4. " + gradeSpecificPrompt + "\n\n" +
+                            selectionGuide + "\n" +
+                            "【各要素のフィールド仕様（厳守）】:\n" +
+                            "  - kanji: 主役となる1文字（例: \"春\"、\"泳\"）\n" +
+                            "  - ruby: その漢字1文字だけで読んだときに自然にしっくりくる代表的な読み仮名（ひらがな）。\n" +
+                            "    ★重要ルール★:\n" +
+                            "    ・送り仮名なしで1文字自立する訓読みがある名詞系の漢字は、その訓読みを使う（OK: 夏→なつ、海→うみ、魚→さかな、空→そら、風→かぜ、春→はる）。\n" +
+                            "    ・訓読みに送り仮名が必要な動詞・形容詞系の漢字や音読みが定着している漢字は、語幹だけの不自然な訓読み（NG: 泳→およ、暑→あつ、涼→すず、祭→まつ、美→うつく、走→はし）を絶対に使わず、代表的な「音読み」を使う（OK: 泳→えい、暑→しょ、涼→りょう、祭→さい、美→び、走→そう）。\n" +
+                            idiomSpec +
+                            sentenceSpec + "\n" +
+                            "【表記の絶対ルール】:\n" +
+                            "1. idioms と sentences の文字列は、漢字・ひらがな・カタカナのすべての文字を1文字ずつ「文字(ルビ)」にしてください。2文字以上の漢字をまとめたり、ひらがな・送り仮名・助詞のルビを省略したりしないでください（OK: \"水(みず)の(の)中(なか)\"・\"泳(およ)ぐ(ぐ)\"・\"春(しゅん)分(ぶん)\" / NG: \"水(みず)の中(なか)\"・\"泳ぐ(およぐ)\"・\"春分(しゅんぶん)\"）。\n" +
+                            "2. 句読点（、。）やスペースは含めないでください。\n" +
+                            "3. 出力は有効なJSONオブジェクトのみとしてください。前後の解説や挨拶は一切禁止です。\n\n" +
+                            "出力JSONフォーマット例:\n" +
+                            "{\n" +
+                            "  \"columns\": [\n" +
+                            "    {\n" +
+                            "      \"kanji\": \"春\",\n" +
+                            "      \"ruby\": \"はる\",\n" +
+                            "      \"idioms\": [\"春(しゅん)分(ぶん)\", \"立(りっ)春(しゅん)\", \"新(しん)春(しゅん)\", \"青(せい)春(しゅん)\", \"春(はる)風(かぜ)\", \"春(はる)休(やす)み(み)\"],\n" +
+                            "      \"sentences\": [\"春(はる)が(が)来(き)た(た)\", \"春(はる)の(の)風(かぜ)が(が)ふ(ふ)く(く)\", \"暖(あたた)か(か)い(い)春(はる)の(の)日(ひ)が(が)来(き)た(た)\"]\n" +
+                            "    }\n" +
+                            "  ]\n" +
+                            "}"
+                        );
+                    };
+
+                    const assembledCols = [];
+                    const usedKanjiSet = new Set();
+                    const maxAttempts = 3; // 初回 + 不足列おかわり最大2回
+
+                    for (let attempt = 0; attempt < maxAttempts && assembledCols.length < totalCols; attempt++) {
+                        const remaining = totalCols - assembledCols.length;
+                        if (attempt === 0) {
+                            setGeneratingStatus("AIが考え中...");
+                        } else {
+                            setGeneratingStatus("不足 " + remaining + " 列をおかわり生成中... (" + attempt + "/2)");
+                        }
+
+                        const prompt = buildPartsPrompt(remaining, Array.from(usedKanjiSet));
+                        const aiResponse = await callGemini(prompt);
+                        const jsonData = extractJsonFromText(aiResponse);
+
+                        if (jsonData && Array.isArray(jsonData.columns) && jsonData.columns.length > 0) {
+                            for (let i = 0; i < jsonData.columns.length && assembledCols.length < totalCols; i++) {
+                                const built = assembleColumnTokens(jsonData.columns[i], rows, drillPattern);
+                                if (!built || built.tokens.length === 0) continue;
+                                // 同じ主役漢字が既にあり、まだ初回・おかわり途中なら重複をスキップ
+                                if (usedKanjiSet.has(built.mainChar) && !targetKanji.trim()) {
+                                    continue;
+                                }
+                                usedKanjiSet.add(built.mainChar);
+                                assembledCols.push(built.tokens);
+                            }
+                        } else {
+                            // 万一AIがJSONではなくテキスト行で返した場合の安全フォールバック
+                            const cleanedFallback = cleanAiResponse(aiResponse);
+                            if (cleanedFallback) {
+                                const fallbackLines = cleanedFallback.split('\n');
+                                for (let i = 0; i < fallbackLines.length && assembledCols.length < totalCols; i++) {
+                                    const tks = splitPhraseToTokens(fallbackLines[i], true);
+                                    if (tks.length === 0) continue;
+                                    const filled = tks.slice(0, rows);
+                                    while (filled.length < rows) {
+                                        filled.unshift({ char: tks[0].char, ruby: tks[0].ruby, isKanji: true });
+                                    }
+                                    usedKanjiSet.add(tks[0].char);
+                                    assembledCols.push(filled);
+                                }
+                            }
+                        }
+                    }
+
+                    if (assembledCols.length === 0) {
+                        throw new Error("AIからの応答を解析できませんでした。現在のデータは保持されています。もう一度お試しください。");
+                    }
+
+                    // 最終保険：3回試みても横の列数が足りない場合のみ、作成済み列を循環して空白列をゼロにする
+                    const baseCount = assembledCols.length;
+                    for (let c = baseCount; c < totalCols; c++) {
+                        const cloneSrc = assembledCols[c % baseCount];
+                        assembledCols.push(cloneSrc.map(t => ({ char: t.char, ruby: t.ruby, isKanji: true })));
+                    }
+
+                    setRawText(serializeLinesToRawText(assembledCols.slice(0, totalCols)));
+                    if (autoTitle) {
+                        setTitle(autoTitle);
+                    }
+                    showToast("縦" + rows + "×横" + totalCols + "マスをぴったり埋めて作成しました！", "success");
                 } catch (err) {
                     console.error("AI Auto Generation Error:", err);
                     setErrorMsg(err.message || "ドリル生成に失敗しました。時間を空けて試してください。");
                 } finally {
                     setIsGenerating(false);
+                    setGeneratingStatus("AIが考え中...");
                 }
             };
 
 
             // --- Parsing Logic ---
             useEffect(() => {
-                const lines = rawText.split('\n');
-                const parsed = lines.map(line => {
-                    const items = [];
-                    let i = 0;
-                    while (i < line.length) {
-                        const remaining = line.slice(i);
-                        const match = remaining.match(/^([^(\n]+)\(([^)]+)\)/);
-                        if (match) {
-                            items.push({
-                                char: match[1],
-                                ruby: match[2],
-                                isKanji: true 
-                            });
-                            i += match[0].length;
-                        } else {
-                            items.push({
-                                char: line[i],
-                                ruby: line[i], 
-                                isKanji: true
-                            });
-                            i++;
-                        }
-                    }
-                    return items;
-                });
+                const lines = rawText.replace(/\r\n?/g, '\n').split('\n');
+                const parsed = lines.map(line => parseAnnotatedLine(line));
                 setParsedLines(parsed);
             }, [rawText]);
 
@@ -645,16 +1563,25 @@ ${draftResult}
                     cols,
                     orientation,
                     mode,
+                    traceOpacity,
+                    showDateScore,
                     fontFamily,
                     showGuide,
-                    showRubyText,
-                    showKanjiText
+                    showRubyText: rubyDisplayMode !== 'off',
+                    rubyDisplayMode,
+                    rubyOnlyKanji,
+                    showKanjiText,
+                    hideKanjiOnly
                 };
                 
                 const updatedSaves = [newSave, ...savedDrills].slice(0, MAX_SAVES);
-                setSavedDrills(updatedSaves);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedSaves));
-                alert("ドリルを保存しました！");
+                const savedOk = safeStorageSet(STORAGE_KEY, JSON.stringify(updatedSaves));
+                if (savedOk) {
+                    setSavedDrills(updatedSaves);
+                    showToast("ドリルを保存しました！", "success");
+                } else {
+                    showToast("保存に失敗しました。ブラウザの保存容量や設定を確認してください。", "error");
+                }
             };
 
             const loadDrill = (drill) => {
@@ -663,17 +1590,29 @@ ${draftResult}
 
             const executeLoad = () => {
                 const drill = loadTargetDrill;
-                if (!drill) return;
-                setTitle(drill.title);
-                setRawText(drill.rawText);
-                setRows(drill.rows);
-                setCols(drill.cols);
-                setOrientation(drill.orientation);
-                setMode(drill.mode);
-                setFontFamily(drill.fontFamily || FONT_OPTIONS[0].family);
-                setShowGuide(drill.showGuide);
-                if (drill.showRubyText !== undefined) setShowRubyText(drill.showRubyText);
-                if (drill.showKanjiText !== undefined) setShowKanjiText(drill.showKanjiText);
+                if (!drill || typeof drill !== 'object') return;
+                const safeRows = Number(drill.rows);
+                const safeCols = Number(drill.cols);
+                setTitle(typeof drill.title === 'string' ? drill.title : '漢字練習');
+                setRawText(typeof drill.rawText === 'string' ? drill.rawText : '');
+                setRows(Number.isFinite(safeRows) && safeRows >= 2 && safeRows <= 25 ? safeRows : 12);
+                setCols(Number.isFinite(safeCols) && safeCols >= 1 && safeCols <= 20 ? safeCols : 7);
+                setOrientation(drill.orientation === 'landscape' ? 'landscape' : 'portrait');
+                setMode(['trace', 'practice', 'empty'].includes(drill.mode) ? drill.mode : 'trace');
+                setTraceOpacity(['light', 'normal', 'dark'].includes(drill.traceOpacity) ? drill.traceOpacity : 'normal');
+                setShowDateScore(!!drill.showDateScore);
+                setFontFamily(typeof drill.fontFamily === 'string' && drill.fontFamily ? drill.fontFamily : FONT_OPTIONS[0].family);
+                setShowGuide(drill.showGuide !== undefined ? !!drill.showGuide : true);
+                if (['on', 'light', 'off'].includes(drill.rubyDisplayMode)) {
+                    setRubyDisplayMode(drill.rubyDisplayMode);
+                } else if (drill.showRubyText !== undefined) {
+                    setRubyDisplayMode(drill.showRubyText ? 'on' : 'off');
+                } else {
+                    setRubyDisplayMode('on');
+                }
+                setRubyOnlyKanji(drill.rubyOnlyKanji !== undefined ? !!drill.rubyOnlyKanji : true);
+                if (drill.showKanjiText !== undefined) setShowKanjiText(!!drill.showKanjiText);
+                setHideKanjiOnly(!!drill.hideKanjiOnly);
                 setLoadTargetDrill(null);
             };
 
@@ -685,50 +1624,401 @@ ${draftResult}
                 if (!deleteTargetId) return;
                 const updatedSaves = savedDrills.filter(s => s.id !== deleteTargetId);
                 setSavedDrills(updatedSaves);
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedSaves));
+                safeStorageSet(STORAGE_KEY, JSON.stringify(updatedSaves));
                 setDeleteTargetId(null);
+            };
+
+            // --- Stock Box Logic (漢字・問題ストック箱) ---
+            const addStockItem = (name, content, type) => {
+                const trimmedContent = (content || '').trim();
+                if (!trimmedContent) {
+                    showToast("ストックする内容が空です。", "error");
+                    return false;
+                }
+                const autoName = (name || '').trim() || (
+                    type === 'kanji'
+                        ? (targetGrade + " 漢字: " + trimmedContent.replace(/\s+/g, ' ').slice(0, 14))
+                        : (title || "問題テキスト").slice(0, 18)
+                );
+                const newStock = {
+                    id: Date.now() + Math.floor(Math.random() * 1000),
+                    name: autoName,
+                    content: trimmedContent,
+                    type: type === 'text' ? 'text' : 'kanji',
+                    date: new Date().toLocaleDateString()
+                };
+                const updatedStocks = [newStock, ...stocks].slice(0, MAX_STOCKS);
+                const savedOk = safeStorageSet(STOCK_STORAGE_KEY, JSON.stringify(updatedStocks));
+                if (savedOk) {
+                    setStocks(updatedStocks);
+                    showToast("「" + autoName + "」をストックしました！", "success");
+                    return true;
+                } else {
+                    showToast("ストックの保存に失敗しました。容量を確認してください。", "error");
+                    return false;
+                }
+            };
+
+            const handleAddStockForm = () => {
+                const ok = addStockItem(stockNameInput, stockContentInput, stockTypeInput);
+                if (ok) {
+                    setStockNameInput('');
+                    setStockContentInput('');
+                }
+            };
+
+            const applyStockToKanji = (stock) => {
+                setTargetKanji(stock.content);
+                setAiMode('auto');
+                showToast("「" + stock.name + "」を使用する漢字欄へ呼び出しました！", "success");
+            };
+
+            const executeLoadStockToText = () => {
+                if (!loadStockToTextTarget) return;
+                setRawText(loadStockToTextTarget.content);
+                showToast("「" + loadStockToTextTarget.name + "」を本文へ呼び出しました！", "success");
+                setLoadStockToTextTarget(null);
+            };
+
+            const executeDeleteStock = () => {
+                if (!deleteStockTargetId) return;
+                const updatedStocks = stocks.filter(s => s.id !== deleteStockTargetId);
+                setStocks(updatedStocks);
+                safeStorageSet(STOCK_STORAGE_KEY, JSON.stringify(updatedStocks));
+                setDeleteStockTargetId(null);
+                showToast("ストックを削除しました。", "info");
+            };
+
+            // --- Backup & Restore Logic ---
+            const buildBackupJsonString = () => {
+                const payload = {
+                    app: 'kanji-drill-maker',
+                    version: 1,
+                    exportedAt: new Date().toISOString(),
+                    savedDrills: savedDrills,
+                    stocks: stocks
+                };
+                return JSON.stringify(payload, null, 2);
+            };
+
+            const downloadBackupJson = () => {
+                try {
+                    const jsonStr = buildBackupJsonString();
+                    const blob = new Blob([jsonStr], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    const dateStamp = new Date().toISOString().slice(0, 10);
+                    a.href = url;
+                    a.download = 'kanji_drill_backup_' + dateStamp + '.json';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    showToast("バックアップファイルを書き出しました！", "success");
+                } catch (e) {
+                    console.error("Backup download error", e);
+                    showToast("バックアップの書き出しに失敗しました。", "error");
+                }
+            };
+
+            const copyBackupToClipboard = () => {
+                const jsonStr = buildBackupJsonString();
+                const ok = copyTextSafe(jsonStr);
+                if (ok) {
+                    showToast("バックアップJSONをクリップボードへコピーしました！", "success");
+                } else {
+                    showToast("コピーに失敗しました。ファイル保存をお試しください。", "error");
+                }
+            };
+
+            const importBackupJson = (jsonString, importMode) => {
+                try {
+                    const parsed = JSON.parse(jsonString);
+                    if (!parsed || typeof parsed !== 'object') {
+                        throw new Error("データ形式が不正です。");
+                    }
+                    const baseTime = Date.now();
+                    const rawDrills = Array.isArray(parsed.savedDrills) ? parsed.savedDrills : [];
+                    const incomingDrills = rawDrills
+                        .filter(d => d && typeof d === 'object' && typeof d.rawText === 'string')
+                        .map((d, idx) => {
+                            const r = Number(d.rows);
+                            const c = Number(d.cols);
+                            return {
+                                ...d,
+                                id: (typeof d.id === 'number' || typeof d.id === 'string') ? d.id : (baseTime + idx),
+                                date: typeof d.date === 'string' ? d.date : new Date().toLocaleString(),
+                                title: typeof d.title === 'string' && d.title.trim() ? d.title : '無題のドリル',
+                                rawText: d.rawText,
+                                rows: Number.isFinite(r) && r >= 2 && r <= 25 ? r : 12,
+                                cols: Number.isFinite(c) && c >= 1 && c <= 20 ? c : 7,
+                                orientation: d.orientation === 'landscape' ? 'landscape' : 'portrait',
+                                mode: ['trace', 'practice', 'empty'].includes(d.mode) ? d.mode : 'trace',
+                                traceOpacity: ['light', 'normal', 'dark'].includes(d.traceOpacity) ? d.traceOpacity : 'normal',
+                                showDateScore: !!d.showDateScore,
+                                fontFamily: typeof d.fontFamily === 'string' && d.fontFamily ? d.fontFamily : FONT_OPTIONS[0].family,
+                                showGuide: d.showGuide !== undefined ? !!d.showGuide : true,
+                                showRubyText: ['on', 'light', 'off'].includes(d.rubyDisplayMode)
+                                    ? d.rubyDisplayMode !== 'off'
+                                    : (d.showRubyText !== undefined ? !!d.showRubyText : true),
+                                rubyDisplayMode: ['on', 'light', 'off'].includes(d.rubyDisplayMode)
+                                    ? d.rubyDisplayMode
+                                    : (d.showRubyText === false ? 'off' : 'on'),
+                                rubyOnlyKanji: d.rubyOnlyKanji !== undefined ? !!d.rubyOnlyKanji : true,
+                                showKanjiText: d.showKanjiText !== undefined ? !!d.showKanjiText : true,
+                                hideKanjiOnly: !!d.hideKanjiOnly
+                            };
+                        });
+
+                    const rawStocks = Array.isArray(parsed.stocks) ? parsed.stocks : [];
+                    const incomingStocks = rawStocks
+                        .filter(s => s && typeof s === 'object' && typeof s.content === 'string' && s.content.trim().length > 0)
+                        .map((s, idx) => ({
+                            ...s,
+                            id: (typeof s.id === 'number' || typeof s.id === 'string') ? s.id : (baseTime + 10000 + idx),
+                            name: typeof s.name === 'string' && s.name.trim() ? s.name : s.content.trim().slice(0, 14),
+                            content: s.content.trim(),
+                            type: s.type === 'text' ? 'text' : 'kanji',
+                            date: typeof s.date === 'string' ? s.date : new Date().toLocaleDateString()
+                        }));
+
+                    if (incomingDrills.length === 0 && incomingStocks.length === 0) {
+                        showToast("復元できる有効なドリル・ストックデータが見つかりませんでした。", "error");
+                        return false;
+                    }
+
+                    let nextDrills = [];
+                    let nextStocks = [];
+
+                    if (importMode === 'replace') {
+                        nextDrills = incomingDrills.slice(0, MAX_SAVES);
+                        nextStocks = incomingStocks.slice(0, MAX_STOCKS);
+                    } else {
+                        const existingDrillIds = new Set(savedDrills.map(d => d.id));
+                        const mergedDrills = [
+                            ...incomingDrills.filter(d => !existingDrillIds.has(d.id)),
+                            ...savedDrills
+                        ];
+                        nextDrills = mergedDrills.slice(0, MAX_SAVES);
+
+                        const existingStockIds = new Set(stocks.map(s => s.id));
+                        const mergedStocks = [
+                            ...incomingStocks.filter(s => !existingStockIds.has(s.id)),
+                            ...stocks
+                        ];
+                        nextStocks = mergedStocks.slice(0, MAX_STOCKS);
+                    }
+
+                    const ok1 = safeStorageSet(STORAGE_KEY, JSON.stringify(nextDrills));
+                    const ok2 = safeStorageSet(STOCK_STORAGE_KEY, JSON.stringify(nextStocks));
+                    if (!ok1 || !ok2) {
+                        showToast("復元データの保存に失敗しました。容量を確認してください。", "error");
+                        return false;
+                    }
+                    setSavedDrills(nextDrills);
+                    setStocks(nextStocks);
+                    showToast("バックアップを復元しました（ドリル " + nextDrills.length + "件 / ストック " + nextStocks.length + "件）", "success");
+                    return true;
+                } catch (e) {
+                    console.error("Backup import error", e);
+                    showToast("JSONの読み込みに失敗しました。正しいバックアップデータか確認してください。", "error");
+                    return false;
+                }
+            };
+
+            // --- Test / Answer Quick Switch Logic ---
+            const applyTestMode = () => {
+                setMode('practice');
+                setRubyDisplayMode('on');
+                setRubyOnlyKanji(true);
+                setShowKanjiText(false);
+                setHideKanjiOnly(true);
+                setShowDateScore(true);
+                showToast("書き取りテスト形式に切り替えました（漢字のみ空欄・送り仮名とルビ表示）", "success");
+            };
+
+            const applyAnswerMode = () => {
+                setMode('practice');
+                setRubyDisplayMode('on');
+                setShowKanjiText(true);
+                setHideKanjiOnly(false);
+                showToast("解答表示モードに切り替えました", "info");
+            };
+
+            // --- Direct Cell Click Edit Logic ---
+            const serializeLinesToRawText = (linesArray) => {
+                return linesArray.map(line => {
+                    return line.map(item => {
+                        const safeChar = item.char || '　';
+                        const cleanedRuby = (item.ruby || safeChar).replace(/[()（）\r\n]/g, '');
+                        const safeRuby = cleanedRuby || (safeChar === '(' || safeChar === ')' ? '　' : safeChar);
+                        return safeChar + '(' + safeRuby + ')';
+                    }).join('');
+                }).join('\n');
+            };
+
+            const handleSaveCell = (colIndex, rowIndex, newChar, newRuby) => {
+                const normalizedCharInput = (newChar || '').replace(/[\r\n]/g, '').replace(/\(/g, '（').replace(/\)/g, '）');
+                const chars = Array.from(normalizedCharInput);
+                const cleanChar = chars.length > 0 ? chars[0] : '';
+                if (!cleanChar) {
+                    handleClearCell(colIndex, rowIndex);
+                    return;
+                }
+                const cleanRuby = (newRuby || '').replace(/[()（）\r\n]/g, '');
+
+                const nextLines = parsedLines.map(line => line.map(item => ({ char: item.char, ruby: item.ruby })));
+                while (nextLines.length <= colIndex) {
+                    nextLines.push([]);
+                }
+                const targetLine = nextLines[colIndex];
+                while (targetLine.length < rowIndex) {
+                    targetLine.push({ char: '　', ruby: '　' });
+                }
+                targetLine[rowIndex] = {
+                    char: cleanChar,
+                    ruby: cleanRuby || cleanChar
+                };
+                setRawText(serializeLinesToRawText(nextLines));
+            };
+
+            const handleClearCell = (colIndex, rowIndex) => {
+                const nextLines = parsedLines.map(line => line.map(item => ({ char: item.char, ruby: item.ruby })));
+                if (colIndex >= nextLines.length || rowIndex >= nextLines[colIndex].length) {
+                    return;
+                }
+                const targetLine = nextLines[colIndex];
+                if (rowIndex === targetLine.length - 1) {
+                    targetLine.pop();
+                } else {
+                    targetLine[rowIndex] = { char: '　', ruby: '　' };
+                }
+                setRawText(serializeLinesToRawText(nextLines));
+            };
+
+            const handleDeleteShiftCell = (colIndex, rowIndex) => {
+                const nextLines = parsedLines.map(line => line.map(item => ({ char: item.char, ruby: item.ruby })));
+                if (colIndex >= nextLines.length || rowIndex >= nextLines[colIndex].length) {
+                    return;
+                }
+                nextLines[colIndex].splice(rowIndex, 1);
+                setRawText(serializeLinesToRawText(nextLines));
+            };
+
+            // --- ③ スライダー変更後にも使える「空白マスを自動で埋める」ローカル調整 ---
+            const fillEmptyCellsLocal = () => {
+                // 空行・全角スペースのみの行を除いた有効列を抽出
+                const validLines = parsedLines
+                    .map(line => {
+                        const trimmed = line.slice();
+                        while (trimmed.length > 0 && trimmed[trimmed.length - 1].char === '　') {
+                            trimmed.pop();
+                        }
+                        return trimmed;
+                    })
+                    .filter(line => line.length > 0 && line.some(item => item.char !== '　'));
+
+                if (validLines.length === 0) {
+                    showToast("埋める元となる文字がありません。先にドリルを作成するか文字を入力してください。", "error");
+                    return;
+                }
+
+                let changed = validLines.length < cols;
+                const filledCols = [];
+
+                for (let c = 0; c < cols; c++) {
+                    const source = validLines[c % validLines.length];
+                    let colTokens = source.map(t => ({ char: t.char, ruby: t.ruby }));
+
+                    if (colTokens.length < rows) {
+                        changed = true;
+                        const diff = rows - colTokens.length;
+                        const firstToken = colTokens[0];
+                        // 差分が小さい(1〜3マス)または先頭文字が反復している場合は単漢字クッションで先頭補充（語句・短文を崩さない）
+                        const startsWithRepeat = colTokens.length >= 2 && colTokens[0].char === colTokens[1].char;
+                        if (diff <= 3 || (startsWithRepeat && diff <= Math.ceil(rows * 0.4))) {
+                            const pad = [];
+                            for (let k = 0; k < diff; k++) {
+                                pad.push({ char: firstToken.char, ruby: firstToken.ruby });
+                            }
+                            colTokens = pad.concat(colTokens);
+                        } else {
+                            // 大きくマスを増やした場合は列内容を先頭から繰り返してぴっちり埋める
+                            const originalLen = colTokens.length;
+                            let idx = 0;
+                            while (colTokens.length < rows) {
+                                const pick = source[idx % originalLen];
+                                colTokens.push({ char: pick.char, ruby: pick.ruby });
+                                idx++;
+                            }
+                        }
+                    }
+                    filledCols.push(colTokens);
+                }
+
+                if (!changed) {
+                    showToast("すでに縦" + rows + "×横" + cols + "マスはすべて埋まっています！", "info");
+                    return;
+                }
+
+                // 既存の cols 列より後ろに隠し列がある場合は温存せず現在の用紙サイズに合わせて綺麗に反映
+                setRawText(serializeLinesToRawText(filledCols));
+                showToast("縦" + rows + "×横" + cols + "の空白マスをぴっちり埋めました！", "success");
             };
 
             // --- Excel Export Logic ---
             const exportToExcel = () => {
-                const ws_data = [];
-                // 修正: Excel出力の列順序を逆転 (PDFの右→左レイアウトに合わせるため)
-                // ドリルの右端の列(データの先頭)が、Excelの右側の列に来るようにする
-                for (let r = 0; r < rows; r++) {
-                    const rowData = [];
-                    // cols-1 (データの最後/左端) から 0 (データの最初/右端) へ向かってループ
-                    for (let c = cols - 1; c >= 0; c--) {
-                        const cell = gridData[c][r];
-                        if (cell) {
-                            // 修正: 漢字を先、ルビを後に
-                            rowData.push(cell.char); // 漢字
-                            rowData.push(cell.ruby); // ルビ
-                        } else {
-                            rowData.push(""); // 空白
-                            rowData.push(""); // 空白
+                if (typeof XLSX === 'undefined') {
+                    showToast("Excel出力ライブラリの読み込みに失敗しています。通信環境を確認してください。", "error");
+                    return;
+                }
+                try {
+                    const ws_data = [];
+                    // 修正: Excel出力の列順序を逆転 (PDFの右→左レイアウトに合わせるため)
+                    // ドリルの右端の列(データの先頭)が、Excelの右側の列に来るようにする
+                    for (let r = 0; r < rows; r++) {
+                        const rowData = [];
+                        // cols-1 (データの最後/左端) から 0 (データの最初/右端) へ向かってループ
+                        for (let c = cols - 1; c >= 0; c--) {
+                            const cell = gridData[c][r];
+                            if (cell && !(cell.char === '　' && cell.ruby === '　')) {
+                                // 修正: 漢字を先、ルビを後に（直接編集の空白マス用全角スペースは空文字へ）
+                                rowData.push(cell.char === '　' ? "" : cell.char); // 漢字
+                                rowData.push(cell.ruby === '　' ? "" : cell.ruby); // ルビ
+                            } else {
+                                rowData.push(""); // 空白
+                                rowData.push(""); // 空白
+                            }
                         }
+                        ws_data.push(rowData);
                     }
-                    ws_data.push(rowData);
-                }
 
-                const wb = XLSX.utils.book_new();
-                const ws = XLSX.utils.aoa_to_sheet(ws_data);
-                
-                const wscols = [];
-                for (let c = 0; c < cols; c++) {
-                    wscols.push({ wch: 10 }); // 文字列 (漢字)
-                    wscols.push({ wch: 6 });  // ルビ列
-                }
-                ws['!cols'] = wscols;
+                    const wb = XLSX.utils.book_new();
+                    const ws = XLSX.utils.aoa_to_sheet(ws_data);
+                    
+                    const wscols = [];
+                    for (let c = 0; c < cols; c++) {
+                        wscols.push({ wch: 10 }); // 文字列 (漢字)
+                        wscols.push({ wch: 6 });  // ルビ列
+                    }
+                    ws['!cols'] = wscols;
 
-                XLSX.utils.book_append_sheet(wb, ws, "漢字ドリルデータ");
-                XLSX.writeFile(wb, `${title}.xlsx`);
+                    const safeTitle = (title || '漢字ドリル').replace(/[\\/:*?"<>|]/g, '_').trim() || '漢字ドリル';
+                    XLSX.utils.book_append_sheet(wb, ws, "漢字ドリルデータ");
+                    XLSX.writeFile(wb, safeTitle + ".xlsx");
+                } catch (err) {
+                    console.error("Excel Export Error:", err);
+                    showToast("Excel出力に失敗しました。", "error");
+                }
             };
 
             // --- Handlers ---
             const handlePrint = () => {
                 const target = document.getElementById('print-target');
-                if (!target) { alert("印刷対象が見つかりません"); return; }
+                if (!target) {
+                    showToast("印刷対象が見つかりません。", "error");
+                    return;
+                }
                 const contentHtml = target.outerHTML;
 
                 const pageStyle = orientation === 'landscape' 
@@ -736,54 +2026,87 @@ ${draftResult}
                     : '@page { size: A4 portrait; margin: 0; }';
 
                 const printWindow = window.open('', '_blank', 'height=800,width=1000');
-                if (!printWindow) { alert("ポップアップがブロックされました。"); return; }
+                if (!printWindow) {
+                    showToast("ポップアップがブロックされました。ブラウザの設定でポップアップを許可してください。", "error");
+                    return;
+                }
 
-                printWindow.document.write(`
-                    <html>
-                    <head>
-                        <meta charset="UTF-8">
-                        <title>${title}</title>
-                        <script src="https://cdn.tailwindcss.com"><\/script>
-                        <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
-                        <link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&display=swap" rel="stylesheet">
-                        <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
-                        <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&display=swap" rel="stylesheet">
-                        <link href="https://fonts.googleapis.com/css2?family=Zen+Kurenaido&display=swap" rel="stylesheet">
-                        <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDPMincho:wght@400;700&display=swap" rel="stylesheet">
-                        <style>
-                            body {
-                                font-family: 'Zen Maru Gothic', sans-serif;
-                                background-color: white;
-                                margin: 0; padding: 0;
-                                display: flex; justify-content: center; align-items: center;
-                                -webkit-print-color-adjust: exact; print-color-adjust: exact;
-                            }
-                            /* 選択されたフォントを適用するためのクラス */
-                            .dynamic-font {
-                                font-family: ${fontFamily};
-                            }
-                            .tategaki { writing-mode: vertical-rl; text-orientation: upright; font-feature-settings: "vhal" 1; }
-                            .guide-lines { position: relative; }
-                            .guide-lines::before {
-                                content: ''; position: absolute; top: 0; bottom: 0; left: 50%;
-                                border-left: 1px dashed #d1d5db; z-index: 0; pointer-events: none;
-                            }
-                            .guide-lines::after {
-                                content: ''; position: absolute; left: 0; right: 0; top: 50%;
-                                border-top: 1px dashed #d1d5db; z-index: 0; pointer-events: none;
-                            }
-                            ${pageStyle}
-                            #print-target { transform: none !important; margin: 0 auto !important; box-shadow: none !important; }
-                        </style>
-                    </head>
-                    <body>
-                        ${contentHtml}
-                        <script>
-                            setTimeout(function() { window.print(); }, 1000); 
-                        <\/script>
-                    </body>
-                    </html>
-                `);
+                const safeTitleHtml = escapeHtml(title);
+                const printDocHtml = '<!DOCTYPE html>'
+                    + '<html lang="ja">'
+                    + '<head>'
+                    + '<meta charset="UTF-8">'
+                    + '<title>' + safeTitleHtml + '</title>'
+                    + '<script src="https://cdn.tailwindcss.com"><\/script>'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Yuji+Syuku&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@400;700&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Zen+Kurenaido&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDPMincho:wght@400;700&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Yomogi&display=swap" rel="stylesheet">'
+                    + '<link href="https://fonts.googleapis.com/css2?family=Yusei+Magic&display=swap" rel="stylesheet">'
+                    + '<style>'
+                    + 'html, body { width: 100%; min-height: 100%; margin: 0; padding: 0; }'
+                    + '@media print { html, body { height: 100%; overflow: hidden; } }'
+                    + 'body {'
+                    + '  font-family: \'Zen Maru Gothic\', sans-serif;'
+                    + '  background-color: white;'
+                    + '  display: flex; justify-content: center; align-items: flex-start;'
+                    + '  -webkit-print-color-adjust: exact; print-color-adjust: exact;'
+                    + '}'
+                    + '.dynamic-font { font-family: ' + fontFamily + '; }'
+                    + '.tategaki { writing-mode: vertical-rl; text-orientation: upright; font-feature-settings: "vhal" 1; }'
+                    + '.tategaki-cell { writing-mode: vertical-rl; text-orientation: mixed; font-feature-settings: "vert" 1, "vhal" 0, "vpal" 0, "palt" 0; }'
+                    + '.guide-lines { position: relative; }'
+                    + '.guide-lines::before {'
+                    + '  content: \'\'; position: absolute; top: 0; bottom: 0; left: 50%;'
+                    + '  border-left: 1px dashed #d1d5db; z-index: 0; pointer-events: none;'
+                    + '}'
+                    + '.guide-lines::after {'
+                    + '  content: \'\'; position: absolute; left: 0; right: 0; top: 50%;'
+                    + '  border-top: 1px dashed #d1d5db; z-index: 0; pointer-events: none;'
+                    + '}'
+                    + pageStyle
+                    + '#print-target {'
+                    + '  transform: none !important;'
+                    + '  margin: 0 auto !important;'
+                    + '  box-shadow: none !important;'
+                    + '  page-break-after: avoid;'
+                    + '  break-after: avoid;'
+                    + '}'
+                    + '</style>'
+                    + '</head>'
+                    + '<body>'
+                    + contentHtml
+                    + '<script>'
+                    + '(function() {'
+                    + '  var printed = false;'
+                    + '  function triggerPrint() {'
+                    + '    if (printed) return;'
+                    + '    printed = true;'
+                    + '    setTimeout(function() { window.print(); }, 300);'
+                    + '  }'
+                    + '  function onReady() {'
+                    + '    if (document.fonts && document.fonts.ready) {'
+                    + '      document.fonts.ready.then(triggerPrint).catch(triggerPrint);'
+                    + '    } else {'
+                    + '      triggerPrint();'
+                    + '    }'
+                    + '  }'
+                    + '  if (document.readyState === "complete") {'
+                    + '    onReady();'
+                    + '  } else {'
+                    + '    window.addEventListener("load", onReady);'
+                    + '  }'
+                    + '  setTimeout(triggerPrint, 3000);'
+                    + '})();'
+                    + '<\/script>'
+                    + '</body>'
+                    + '</html>';
+
+                printWindow.document.write(printDocHtml);
                 printWindow.document.close();
                 printWindow.focus();
             };
@@ -895,13 +2218,13 @@ ${draftResult}
                                     <div className="flex bg-gray-100 rounded p-0.5">
                                         <button 
                                             onClick={() => setAiMode('auto')} 
-                                            className={`px-2 py-0.5 text-[10px] font-bold rounded ${aiMode === 'auto' ? 'bg-white shadow text-indigo-600' : 'text-gray-400'}`}
+                                            className={"px-2.5 py-1.5 text-[11px] font-bold rounded " + (aiMode === 'auto' ? 'bg-white shadow text-indigo-600' : 'text-gray-400')}
                                         >
                                             自動作成
                                         </button>
                                         <button 
                                             onClick={() => setAiMode('manual')} 
-                                            className={`px-2 py-0.5 text-[10px] font-bold rounded ${aiMode === 'manual' ? 'bg-white shadow text-indigo-600' : 'text-gray-400'}`}
+                                            className={"px-2.5 py-1.5 text-[11px] font-bold rounded " + (aiMode === 'manual' ? 'bg-white shadow text-indigo-600' : 'text-gray-400')}
                                         >
                                             ルビ振り
                                         </button>
@@ -936,11 +2259,22 @@ ${draftResult}
                                                 className="w-full p-1.5 text-xs border border-indigo-200 rounded"
                                             />
                                         </div>
-                                       <div className="space-y-1">
-                                            <label className="text-[10px] font-bold text-indigo-600 flex items-center">
-                                                使用する漢字 (任意)
-                                                {targetGrade === '小1' && <span className="text-red-500 text-[9px] ml-1 font-bold">※ひらがな対応可</span>}
-                                            </label>
+                                        <div className="space-y-1">
+                                            <div className="flex items-center justify-between">
+                                                <label className="text-[10px] font-bold text-indigo-600 flex items-center">
+                                                    使用する漢字 (任意)
+                                                    {targetGrade === '小1' && <span className="text-red-500 text-[9px] ml-1 font-bold">※ひらがな対応可</span>}
+                                                </label>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => addStockItem('', targetKanji, 'kanji')}
+                                                    disabled={!targetKanji.trim()}
+                                                    className="text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 border border-amber-200 px-1.5 py-0.5 rounded flex items-center gap-0.5"
+                                                    title="入力中の漢字をストック箱に保存"
+                                                >
+                                                    <Bookmark size={10} /> ストック
+                                                </button>
+                                            </div>
                                             <textarea 
                                                 value={targetKanji}
                                                 onChange={(e) => setTargetKanji(e.target.value)}
@@ -961,17 +2295,15 @@ ${draftResult}
                                                 <option value="half">基本 (単漢字 + 熟語)</option>
                                                 <option value="idiom_focus">熟語重視 (単漢字1 + 多熟語)</option>
                                                 <option value="mix">応用 (単漢字 + 熟語 + 短文)</option>
-                                                <option value="sentence_focus">実践 (単漢字1 + 熟語少 + 短文)</option>
                                                 <option value="teacher_input">先生入力 (入力順に配置)</option>
                                             </select>
                                         </div>
                                         <button
                                             onClick={autoGenerateDrill}
                                             disabled={isGenerating}
-                                            className={`w-full py-2 px-3 rounded text-xs font-bold text-white shadow flex items-center justify-center gap-2
-                                                ${isGenerating ? 'bg-gray-400' : 'bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600'}`}
+                                            className={"w-full py-2 px-3 rounded text-xs font-bold text-white shadow flex items-center justify-center gap-2 " + (isGenerating ? 'bg-gray-400' : 'bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600')}
                                         >
-                                            {isGenerating ? "AIが考え中..." : <><BrainCircuit size={14} /> ドリルを作成！</>}
+                                            {isGenerating ? generatingStatus : <><BrainCircuit size={14} /> ドリルを作成！</>}
                                         </button>
                                         <p className="text-[10px] text-indigo-400 leading-tight">
                                             ※マス目を埋めるように自動で生成します。
@@ -985,18 +2317,132 @@ ${draftResult}
                                             value={rawText}
                                             onChange={(e) => setRawText(e.target.value)}
                                         />
-                                        <button
-                                            onClick={generateRuby}
-                                            disabled={isGenerating}
-                                            className={`w-full py-2 px-3 rounded text-sm font-bold text-white shadow transition-all flex items-center justify-center gap-2
-                                                ${isGenerating ? 'bg-gray-400' : 'bg-indigo-600 hover:bg-indigo-700'}`}
-                                        >
-                                            {isGenerating ? "解析中..." : "AIでルビを振る"}
-                                        </button>
+                                        <div className="flex gap-2">
+                                            <button
+                                                onClick={generateRuby}
+                                                disabled={isGenerating}
+                                                className={"flex-1 py-2 px-3 rounded text-sm font-bold text-white shadow transition-all flex items-center justify-center gap-2 " + (isGenerating ? 'bg-gray-400' : 'bg-indigo-600 hover:bg-indigo-700')}
+                                            >
+                                                {isGenerating ? "解析中..." : "AIでルビを振る"}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => addStockItem('', rawText, 'text')}
+                                                disabled={!rawText.trim()}
+                                                className="px-2.5 py-2 rounded text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 border border-amber-200 flex items-center gap-1"
+                                                title="現在の本文をストック箱に保存"
+                                            >
+                                                <Bookmark size={14} /> ストック
+                                            </button>
+                                        </div>
                                     </div>
                                 )}
                                 
                                 {errorMsg && <p className="text-xs text-red-500 bg-red-50 p-1 rounded font-bold">{errorMsg}</p>}
+                            </div>
+
+                            {/* 漢字・問題ストック箱 */}
+                            <div className="bg-amber-50/70 rounded-lg border border-amber-200 overflow-hidden">
+                                <button
+                                    type="button"
+                                    onClick={() => setIsStockOpen(!isStockOpen)}
+                                    className="w-full px-3 py-2 flex items-center justify-between text-xs font-bold text-amber-900 hover:bg-amber-100/70 transition-colors"
+                                >
+                                    <span className="flex items-center gap-1.5">
+                                        <Bookmark size={14} className="text-amber-600" />
+                                        漢字・問題ストック箱 ({stocks.length})
+                                    </span>
+                                    {isStockOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                                </button>
+
+                                {isStockOpen && (
+                                    <div className="p-3 pt-1 space-y-3 border-t border-amber-200/70 bg-white animate-fade-in">
+                                        <div className="space-y-1.5">
+                                            <div className="flex items-center justify-between gap-1">
+                                                <span className="text-[10px] font-bold text-gray-500">新規ストック登録</span>
+                                                <div className="flex gap-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setStockContentInput(targetKanji); setStockTypeInput('kanji'); }}
+                                                        className="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-bold"
+                                                    >
+                                                        漢字欄から取込
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setStockContentInput(rawText); setStockTypeInput('text'); }}
+                                                        className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 font-bold"
+                                                    >
+                                                        本文から取込
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <input
+                                                type="text"
+                                                value={stockNameInput}
+                                                onChange={(e) => setStockNameInput(e.target.value)}
+                                                placeholder="ストック名 (例: 小3 苦手漢字)"
+                                                className="w-full p-1.5 text-xs border border-gray-300 rounded"
+                                            />
+                                            <textarea
+                                                value={stockContentInput}
+                                                onChange={(e) => setStockContentInput(e.target.value)}
+                                                placeholder="漢字リストや練習テキストを入力..."
+                                                className="w-full h-14 p-1.5 text-xs border border-gray-300 rounded resize-none"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={handleAddStockForm}
+                                                className="w-full py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded flex items-center justify-center gap-1"
+                                            >
+                                                <Plus size={13} /> ストック箱に追加
+                                            </button>
+                                        </div>
+
+                                        {stocks.length > 0 ? (
+                                            <div className="max-h-44 overflow-y-auto space-y-1.5 pt-1 border-t border-gray-100">
+                                                {stocks.map(stock => (
+                                                    <div key={stock.id} className="bg-amber-50/50 border border-amber-200/80 rounded p-2 space-y-1.5">
+                                                        <div className="flex items-start justify-between gap-1">
+                                                            <div className="min-w-0 flex-1">
+                                                                <span className="text-xs font-bold text-gray-800 block truncate">{stock.name}</span>
+                                                                <span className="text-[10px] text-gray-500 block truncate">{stock.content}</span>
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setDeleteStockTargetId(stock.id)}
+                                                                aria-label="ストックを削除"
+                                                                className="text-red-400 hover:text-red-600 p-1.5 rounded hover:bg-red-50 shrink-0"
+                                                            >
+                                                                <Trash2 size={12} />
+                                                            </button>
+                                                        </div>
+                                                        <div className="flex gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => applyStockToKanji(stock)}
+                                                                className="flex-1 py-1 text-[10px] font-bold rounded bg-indigo-600 hover:bg-indigo-700 text-white"
+                                                            >
+                                                                AI漢字へ呼出
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setLoadStockToTextTarget(stock)}
+                                                                className="flex-1 py-1 text-[10px] font-bold rounded bg-white hover:bg-gray-100 text-gray-700 border border-gray-300"
+                                                            >
+                                                                本文へ呼出
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="text-[11px] text-gray-400 text-center py-2">
+                                                よく使う漢字や単元をストックしておくと何度でも呼び出せます。
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             <hr className="border-gray-100" />
@@ -1027,8 +2473,8 @@ ${draftResult}
                                 {/* Orientation & Presets */}
                                 <div className="space-y-2">
                                     <div className="flex bg-gray-100 p-1 rounded">
-                                        <button onClick={() => setOrientation('portrait')} className={`flex-1 flex items-center justify-center gap-1 py-1 text-xs font-bold rounded ${orientation === 'portrait' ? 'bg-white shadow text-indigo-700' : 'text-gray-500'}`}><FileText size={14} /> 縦向き (基本)</button>
-                                        <button onClick={() => setOrientation('landscape')} className={`flex-1 flex items-center justify-center gap-1 py-1 text-xs font-bold rounded ${orientation === 'landscape' ? 'bg-white shadow text-indigo-700' : 'text-gray-500'}`}><LayoutTemplate size={14} /> 横向き</button>
+                                        <button onClick={() => setOrientation('portrait')} className={"flex-1 flex items-center justify-center gap-1 py-1.5 text-xs font-bold rounded " + (orientation === 'portrait' ? 'bg-white shadow text-indigo-700' : 'text-gray-500')}><FileText size={14} /> 縦向き (基本)</button>
+                                        <button onClick={() => setOrientation('landscape')} className={"flex-1 flex items-center justify-center gap-1 py-1.5 text-xs font-bold rounded " + (orientation === 'landscape' ? 'bg-white shadow text-indigo-700' : 'text-gray-500')}><LayoutTemplate size={14} /> 横向き</button>
                                     </div>
 
                                     <div className="grid grid-cols-2 gap-2">
@@ -1055,35 +2501,100 @@ ${draftResult}
                                         </div>
                                         <input type="range" min="1" max="20" value={cols} onChange={(e) => setCols(Number(e.target.value))} className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
                                     </div>
+                                    <button
+                                        type="button"
+                                        onClick={fillEmptyCellsLocal}
+                                        className="w-full py-1.5 px-2.5 text-xs font-bold rounded border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors flex items-center justify-center gap-1.5"
+                                        title="AIを使わず、現在の内容で縦横の空白マスを自動でぴっちり埋めます"
+                                    >
+                                        <LayoutTemplate size={13} /> 空白マスを自動で埋める
+                                    </button>
                                 </div>
 
                                 {/* Toggles */}
                                 <div className="space-y-2">
                                     <label className="flex items-center justify-between cursor-pointer p-2 hover:bg-gray-50 rounded">
                                         <span className="text-sm text-gray-700 font-medium">十字リーダー (補助線)</span>
-                                        <div className={`w-10 h-5 flex items-center rounded-full p-1 duration-300 ease-in-out ${showGuide ? 'bg-indigo-600' : 'bg-gray-300'}`}>
-                                            <div className={`bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out ${showGuide ? 'translate-x-5' : ''}`} />
+                                        <div className={"w-10 h-5 flex items-center rounded-full p-1 duration-300 ease-in-out " + (showGuide ? 'bg-indigo-600' : 'bg-gray-300')}>
+                                            <div className={"bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out " + (showGuide ? 'translate-x-5' : '')} />
                                         </div>
                                         <input type="checkbox" checked={showGuide} onChange={(e) => setShowGuide(e.target.checked)} className="hidden" />
                                     </label>
                                     
-                                    {/* Ruby Toggle */}
-                                    <div className="flex gap-2">
-                                        <label className="flex-1 flex items-center justify-between cursor-pointer p-2 hover:bg-gray-50 rounded bg-gray-50 border border-gray-100">
-                                            <span className="text-xs text-gray-700 font-medium">ルビ</span>
-                                            <div className={`w-8 h-4 flex items-center rounded-full p-0.5 duration-300 ease-in-out ${showRubyText ? 'bg-indigo-600' : 'bg-gray-300'}`}>
-                                                <div className={`bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out ${showRubyText ? 'translate-x-4' : ''}`} />
-                                            </div>
-                                            <input type="checkbox" checked={showRubyText} onChange={(e) => setShowRubyText(e.target.checked)} className="hidden" />
-                                        </label>
-                                        <label className="flex-1 flex items-center justify-between cursor-pointer p-2 hover:bg-gray-50 rounded bg-gray-50 border border-gray-100">
-                                            <span className="text-xs text-gray-700 font-medium">本文(漢字)</span>
-                                            <div className={`w-8 h-4 flex items-center rounded-full p-0.5 duration-300 ease-in-out ${showKanjiText ? 'bg-indigo-600' : 'bg-gray-300'}`}>
-                                                <div className={`bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out ${showKanjiText ? 'translate-x-4' : ''}`} />
-                                            </div>
-                                            <input type="checkbox" checked={showKanjiText} onChange={(e) => setShowKanjiText(e.target.checked)} className="hidden" />
-                                        </label>
+                                    {/* Ruby 3段階スイッチ (オン / うすめ / オフ) */}
+                                    <div
+                                        title={mode === 'empty' ? '空欄モード中は表示されません' : 'ルビの表示濃さを3段階で切り替えられます'}
+                                        className={"p-2 rounded bg-gray-50 border border-gray-100 space-y-1.5 " + (mode === 'empty' ? 'opacity-50' : '')}
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-xs text-gray-700 font-medium">ルビ表示</span>
+                                            <span className="text-[10px] text-gray-400">
+                                                {rubyDisplayMode === 'on' ? '通常' : (rubyDisplayMode === 'light' ? 'うすめ' : '非表示')}
+                                            </span>
+                                        </div>
+                                        <div className="flex bg-gray-200 p-0.5 rounded">
+                                            {[
+                                                { id: 'on', label: 'オン' },
+                                                { id: 'light', label: 'うすめ' },
+                                                { id: 'off', label: 'オフ' }
+                                            ].map(opt => (
+                                                <button
+                                                    key={opt.id}
+                                                    type="button"
+                                                    disabled={mode === 'empty'}
+                                                    onClick={() => setRubyDisplayMode(opt.id)}
+                                                    className={"flex-1 py-1 text-[11px] font-bold rounded transition-all " + (rubyDisplayMode === opt.id ? 'bg-white text-indigo-700 shadow' : 'text-gray-600 hover:text-gray-800') + (mode === 'empty' ? ' cursor-not-allowed' : '')}
+                                                >
+                                                    {opt.label}
+                                                </button>
+                                            ))}
+                                        </div>
                                     </div>
+
+                                    {/* 本文(漢字) トグル */}
+                                    <label
+                                        title={mode === 'empty' ? '空欄モード中は表示されません' : ''}
+                                        className={"flex items-center justify-between p-2 rounded bg-gray-50 border border-gray-100 " + (mode === 'empty' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-100')}
+                                    >
+                                        <span className="text-xs text-gray-700 font-medium">本文(漢字)</span>
+                                        <div className={"w-9 h-4 flex items-center rounded-full p-0.5 duration-300 ease-in-out " + (showKanjiText ? 'bg-indigo-600' : 'bg-gray-300')}>
+                                            <div className={"bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out " + (showKanjiText ? 'translate-x-5' : '')} />
+                                        </div>
+                                        <input
+                                            type="checkbox"
+                                            checked={showKanjiText}
+                                            disabled={mode === 'empty'}
+                                            onChange={(e) => {
+                                                const checked = e.target.checked;
+                                                setShowKanjiText(checked);
+                                                if (checked) setHideKanjiOnly(false);
+                                            }}
+                                            className="hidden"
+                                        />
+                                    </label>
+
+                                    {/* 漢字のみルビ表示トグル */}
+                                    <label
+                                        title={mode === 'empty' || rubyDisplayMode === 'off' ? 'ルビ表示中のみ有効です' : 'ひらがな・カタカナ・記号のルビを隠して見やすくします'}
+                                        className={"flex items-center justify-between p-2 rounded bg-gray-50 border border-gray-100 " + (mode === 'empty' || rubyDisplayMode === 'off' ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-100')}
+                                    >
+                                        <span className="text-xs text-gray-700 font-medium">漢字のみにルビを表示</span>
+                                        <div className={"w-9 h-4 flex items-center rounded-full p-0.5 duration-300 ease-in-out " + (rubyOnlyKanji ? 'bg-indigo-600' : 'bg-gray-300')}>
+                                            <div className={"bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out " + (rubyOnlyKanji ? 'translate-x-5' : '')} />
+                                        </div>
+                                        <input type="checkbox" checked={rubyOnlyKanji} disabled={mode === 'empty' || rubyDisplayMode === 'off'} onChange={(e) => setRubyOnlyKanji(e.target.checked)} className="hidden" />
+                                    </label>
+
+                                    {/* 本文オフ時のみ表示：送り仮名・ひらがなを残す（テスト用） */}
+                                    {!showKanjiText && mode !== 'empty' && (
+                                        <label className="flex items-center justify-between p-2 rounded bg-rose-50/70 border border-rose-200 cursor-pointer hover:bg-rose-50 animate-fade-in">
+                                            <span className="text-xs text-rose-800 font-medium">送り仮名・かなを残す (テスト用)</span>
+                                            <div className={"w-9 h-4 flex items-center rounded-full p-0.5 duration-300 ease-in-out " + (hideKanjiOnly ? 'bg-rose-500' : 'bg-gray-300')}>
+                                                <div className={"bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out " + (hideKanjiOnly ? 'translate-x-5' : '')} />
+                                            </div>
+                                            <input type="checkbox" checked={hideKanjiOnly} onChange={(e) => setHideKanjiOnly(e.target.checked)} className="hidden" />
+                                        </label>
+                                    )}
                                 </div>
                             </div>
 
@@ -1096,18 +2607,80 @@ ${draftResult}
                                         <PenTool size={14} /> 練習モード
                                     </h2>
                                     <div className="flex bg-gray-100 p-1 rounded">
-                                        {['trace', 'practice', 'empty'].map((m) => (
-                                            <button
-                                                key={m}
-                                                onClick={() => setMode(m)}
-                                                className={`flex-1 py-1.5 text-xs font-bold rounded transition-all ${mode === m ? 'bg-white text-indigo-700 shadow' : 'text-gray-500 hover:text-gray-700'}`}
-                                            >
-                                                {m === 'trace' && 'なぞり'}
-                                                {m === 'practice' && '見写し'}
-                                                {m === 'empty' && '空欄'}
-                                            </button>
-                                        ))}
+                                        {['trace', 'practice', 'empty'].map((m) => {
+                                            const isActiveTab = (mode === m) && !(m === 'practice' && !showKanjiText);
+                                            return (
+                                                <button
+                                                    key={m}
+                                                    onClick={() => {
+                                                        setMode(m);
+                                                        if ((m === 'trace' || m === 'practice') && !showKanjiText) {
+                                                            setShowKanjiText(true);
+                                                            setHideKanjiOnly(false);
+                                                        }
+                                                    }}
+                                                    className={"flex-1 py-1.5 text-xs font-bold rounded transition-all " + (isActiveTab ? 'bg-white text-indigo-700 shadow' : 'text-gray-500 hover:text-gray-700')}
+                                                >
+                                                    {m === 'trace' && 'なぞり'}
+                                                    {m === 'practice' && '見写し'}
+                                                    {m === 'empty' && '空欄'}
+                                                </button>
+                                            );
+                                        })}
                                     </div>
+
+                                    {/* なぞり濃さ調整（なぞりモード時のみ表示） */}
+                                    {mode === 'trace' && (
+                                        <div className="mt-2 bg-gray-50 p-2 rounded border border-gray-200 animate-fade-in">
+                                            <div className="flex items-center justify-between mb-1">
+                                                <span className="text-[11px] font-bold text-gray-600">なぞり文字の濃さ</span>
+                                                <span className="text-[10px] text-gray-400">印刷に合わせて調整</span>
+                                            </div>
+                                            <div className="flex bg-gray-200 p-0.5 rounded">
+                                                {[
+                                                    { id: 'light', label: 'うすめ' },
+                                                    { id: 'normal', label: 'ふつう' },
+                                                    { id: 'dark', label: 'こいめ' }
+                                                ].map(opt => (
+                                                    <button
+                                                        key={opt.id}
+                                                        type="button"
+                                                        onClick={() => setTraceOpacity(opt.id)}
+                                                        className={"flex-1 py-1 text-[11px] font-bold rounded transition-all " + (traceOpacity === opt.id ? 'bg-white text-indigo-700 shadow' : 'text-gray-600 hover:text-gray-800')}
+                                                    >
+                                                        {opt.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* 書き取りテスト / 解答 ワンクリック切替 */}
+                                    <div className="mt-2 grid grid-cols-2 gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={applyTestMode}
+                                            className={"py-1.5 px-2 text-xs font-bold rounded border flex items-center justify-center gap-1 transition-all " + (mode === 'practice' && !showKanjiText ? 'border-rose-600 bg-rose-600 text-white shadow' : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100')}
+                                        >
+                                            <CheckSquare size={13} /> 書き取りテスト
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={applyAnswerMode}
+                                            className="py-1.5 px-2 text-xs font-bold rounded border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 flex items-center justify-center gap-1"
+                                        >
+                                            <Eye size={13} /> 解答表示
+                                        </button>
+                                    </div>
+
+                                    {/* 日付・点数欄トグル */}
+                                    <label className="mt-2 flex items-center justify-between cursor-pointer p-2 bg-gray-50 hover:bg-gray-100 rounded border border-gray-100">
+                                        <span className="text-xs text-gray-700 font-medium">日付・点数欄を表示</span>
+                                        <div className={"w-9 h-4 flex items-center rounded-full p-0.5 duration-300 ease-in-out " + (showDateScore ? 'bg-indigo-600' : 'bg-gray-300')}>
+                                            <div className={"bg-white w-3 h-3 rounded-full shadow-md transform duration-300 ease-in-out " + (showDateScore ? 'translate-x-5' : '')} />
+                                        </div>
+                                        <input type="checkbox" checked={showDateScore} onChange={(e) => setShowDateScore(e.target.checked)} className="hidden" />
+                                    </label>
                                 </div>
                                 
                                 <div>
@@ -1116,29 +2689,36 @@ ${draftResult}
                                 </div>
                             </div>
 
-                            {/* Save / Load / Excel */}
+                            {/* Save / Load / Excel / Backup */}
                             <div className="bg-blue-50 p-3 rounded border border-blue-100 space-y-3">
                                 <div className="flex gap-2">
-                                    <button onClick={saveDrill} className="flex-1 py-1.5 bg-blue-600 text-white text-xs font-bold rounded hover:bg-blue-700 flex items-center justify-center gap-1">
+                                    <button onClick={saveDrill} className="flex-1 py-2 bg-blue-600 text-white text-xs font-bold rounded hover:bg-blue-700 flex items-center justify-center gap-1">
                                         <Save size={14} /> 保存する
                                     </button>
-                                    <button onClick={exportToExcel} className="flex-1 py-1.5 bg-green-600 text-white text-xs font-bold rounded hover:bg-green-700 flex items-center justify-center gap-1">
+                                    <button onClick={exportToExcel} className="flex-1 py-2 bg-green-600 text-white text-xs font-bold rounded hover:bg-green-700 flex items-center justify-center gap-1">
                                         <Download size={14} /> Excel出力
                                     </button>
                                 </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsBackupModalOpen(true)}
+                                    className="w-full py-1.5 bg-white hover:bg-blue-100/50 text-blue-700 border border-blue-200 text-xs font-bold rounded flex items-center justify-center gap-1.5"
+                                >
+                                    <Upload size={13} /> バックアップ書き出し / 復元
+                                </button>
                                 
                                 {savedDrills.length > 0 && (
                                     <div className="mt-2">
                                         <h3 className="text-xs font-bold text-gray-500 mb-1">保存したドリル</h3>
                                         <div className="max-h-32 overflow-y-auto space-y-1">
                                             {savedDrills.map(drill => (
-                                                <div key={drill.id} className="flex items-center justify-between bg-white p-2 rounded border border-gray-200 text-xs">
-                                                    <div className="flex-1 cursor-pointer truncate" onClick={() => loadDrill(drill)}>
+                                                <div key={drill.id} className="flex items-center justify-between bg-white px-2 py-1.5 rounded border border-gray-200 text-xs">
+                                                    <div className="flex-1 cursor-pointer truncate py-1" onClick={() => loadDrill(drill)}>
                                                         <span className="font-bold text-gray-700 block truncate">{drill.title}</span>
                                                         <span className="text-gray-400 text-[10px]">{drill.date}</span>
                                                     </div>
-                                                    <button onClick={() => deleteDrill(drill.id)} className="text-red-400 hover:text-red-600 p-1">
-                                                        <Trash2 size={12} />
+                                                    <button onClick={() => deleteDrill(drill.id)} aria-label="削除" className="text-red-400 hover:text-red-600 p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded hover:bg-red-50">
+                                                        <Trash2 size={14} />
                                                     </button>
                                                 </div>
                                             ))}
@@ -1158,8 +2738,8 @@ ${draftResult}
 
                     {/* --- Preview Area (Right) --- */}
                     <div className="flex-1 bg-gray-300 overflow-hidden flex flex-col relative h-auto md:h-full">
-                        {/* Zoom Controls */}
-                        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-white/90 backdrop-blur px-4 py-2 rounded-full shadow-lg z-20 flex items-center gap-4 no-print border border-gray-200">
+                        {/* Zoom Controls & Direct Edit Hint */}
+                        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-white/90 backdrop-blur px-4 py-2 rounded-full shadow-lg z-20 flex items-center gap-4 no-print border border-gray-200 max-w-[95%]">
                             <div className="flex items-center gap-2">
                                 <ZoomIn size={16} className="text-gray-600" />
                                 <input 
@@ -1169,129 +2749,202 @@ ${draftResult}
                                     step="0.1" 
                                     value={zoom} 
                                     onChange={(e) => setZoom(Number(e.target.value))}
-                                    className="w-32 h-1.5 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                                    className="w-28 sm:w-32 h-1.5 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                                 />
                                 <span className="text-xs font-mono w-8 text-right">{Math.round(zoom * 100)}%</span>
                             </div>
+                            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 border-l border-gray-300 pl-3 whitespace-nowrap">
+                                <Edit3 size={12} /> マスをクリックして直接編集可
+                            </span>
                         </div>
 
                         {/* Scrollable Container (Fixed Layout Logic) */}
                         <div className="flex-1 overflow-auto relative w-full h-full flex flex-col">
                             {/* 中央寄せ & 自動余白調整ラッパー */}
                             <div className="m-auto p-8 md:p-12 pt-24 transition-transform duration-200" id="print-target-wrapper">
-                                {/* Paper Sheet - Added ID for Printing */}
-                                <div id="print-target" className="bg-white shadow-2xl print-area" style={{ 
-                                    width: `${paperSize.width}mm`, 
-                                    height: `${paperSize.height}mm`, 
-                                    padding: `${PADDING}mm`,
-                                    boxSizing: 'border-box',
-                                    transform: `scale(${zoom})`, // ズーム適用
+                                {/* ズーム時の実寸法保持ラッパー（100%超の左右見切れ防止） */}
+                                <div style={{
+                                    width: (paperSize.width * zoom) + 'mm',
+                                    height: (paperSize.height * zoom) + 'mm',
+                                    position: 'relative',
                                 }}>
-                                    {/* Header 修正: タイトルと名前欄を完全に独立させつつ、縦の余白を詰めるレイアウト */}
-                                    <div className="w-full flex justify-between items-end pb-1 mb-1 border-b-2 border-gray-800" style={{ height: `${HEADER_HEIGHT}mm` }}>
-                                        {/* タイトル行: 左上詰め。絶対配置はやめてFlexboxで配置 */}
-                                        <h1 className="font-bold text-gray-800 leading-none dynamic-font mb-auto" style={{ fontSize: '16pt', fontFamily: fontFamily }}>{title}</h1>
-                                    
-                                        {/* 名前行: 右寄せ、幅広め */}
-                                        <div className="flex items-end gap-6 text-base text-gray-700 leading-none dynamic-font" style={{ fontFamily: fontFamily }}>
-                                            <div className="flex items-end gap-1"><div className="w-10 border-b border-gray-800"></div><span>年</span></div>
-                                            <div className="flex items-end gap-1"><div className="w-10 border-b border-gray-800"></div><span>組</span></div>
-                                            <div className="flex items-end gap-1">
-                                                <span>名前</span>
-                                                <div className="w-60 border-b border-gray-800"></div>
+                                    {/* Paper Sheet - Added ID for Printing */}
+                                    <div id="print-target" className="bg-white shadow-2xl print-area" style={{ 
+                                        width: paperSize.width + 'mm', 
+                                        height: paperSize.height + 'mm', 
+                                        padding: PADDING + 'mm',
+                                        boxSizing: 'border-box',
+                                        transform: 'scale(' + zoom + ')', // ズーム適用
+                                        transformOrigin: 'top left',
+                                    }}>
+                                        {/* Header 修正: タイトルと名前欄を完全に独立させつつ、縦の余白を詰めるレイアウト */}
+                                        <div className="w-full flex justify-between items-end gap-3 pb-1 mb-1 border-b-2 border-gray-800" style={{ height: HEADER_HEIGHT + 'mm' }}>
+                                            {/* タイトル行: 左上詰め。絶対配置はやめてFlexboxで配置 */}
+                                            <h1 className="font-bold text-gray-800 leading-none dynamic-font mb-auto min-w-0 truncate" style={{ fontSize: showDateScore ? '14pt' : '16pt', fontFamily: fontFamily }}>{title}</h1>
+                                        
+                                            {/* 名前・日付・点数行 */}
+                                            <div className={"flex items-end text-gray-700 leading-none dynamic-font shrink-0 whitespace-nowrap " + (showDateScore ? 'gap-3 text-sm' : 'gap-6 text-base')} style={{ fontFamily: fontFamily }}>
+                                                {showDateScore && (
+                                                    <div className="flex items-end gap-1">
+                                                        <div className="w-6 border-b border-gray-800"></div><span>月</span>
+                                                        <div className="w-6 border-b border-gray-800"></div><span>日</span>
+                                                    </div>
+                                                )}
+                                                <div className="flex items-end gap-1"><div className={showDateScore ? "w-7 border-b border-gray-800" : "w-10 border-b border-gray-800"}></div><span>年</span></div>
+                                                <div className="flex items-end gap-1"><div className={showDateScore ? "w-7 border-b border-gray-800" : "w-10 border-b border-gray-800"}></div><span>組</span></div>
+                                                <div className="flex items-end gap-1">
+                                                    <span>名前</span>
+                                                    <div className={showDateScore ? "w-36 border-b border-gray-800" : "w-60 border-b border-gray-800"}></div>
+                                                </div>
+                                                {showDateScore && (
+                                                    <div className="flex items-end gap-1 border border-gray-800 px-2 py-1 rounded-sm">
+                                                        <div className="w-8 border-b border-gray-500"></div>
+                                                        <span>／</span>
+                                                        <div className="w-8 border-b border-gray-500"></div>
+                                                        <span>点</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
-                                    </div>
 
-                                    {/* Main Grid Container */}
-                                    <div className="w-full flex flex-row-reverse border-2 border-gray-800 bg-white" style={{ height: `${GRID_AREA_HEIGHT}mm` }}>
-                                        {gridData.map((colData, colIndex) => (
-                                            <div key={colIndex} className="flex flex-col border-l border-gray-400 first:border-l-0" 
-                                                style={{ 
-                                                    width: layoutStyles.colWidth,
-                                                    flexShrink: 0,
-                                                }}>
-                                                {colData.map((cell, rowIndex) => {
-                                                    const hasData = cell !== null;
-                                                    
-                                                    // 表示モード制御
-                                                    let charClass = "text-gray-900";
-                                                    let showChar = true;
-                                                    let showRuby = true;
+                                        {/* Main Grid Container */}
+                                        <div className="w-full flex flex-row-reverse border-2 border-gray-800 bg-white" style={{ height: GRID_AREA_HEIGHT + 'mm' }}>
+                                            {gridData.map((colData, colIndex) => (
+                                                <div key={colIndex} className="flex flex-col border-l border-gray-400 first:border-l-0" 
+                                                    style={{ 
+                                                        width: layoutStyles.colWidth,
+                                                        flexShrink: 0,
+                                                    }}>
+                                                    {colData.map((cell, rowIndex) => {
+                                                        const hasData = cell !== null;
+                                                        
+                                                        // 表示モード制御
+                                                        let charClass = "text-gray-900";
+                                                        let showChar = true;
+                                                        let showRuby = true;
 
-                                                    if (!hasData) {
-                                                        showChar = false;
-                                                        showRuby = false;
-                                                    } else {
-                                                        if (mode === 'trace') charClass = "text-gray-300";
-                                                        else if (mode === 'practice') charClass = "text-gray-900";
-                                                        else if (mode === 'empty') { showChar = false; showRuby = false; }
-                                                    }
+                                                        if (!hasData) {
+                                                            showChar = false;
+                                                            showRuby = false;
+                                                        } else {
+                                                            if (mode === 'trace') {
+                                                                if (traceOpacity === 'light') charClass = "text-gray-200";
+                                                                else if (traceOpacity === 'dark') charClass = "text-gray-400";
+                                                                else charClass = "text-gray-300";
+                                                            }
+                                                            else if (mode === 'practice') charClass = "text-gray-900";
+                                                            else if (mode === 'empty') { showChar = false; showRuby = false; }
+                                                        }
 
-                                                    // ルビの表示制御
-                                                    const displayRuby = showRuby && showRubyText;
-                                                    
-                                                    // 漢字の表示制御 (句読点の場合は常に表示)
-                                                    const isPunctuation = hasData && ['、', '。'].includes(cell.char);
-                                                    const displayKanji = (showChar && showKanjiText) || isPunctuation;
+                                                        // 文字種判定（漢字 / 句読点・かぎかっこ等）
+                                                        const cellIsKanji = hasData && isKanjiChar(cell.char);
+                                                        const cellIsPunctOrBracket = hasData && isPunctuationOrBracket(cell.char);
 
-                                                    // ひらがなも漢字も同じ色で表示
-                                                    const rubyColorClass = charClass;
+                                                        // ルビの表示制御（3段階スイッチ・漢字のみルビ設定に対応）
+                                                        const displayRuby = showRuby && rubyDisplayMode !== 'off' && (!rubyOnlyKanji || cellIsKanji);
+                                                        
+                                                        // 本文の表示制御（書き取りテスト時は漢字のみ空欄にし、送り仮名・ひらがな・カタカナ・記号を残す）
+                                                        const displayKanji = showChar && (
+                                                            showKanjiText
+                                                                ? true
+                                                                : (hideKanjiOnly ? !cellIsKanji : cellIsPunctOrBracket)
+                                                        );
 
-                                                    // 句読点用のスタイル調整
-                                                    const charStyle = { 
-                                                        fontSize: layoutStyles.charFontSize, 
-                                                        lineHeight: 1,
-                                                        whiteSpace: 'nowrap',
-                                                        fontFamily: fontFamily,
-                                                    };
+                                                        // ルビの濃さ制御（うすめ: text-gray-300 / オン: なぞり時は読みやすい text-gray-500、見写し時は text-gray-900）
+                                                        const rubyColorClass = rubyDisplayMode === 'light'
+                                                            ? "text-gray-300"
+                                                            : (mode === 'trace' ? "text-gray-500" : charClass);
 
-                                                    if (isPunctuation) {
-                                                        // 句読点を右上に配置するためのスタイル
-                                                        Object.assign(charStyle, {
-                                                            position: 'absolute',
-                                                            top: '5%',
-                                                            right: '5%',
-                                                            transform: 'translate(10%, -10%)', // 微調整
-                                                        });
-                                                    }
+                                                        // 長いルビの自動縮小（上下見切れ防止）
+                                                        const rubyDisplayText = displayRuby ? cell.ruby : '';
+                                                        const rubyCharCount = rubyDisplayText ? Array.from(rubyDisplayText).length : 0;
+                                                        let adjustedRubyFontSize = layoutStyles.rubyFontSize;
+                                                        if (rubyCharCount > 1) {
+                                                            const maxFitRubySize = (layoutStyles.cellHeightNum * 0.88) / rubyCharCount;
+                                                            adjustedRubyFontSize = Math.min(layoutStyles.rubyFontSizeNum, maxFitRubySize) + 'mm';
+                                                        }
 
-                                                    return (
-                                                        <div key={rowIndex} className="flex flex-row-reverse border-b border-gray-400 last:border-b-0" 
-                                                            style={{ height: layoutStyles.cellHeight, minHeight: 0, overflow: 'hidden' }}>
-                                                            
-                                                            {/* ルビ欄 */}
-                                                            <div className="border-l border-dotted border-gray-300 flex items-center justify-center tategaki"
-                                                                 style={{ width: layoutStyles.rubyWidth }}>
-                                                                <span className={`dynamic-font ${rubyColorClass}`} 
-                                                                    style={{ 
-                                                                        fontSize: layoutStyles.rubyFontSize, 
-                                                                        fontFamily: fontFamily,
-                                                                        lineHeight: 1,
-                                                                        whiteSpace: 'nowrap'
-                                                                    }}>
-                                                                    {displayRuby ? cell.ruby : ''}
-                                                                </span>
+                                                        // 本文マスの縦書きスタイル（原稿用紙の全角縦書きグリフで「ー」「、」「。」「「」「」」を自動配置）
+                                                        const charStyle = { 
+                                                            fontSize: layoutStyles.charFontSize, 
+                                                            lineHeight: 1,
+                                                            whiteSpace: 'nowrap',
+                                                            fontFamily: fontFamily,
+                                                            display: 'inline-block',
+                                                        };
+
+                                                        const isEditingThisCell = editingCell && editingCell.colIndex === colIndex && editingCell.rowIndex === rowIndex;
+
+                                                        return (
+                                                            <div
+                                                                key={rowIndex}
+                                                                onClick={() => setEditingCell({ colIndex, rowIndex })}
+                                                                title="クリックしてこのマスを編集"
+                                                                className={"flex flex-row-reverse border-b border-gray-400 last:border-b-0 cell-editable " + (isEditingThisCell ? 'cell-editing' : '')} 
+                                                                style={{ height: layoutStyles.cellHeight, minHeight: 0, overflow: 'hidden' }}
+                                                            >
+                                                                
+                                                                {/* ルビ欄 */}
+                                                                <div className="border-l border-dotted border-gray-300 flex items-center justify-center tategaki"
+                                                                     style={{ width: layoutStyles.rubyWidth }}>
+                                                                    <span className={"dynamic-font " + rubyColorClass} 
+                                                                        style={{ 
+                                                                            fontSize: adjustedRubyFontSize, 
+                                                                            fontFamily: fontFamily,
+                                                                            lineHeight: 1,
+                                                                            whiteSpace: 'nowrap'
+                                                                        }}>
+                                                                        {rubyDisplayText}
+                                                                    </span>
+                                                                </div>
+                                                                
+                                                                {/* 漢字欄 */}
+                                                                <div className={"flex items-center justify-center relative dynamic-font " + (showGuide ? 'guide-lines' : '')}
+                                                                     style={{ width: layoutStyles.charWidth, fontFamily: fontFamily }}>
+                                                                    <span className={charClass + " tategaki-cell"} style={charStyle}>
+                                                                        {displayKanji ? cell.char : ''}
+                                                                    </span>
+                                                                </div>
                                                             </div>
-                                                            
-                                                            {/* 漢字欄 */}
-                                                            <div className={`flex items-center justify-center relative dynamic-font ${showGuide ? 'guide-lines' : ''}`}
-                                                                 style={{ width: layoutStyles.charWidth, fontFamily: fontFamily }}>
-                                                                <span className={charClass} style={charStyle}>
-                                                                    {displayKanji ? cell.char : ''}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        ))}
+                                                        );
+                                                    })}
+                                                </div>
+                                            ))}
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
                     
+                    {/* トースト通知の配置 */}
+                    <ToastNotification toast={toast} onClose={() => setToast(null)} />
+
+                    {/* マス直接編集モーダル */}
+                    <CellEditModal
+                        editingCell={editingCell}
+                        cellData={editingCell && gridData[editingCell.colIndex] ? gridData[editingCell.colIndex][editingCell.rowIndex] : null}
+                        rows={rows}
+                        cols={cols}
+                        isHiddenDisplay={mode === 'empty' || !showKanjiText || rubyDisplayMode === 'off'}
+                        onSave={handleSaveCell}
+                        onClear={handleClearCell}
+                        onDeleteShift={handleDeleteShiftCell}
+                        onNavigate={(nextCol, nextRow) => setEditingCell({ colIndex: nextCol, rowIndex: nextRow })}
+                        onClose={() => setEditingCell(null)}
+                    />
+
+                    {/* バックアップ / 復元モーダル */}
+                    <BackupModal
+                        isOpen={isBackupModalOpen}
+                        onClose={() => setIsBackupModalOpen(false)}
+                        savedCount={savedDrills.length}
+                        stockCount={stocks.length}
+                        onDownloadJson={downloadBackupJson}
+                        onCopyClipboard={copyBackupToClipboard}
+                        onImportJson={importBackupJson}
+                    />
+
                     {/* モーダルの配置 */}
                     <ConfirmModal 
                         isOpen={!!deleteTargetId} 
@@ -1306,9 +2959,27 @@ ${draftResult}
                         isOpen={!!loadTargetDrill} 
                         onClose={() => setLoadTargetDrill(null)} 
                         onConfirm={executeLoad} 
-                        message={`「${loadTargetDrill?.title}」を読み込みますか？\n現在の編集内容は失われます。`} 
+                        message={"「" + (loadTargetDrill ? loadTargetDrill.title : "") + "」を読み込みますか？\n現在の編集内容は失われます。"} 
                         confirmText="読み込む"
                         confirmColor="bg-blue-600"
+                    />
+
+                    <ConfirmModal 
+                        isOpen={!!deleteStockTargetId} 
+                        onClose={() => setDeleteStockTargetId(null)} 
+                        onConfirm={executeDeleteStock} 
+                        message="このストックを削除しますか？" 
+                        confirmText="削除する"
+                        confirmColor="bg-red-500"
+                    />
+
+                    <ConfirmModal 
+                        isOpen={!!loadStockToTextTarget} 
+                        onClose={() => setLoadStockToTextTarget(null)} 
+                        onConfirm={executeLoadStockToText} 
+                        message={"ストック「" + (loadStockToTextTarget ? loadStockToTextTarget.name : "") + "」を本文へ呼び出しますか？\n現在の本文は上書きされます。"} 
+                        confirmText="呼び出す"
+                        confirmColor="bg-indigo-600"
                     />
                 </div>
             );
