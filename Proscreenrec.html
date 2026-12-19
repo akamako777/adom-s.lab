@@ -6,7 +6,7 @@
     <title>Pro Screen Recorder - Aurora Final</title>
     
     <!-- PWA Manifest Simulation -->
-    <link rel="manifest" href='data:application/manifest+json,{"name":"ProRec","short_name":"ProRec","start_url":".","display":"standalone","background_color":"#0f172a","theme_color":"#0ea5e9","icons":[{"src":"https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/camera.svg","sizes":"192x192","type":"image/svg+xml"}]}' />
+    <link rel="manifest" href='data:application/manifest+json,{"name":"ProRec","short_name":"ProRec","start_url":".","display":"standalone","background_color":"#0f172a","theme_color":"#0ea5e9","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2338bdf8%22 stroke-width=%222%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%226%22 fill=%22%230f172a%22 stroke=%22none%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%227%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%222.5%22 fill=%22%2338bdf8%22/%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}' />
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -46,9 +46,6 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
-    
-    <!-- Icons (Lucide) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/lucide.min.js"></script>
 
     <style>
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -116,7 +113,7 @@
             MicOff: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.63"/><line x1="12" x2="12" y1="19" y2="22"/></svg>,
             Video: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></svg>,
             VideoOff: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/><line x1="2" y1="2" x2="22" y2="22"/></svg>,
-            Monitor: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>,
+            Monitor: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>,
             Volume2: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>,
             VolumeX: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" x2="1" y1="1" y2="23"/></svg>,
             Type: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg>,
@@ -126,8 +123,24 @@
             Share: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>,
             Music: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>,
             Laptop: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>,
-            Smartphone: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>,
-            Ban: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
+            Smartphone: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>,
+            Ban: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>,
+            AlertCircle: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>,
+            CheckCircle: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+            X: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
+            Clock: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
+            ArrowRight: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
+            Aperture: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94"/><path d="M9.69 8h11.48"/><path d="m7.38 12 5.74-9.94"/><path d="M9.69 16 3.95 6.06"/><path d="M14.31 16H2.83"/><path d="m16.62 12-5.74 9.94"/></svg>,
+            Eye: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>,
+            Settings: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>,
+            Layers: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>,
+            PlayCircle: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>,
+            Film: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M17 7.5h4"/><path d="M17 16.5h4"/></svg>,
+            Trash2: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>,
+            Pause: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>,
+            Play: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="6 4 20 12 6 20 6 4"/></svg>,
+            Sparkles: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>,
+            Package: ({ className = "" }) => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
         };
 
         const translations = {
@@ -139,7 +152,11 @@
                 preview: "録画画角確認 (イメージ)",
                 watermarkSettings: "透かし素材ジェネレーター",
                 wmEnabled: "透かし編集モード",
-                wmEnabledDesc: "動画には合成されません。素材として保存します",
+                wmEnabledDesc: "透かしを作成してPNG保存、または映像へ合成できます",
+                wmBurnIn: "画面映像に合成して録画する",
+                wmBurnInDesc: "ON: 画面動画に焼き込み（高負荷・最小化不可） / OFF: PNG別保存（安定）",
+                wmBurnInWarn: "※合成録画ON時はブラウザ負荷が上がります。録画中はウィンドウを最小化せずにご利用ください",
+                wmBurnInNeedScreen: "※合成録画を有効にするには「画面映像」をONにしてテキストを入力してください",
                 textLabel: "表示テキスト",
                 placeholder: "© あなたの名前",
                 posLabel: "表示位置",
@@ -151,17 +168,24 @@
                 sizes: ['小', '中', '大', '特大'],
                 wmDownload: "透かし画像を保存 (PNG)",
                 deviceSettings: "デバイス設定",
+                saveModeLabel: "録画保存方式（2択）",
+                saveModeUnbundled: "個別保存（安定・編集向け）",
+                saveModeUnbundledDesc: "画面・マイク・カメラを別ファイルで保存（音ズレ防止・長時間向け）",
+                saveModeMixed: "一括ミックス（MP4優先・すぐ共有）",
+                saveModeMixedDesc: "画面映像＋タブ音＋マイク音を1本の動画に結合して保存します（カメラのみ別保存）",
                 screen: "画面映像",
                 screenDesc: "OFF: なし / ON: 録画する",
                 sysAudio: "タブ/PC音声",
                 sysAudioDesc: "OFF: 無音 / ON: システム音を録音",
                 sysAudioNote: "※音声のみ録音する場合でも、共有ダイアログで対象を選択する必要があります",
                 mic: "マイク音声",
-                micDesc: "OFF: 無音 / ON: 録音して別保存",
-                micNote: "※マイクON時、音声ファイル(WebM)が別途保存されます（音ズレ防止）",
+                micDesc: "OFF: 無音 / ON: マイクを録音",
+                micNote: "※個別保存モード時、音声ファイルが別途保存されます（音ズレ防止）",
+                micNoteMixed: "※一括ミックスモード時、メイン録画ファイルに音声を結合して保存します",
                 cam: "インカメラ",
                 camDesc: "OFF: なし / ON: 録画して別保存",
-                camNote: "※カメラON時、カメラ動画ファイル(MP4)が別途保存されます",
+                camNote: "※カメラON時、カメラ動画ファイルが別途保存されます",
+                camNoteMixedAudio: "※画面・タブ音声がOFFのため、カメラ映像＋マイク音声を1本に結合して保存します",
                 launch: "録画を開始する",
                 launchDesc: "ボタンを押すと準備画面が表示されます",
                 preCheckTitle: "録画の準備",
@@ -172,26 +196,77 @@
                 preCheckBtn: "OK, 画面を選択する",
                 ready: "Starting Recording...",
                 rec: "REC",
+                paused: "PAUSED",
+                pauseBtn: "一時停止",
+                resumeBtn: "再開",
+                stopBtn: "録画停止",
                 review: "録画プレビュー",
                 discard: "破棄",
                 back: "設定に戻る",
-                save: "画面録画を保存 (MP4)",
-                saveSysAudio: "タブ音声を保存 (WebM)",
-                saveCam: "カメラ映像を保存 (MP4)",
-                saveMic: "マイク音声を保存 (WebM)",
+                save: "画面録画を保存",
+                saveMixed: "一括録画を保存",
+                saveSysAudio: "タブ音声を保存",
+                saveMixedAudio: "ミックス音声を保存",
+                saveCam: "カメラ映像を保存",
+                saveMic: "マイク音声を保存",
+                saveAll: "まとめて保存",
+                saveAllStarted: "ファイルの順次保存を開始しました",
+                micMergedNotice: "メインファイルにミックス済み",
+                wmBurnedBadge: "透かし合成済み",
                 recStart: "録画を開始しました",
+                recPaused: "録画を一時停止しました",
+                recResumed: "録画を再開しました",
+                pauseUnsupported: "このブラウザ環境では一時停止に対応していません",
                 recError: "録画停止中にエラーが発生しました",
                 saved: "保存しました",
                 screenError: "画面共有がキャンセルされました",
                 deviceError: "画面録画に対応していないデバイスです",
                 permError: "カメラまたはマイクの許可が得られませんでした",
+                noSysAudio: "タブ/PC音声が共有されませんでした。共有ダイアログで音声の共有をONにしてください",
+                sysAudioMissingWarn: "タブ/PC音声が共有されませんでした（画面映像のみで録画します）",
+                startError: "録画の開始に失敗しました",
+                textRequired: "テキストを入力してください",
+                wmError: "透かし画像の生成に失敗しました",
+                wmSaved: "透かし画像を保存しました",
+                enableOneSetting: "設定を1つ以上ONにしてください",
                 bgWarning: "録画中は、このウィンドウを最小化しないでください（録画が停止します）",
+                reviewScreenMain: "画面録画 (メイン)",
+                reviewScreenMixed: "画面録画 (一括ミックス)",
+                reviewSysAudioOnly: "タブ/PC音声のみ",
+                reviewMixedAudioOnly: "ミックス音声 (タブ音 + マイク)",
+                reviewNoData: "データなし",
+                reviewScreenNotRecorded: "画面・タブ音声は未録画",
+                reviewCamTitle: "カメラ録画",
+                reviewCamNotRecorded: "カメラは未録画",
+                reviewMicTitle: "マイク音声のみ",
+                reviewMicNotRecorded: "マイク音声は未録画",
                 aboutComp: "重要なお知らせ",
-                aboutCompDesc: "【アンバンドル仕様】最高画質と安定性を保証するため、画面・カメラ・音声はすべて「別ファイル」として保存されます。編集ソフトで自由に組み合わせてください。",
+                aboutCompDesc: "【保存方式の2択】「個別保存」は高安定・編集向け、「一括ミックス」は画面＋音声を1本（MP4優先）ですぐ共有できます。透かしも別保存・合成録画の切り替えが可能です。",
                 aboutTime: "推奨録画時間",
                 aboutTimeDesc: "ブラウザのメモリ制限のため、安全な保存目安は「画面録画：約1時間」「音声のみ：数時間」となります。",
                 mobileTitle: "PC専用アプリです",
-                mobileDesc: "このアプリは画面録画機能を使用するため、パソコン（Windows/Mac）のブラウザからご利用ください。スマホでは動作しません。"
+                mobileDesc: "このアプリは画面録画機能を使用するため、パソコン（Windows/Mac）のブラウザからご利用ください。スマホでは動作しません。",
+                mobileGuideBtn: "スマホ録画ガイド",
+                mobileGuideTitle: "スマホ標準機能での画面録画ガイド",
+                mobileGuideSubtitle: "アプリを入れなくても、iPhone・Androidの標準機能だけで画面と音声をきれいに録画できます。",
+                mobileGuideClose: "閉じる",
+                iosTab: "iPhone (iOS)",
+                androidTab: "Android",
+                iosSteps: [
+                    "画面の右上から下にスワイプ（ホームボタン付き機種は下から上へスワイプ）して「コントロールセンター」を開きます。",
+                    "二重丸の「画面収録」ボタンを長押しします（自分の声も録る場合は、下のマイクアイコンをタップして「オン」にします）。",
+                    "「収録を開始」をタップすると3秒後に録画が始まります。終了時は画面左上の赤い時計（または上部の赤いバー）をタップして「停止」を押します。"
+                ],
+                iosTipTitle: "ボタンが見つからないときは？",
+                iosTip: "「設定」＞「コントロールセンター」から「画面収録」の＋ボタンを押して追加してください（iOS 18以降はコントロールセンター左上の「＋」から追加できます）。",
+                androidSteps: [
+                    "画面の上端から下へ2回スワイプして「クイック設定パネル」を開きます。",
+                    "「スクリーンレコード（または画面録画）」ボタンをタップします。",
+                    "「音声を録音」をONにして「デバイスの音声」「マイク」などを選び、「開始」を押します。終了時は画面上部をスワイプして録画通知の「停止」をタップします。"
+                ],
+                androidTipTitle: "ボタンが見つからないときは？",
+                androidTip: "クイック設定パネルのペン（編集）アイコンをタップし、下の一覧から「スクリーンレコード / 画面録画」を上へドラッグして追加してください。",
+                mobileGuideNote: "※OSのバージョンやメーカーにより名称や手順が一部異なる場合があります。録画データは「写真」または「フォト／ギャラリー」アプリに自動保存されます。"
             },
             en: {
                 title: "ProRec",
@@ -201,7 +276,11 @@
                 preview: "Layout Preview",
                 watermarkSettings: "Watermark Asset Generator",
                 wmEnabled: "Watermark Editor",
-                wmEnabledDesc: "Saved as separate PNG image (Not overlayed)",
+                wmEnabledDesc: "Save as PNG asset or burn directly into screen video",
+                wmBurnIn: "Burn Watermark into Video",
+                wmBurnInDesc: "ON: Composite onto video (Higher CPU) / OFF: Save PNG separately (Stable)",
+                wmBurnInWarn: "*Burn-in increases CPU usage. Keep this window open (not minimized) while recording.",
+                wmBurnInNeedScreen: "*Turn ON Screen Video and enter text to enable watermark burn-in.",
                 textLabel: "Text",
                 placeholder: "© Your Name",
                 posLabel: "Position",
@@ -213,17 +292,24 @@
                 sizes: ['S', 'M', 'L', 'XL'],
                 wmDownload: "Save Watermark (PNG)",
                 deviceSettings: "Device Settings",
+                saveModeLabel: "Recording Mode (2 Choices)",
+                saveModeUnbundled: "Separate Files (Stable / Editing)",
+                saveModeUnbundledDesc: "Saves screen, mic, and camera separately (No sync drift)",
+                saveModeMixed: "Single Mixed File (MP4 First / Quick Share)",
+                saveModeMixedDesc: "Mixes screen + system audio + mic into one video (Camera stays separate)",
                 screen: "Screen Video",
                 screenDesc: "OFF: None / ON: Record",
                 sysAudio: "System Audio",
                 sysAudioDesc: "OFF: Mute / ON: Record System Audio",
                 sysAudioNote: "*Even for audio only, you must select a screen/tab to share.",
                 mic: "Microphone",
-                micDesc: "OFF: Mute / ON: Separate Audio File",
-                micNote: "*When ON, audio is saved as a separate WebM file (No sync drift)",
+                micDesc: "OFF: Mute / ON: Record Microphone",
+                micNote: "*In Separate mode, mic audio is saved as an independent file",
+                micNoteMixed: "*In Mixed mode, mic audio is combined into the main recording",
                 cam: "Camera",
                 camDesc: "OFF: None / ON: Separate Video File",
-                camNote: "*When ON, camera is saved as a separate MP4 file",
+                camNote: "*When ON, camera is saved as a separate video file",
+                camNoteMixedAudio: "*Since screen & system audio are OFF, mic is combined with camera video",
                 launch: "Start Recording",
                 launchDesc: "Click to start setup",
                 preCheckTitle: "Ready to Record?",
@@ -234,26 +320,77 @@
                 preCheckBtn: "OK, Select Screen",
                 ready: "Starting Recording...",
                 rec: "REC",
+                paused: "PAUSED",
+                pauseBtn: "Pause",
+                resumeBtn: "Resume",
+                stopBtn: "Stop",
                 review: "Review Recording",
                 discard: "Discard",
                 back: "Back",
-                save: "Save Screen (MP4)",
-                saveSysAudio: "Save Sys Audio (WebM)",
-                saveCam: "Save Camera (MP4)",
-                saveMic: "Save Audio (WebM)",
+                save: "Save Screen",
+                saveMixed: "Save Mixed Video",
+                saveSysAudio: "Save Sys Audio",
+                saveMixedAudio: "Save Mixed Audio",
+                saveCam: "Save Camera",
+                saveMic: "Save Mic Audio",
+                saveAll: "Save All",
+                saveAllStarted: "Downloading all files sequentially",
+                micMergedNotice: "Mixed into main file",
+                wmBurnedBadge: "Watermark Burned-In",
                 recStart: "Recording Started",
+                recPaused: "Recording Paused",
+                recResumed: "Recording Resumed",
+                pauseUnsupported: "Pause is not supported in this browser environment",
                 recError: "Error",
                 saved: "Saved",
                 screenError: "Cancelled",
                 deviceError: "Not Supported",
                 permError: "Permission Denied",
+                noSysAudio: "System audio was not shared. Please enable audio sharing in the dialog.",
+                sysAudioMissingWarn: "System audio was not shared (recording screen video only)",
+                startError: "Failed to start recording",
+                textRequired: "Please enter watermark text",
+                wmError: "Failed to generate watermark image",
+                wmSaved: "Watermark saved",
+                enableOneSetting: "Please turn ON at least one setting",
                 bgWarning: "Do not minimize window",
+                reviewScreenMain: "Screen Recording (Main)",
+                reviewScreenMixed: "Screen Recording (Mixed)",
+                reviewSysAudioOnly: "System Audio Only",
+                reviewMixedAudioOnly: "Mixed Audio (System + Mic)",
+                reviewNoData: "No Data",
+                reviewScreenNotRecorded: "Screen/System Not Recorded",
+                reviewCamTitle: "Camera Recording",
+                reviewCamNotRecorded: "Camera Not Recorded",
+                reviewMicTitle: "Mic Audio Only",
+                reviewMicNotRecorded: "Mic Audio Not Recorded",
                 aboutComp: "Important Notice",
-                aboutCompDesc: "[Unbundled Logic] To ensure stability and quality, screen, camera, and audio are saved as SEPARATE files. Please combine them in your editor.",
+                aboutCompDesc: "[2 Modes] Choose 'Separate Files' for maximum stability/editing, or 'Single Mixed File' (MP4 prioritized) for quick sharing. Watermark burn-in can also be toggled.",
                 aboutTime: "Rec Time Limit",
                 aboutTimeDesc: "Due to memory limits, recommended safe duration is ~1 hr for screen, and a few hours for audio only.",
                 mobileTitle: "Desktop Only Application",
-                mobileDesc: "Please use a desktop browser (Chrome/Edge/Safari) to record your screen. Mobile devices are not supported."
+                mobileDesc: "Please use a desktop browser (Chrome/Edge/Safari) to record your screen. Mobile devices are not supported.",
+                mobileGuideBtn: "Mobile Guide",
+                mobileGuideTitle: "Built-in Smartphone Screen Recording Guide",
+                mobileGuideSubtitle: "No extra app needed—you can record your screen and audio cleanly using the built-in feature on iPhone or Android.",
+                mobileGuideClose: "Close",
+                iosTab: "iPhone (iOS)",
+                androidTab: "Android",
+                iosSteps: [
+                    "Swipe down from the top-right corner (or swipe up from the bottom on Home-button models) to open Control Center.",
+                    "Press and hold the Screen Recording (double circle) button. To record your voice, tap the Microphone icon to turn it ON.",
+                    "Tap 'Start Recording' to begin after a 3-second countdown. To stop, tap the red clock/status bar at the top and choose 'Stop'."
+                ],
+                iosTipTitle: "Can't find the button?",
+                iosTip: "Open Settings > Control Center and tap '+' next to Screen Recording (on iOS 18+, tap '+' at the top-left of Control Center to add it).",
+                androidSteps: [
+                    "Swipe down twice from the top of your screen to open the Quick Settings panel.",
+                    "Tap the 'Screen record' (or 'Screen Recorder') tile.",
+                    "Turn ON 'Record audio' to choose Device audio and/or Microphone, then tap 'Start'. Swipe down and tap 'Stop' on the recording notification when finished."
+                ],
+                androidTipTitle: "Can't find the tile?",
+                androidTip: "Tap the pencil (Edit) icon in Quick Settings and drag the 'Screen record' tile into your active tiles.",
+                mobileGuideNote: "*Menu names and steps may vary slightly depending on OS version and device maker. Videos are saved automatically to your Photos/Gallery app."
             }
         };
 
@@ -271,20 +408,119 @@
                 this.screenStream = null;
                 this.camStream = null;
                 this.micStream = null;
+                this.wakeLock = null;
+
+                // Composite watermark pipeline resources
+                this.compositeVideo = null;
+                this.compositeCanvas = null;
+                this.watermarkCacheCanvas = null;
+                this.compositeStream = null;
+                this.compositeWorker = null;
+                this.compositeWorkerUrl = null;
+                this.compositeFallbackTimer = null;
+
+                // Audio mixing & mic level monitor resources
+                this.mixAudioContext = null;
+                this.micMonitorContext = null;
+                this.micAnalyser = null;
+                this.micDataArray = null;
                 
                 this.isActive = false;
+                this.isPaused = false;
+                this.isStopping = false;
                 this.onStopCallback = null;
+                this.handleVisibilityChange = this.handleVisibilityChange.bind(this);
             }
 
-            // Create a PNG blob from watermark settings
-            generateWatermarkPNG(config, width=1920, height=1080) {
-                const canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                const wm = config.watermark;
+            async requestWakeLock() {
+                if (!('wakeLock' in navigator)) return;
+                try {
+                    this.wakeLock = await navigator.wakeLock.request('screen');
+                } catch (e) {
+                    console.warn("Wake Lock request failed", e);
+                }
+            }
 
-                if (!wm.text) return null;
+            async releaseWakeLock() {
+                document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+                if (this.wakeLock) {
+                    try {
+                        await this.wakeLock.release();
+                    } catch (e) {
+                        console.warn("Wake Lock release failed", e);
+                    }
+                    this.wakeLock = null;
+                }
+            }
+
+            async handleVisibilityChange() {
+                if (this.isActive && document.visibilityState === 'visible') {
+                    await this.requestWakeLock();
+                }
+            }
+
+            cleanupComposite() {
+                if (this.compositeWorker) {
+                    try {
+                        this.compositeWorker.postMessage('stop');
+                        this.compositeWorker.terminate();
+                    } catch (_) {}
+                    this.compositeWorker = null;
+                }
+                if (this.compositeWorkerUrl) {
+                    URL.revokeObjectURL(this.compositeWorkerUrl);
+                    this.compositeWorkerUrl = null;
+                }
+                if (this.compositeFallbackTimer) {
+                    clearInterval(this.compositeFallbackTimer);
+                    this.compositeFallbackTimer = null;
+                }
+                if (this.compositeStream) {
+                    this.compositeStream.getTracks().forEach(t => t.stop());
+                    this.compositeStream = null;
+                }
+                if (this.compositeVideo) {
+                    try {
+                        this.compositeVideo.pause();
+                        this.compositeVideo.srcObject = null;
+                        if (this.compositeVideo.parentNode) {
+                            this.compositeVideo.parentNode.removeChild(this.compositeVideo);
+                        }
+                    } catch (_) {}
+                    this.compositeVideo = null;
+                }
+                this.compositeCanvas = null;
+                this.watermarkCacheCanvas = null;
+            }
+
+            cleanupAudioResources() {
+                this.micAnalyser = null;
+                this.micDataArray = null;
+                if (this.mixAudioContext) {
+                    try { this.mixAudioContext.close(); } catch (_) {}
+                    this.mixAudioContext = null;
+                }
+                if (this.micMonitorContext) {
+                    try { this.micMonitorContext.close(); } catch (_) {}
+                    this.micMonitorContext = null;
+                }
+            }
+
+            cleanupStreams() {
+                this.cleanupComposite();
+                this.cleanupAudioResources();
+                [this.screenStream, this.camStream, this.micStream].forEach(s => s?.getTracks().forEach(t => t.stop()));
+                this.screenStream = null;
+                this.camStream = null;
+                this.micStream = null;
+                this.isPaused = false;
+                this.releaseWakeLock();
+            }
+
+            // Shared watermark drawer for both PNG export and live composite cache
+            drawWatermark(ctx, config, width, height) {
+                const wm = config.watermark;
+                if (!wm.text) return;
 
                 ctx.save();
                 ctx.globalAlpha = wm.opacity / 100;
@@ -294,36 +530,36 @@
 
                 const scaleFactors = [0.015, 0.025, 0.04, 0.06];
                 const baseSize = width * (scaleFactors[wm.fontSizeIdx] || 0.015);
-                const fontSize = Math.max(12, baseSize); 
-                
+                const fontSize = Math.max(12, baseSize);
+
                 let fontFamily = "'Noto Sans JP', sans-serif";
                 if (wm.font === 1) fontFamily = "'Noto Serif JP', serif";
                 if (wm.font === 2) fontFamily = "'M PLUS Rounded 1c', sans-serif";
                 if (wm.font === 3) fontFamily = "'Kaisei Opti', serif";
                 if (wm.font === 4) fontFamily = "monospace";
-                
-                ctx.font = `bold ${fontSize}px ${fontFamily}`;
-                
+
+                ctx.font = 'bold ' + fontSize + 'px ' + fontFamily;
+
                 const padding = width * 0.02;
                 const textMetrics = ctx.measureText(wm.text);
                 const w = textMetrics.width;
-                const h = fontSize; 
+                const h = fontSize;
 
                 let x = padding, y = h + padding;
 
-                switch(wm.position) {
+                switch (wm.position) {
                     case 0: x = padding; y = h + padding; break;
                     case 1: x = width - w - padding; y = h + padding; break;
                     case 2: x = padding; y = height - padding; break;
                     case 3: x = width - w - padding; y = height - padding; break;
                     case 4: x = (width - w) / 2; y = (height + h / 2) / 2; break;
                 }
-                
+
                 if (wm.position === 5) {
                     ctx.save();
                     ctx.rotate(-Math.PI / 6);
-                    for(let i=-width; i<width*2; i+=w+200) {
-                        for(let j=-height; j<height*2; j+=200) {
+                    for (let i = -width; i < width * 2; i += w + 200) {
+                        for (let j = -height; j < height * 2; j += 200) {
                             ctx.fillText(wm.text, i, j);
                         }
                     }
@@ -332,11 +568,176 @@
                     ctx.fillText(wm.text, x, y);
                 }
                 ctx.restore();
+            }
 
+            // Create a PNG blob from watermark settings
+            generateWatermarkPNG(config, width=1920, height=1080) {
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                if (!config.watermark.text) return null;
+
+                this.drawWatermark(ctx, config, width, height);
                 return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
             }
 
+            // Build composited video track with cached watermark & Worker-driven loop
+            async createCompositedVideoTrack(rawVideoTrack, config) {
+                const video = document.createElement('video');
+                video.muted = true;
+                video.playsInline = true;
+                video.setAttribute('aria-hidden', 'true');
+                video.style.position = 'fixed';
+                video.style.top = '0';
+                video.style.left = '0';
+                video.style.width = '1px';
+                video.style.height = '1px';
+                video.style.opacity = '0.001';
+                video.style.pointerEvents = 'none';
+                video.style.zIndex = '-1';
+                video.srcObject = new MediaStream([rawVideoTrack]);
+                if (document.body) {
+                    document.body.appendChild(video);
+                }
+                this.compositeVideo = video;
+
+                await new Promise((resolve) => {
+                    if (video.readyState >= 1 && video.videoWidth > 0) {
+                        resolve();
+                        return;
+                    }
+                    const done = () => {
+                        video.onloadedmetadata = null;
+                        resolve();
+                    };
+                    video.onloadedmetadata = done;
+                    setTimeout(done, 1500);
+                });
+
+                try {
+                    await video.play();
+                } catch (e) {
+                    console.warn("Composite video play warning", e);
+                }
+
+                const settings = rawVideoTrack.getSettings ? rawVideoTrack.getSettings() : {};
+                let w = video.videoWidth || settings.width || 1920;
+                let h = video.videoHeight || settings.height || 1080;
+
+                // Keep within FHD bounds & even dimensions for H.264/MP4 encoder compatibility
+                const maxEdge = 1920;
+                if (w > maxEdge || h > maxEdge) {
+                    const scale = maxEdge / Math.max(w, h);
+                    w = Math.round(w * scale);
+                    h = Math.round(h * scale);
+                }
+                w = Math.max(2, w - (w % 2));
+                h = Math.max(2, h - (h % 2));
+
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                this.compositeCanvas = canvas;
+
+                // Pre-render watermark once onto a transparent cache canvas
+                const wmCache = document.createElement('canvas');
+                wmCache.width = w;
+                wmCache.height = h;
+                const wmCtx = wmCache.getContext('2d');
+                this.drawWatermark(wmCtx, config, w, h);
+                this.watermarkCacheCanvas = wmCache;
+
+                const renderFrame = () => {
+                    if (this.isPaused || !this.compositeVideo || !this.compositeCanvas) return;
+                    if (this.compositeVideo.readyState >= 2) {
+                        const vw = this.compositeVideo.videoWidth || w;
+                        const vh = this.compositeVideo.videoHeight || h;
+                        const scale = Math.min(w / vw, h / vh);
+                        const dw = vw * scale;
+                        const dh = vh * scale;
+                        const dx = (w - dw) / 2;
+                        const dy = (h - dh) / 2;
+
+                        ctx.fillStyle = '#000000';
+                        ctx.fillRect(0, 0, w, h);
+                        ctx.drawImage(this.compositeVideo, dx, dy, dw, dh);
+                        ctx.drawImage(wmCache, 0, 0);
+                    }
+                };
+
+                // Draw initial frame before capturing stream
+                renderFrame();
+
+                try {
+                    const workerSrc = 'let timerId=null;self.onmessage=function(e){if(e.data==="start"){if(timerId)clearInterval(timerId);timerId=setInterval(function(){self.postMessage("tick");},33);}else if(e.data==="stop"){if(timerId){clearInterval(timerId);timerId=null;}}};';
+                    const workerBlob = new Blob([workerSrc], { type: 'application/javascript' });
+                    this.compositeWorkerUrl = URL.createObjectURL(workerBlob);
+                    this.compositeWorker = new Worker(this.compositeWorkerUrl);
+                    this.compositeWorker.onmessage = renderFrame;
+                    this.compositeWorker.postMessage('start');
+                } catch (e) {
+                    console.warn("Worker fallback to setInterval", e);
+                    this.compositeFallbackTimer = setInterval(renderFrame, 33);
+                }
+
+                this.compositeStream = canvas.captureStream(30);
+                return this.compositeStream.getVideoTracks()[0];
+            }
+
+            async createMixedAudioTrack(audioTracks) {
+                const liveTracks = audioTracks.filter(t => t && t.readyState === 'live');
+                if (liveTracks.length === 0) return null;
+                if (liveTracks.length === 1) return liveTracks[0];
+
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.mixAudioContext = new AudioCtx();
+                if (this.mixAudioContext.state === 'suspended') {
+                    await this.mixAudioContext.resume();
+                }
+                const dest = this.mixAudioContext.createMediaStreamDestination();
+                liveTracks.forEach(track => {
+                    const src = this.mixAudioContext.createMediaStreamSource(new MediaStream([track]));
+                    src.connect(dest);
+                });
+                return dest.stream.getAudioTracks()[0] || liveTracks[0];
+            }
+
+            async startMicMonitor() {
+                if (!this.micStream || this.micStream.getAudioTracks().length === 0) return;
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    const ctx = new AudioCtx();
+                    if (ctx.state === 'suspended') await ctx.resume();
+                    const source = ctx.createMediaStreamSource(this.micStream);
+                    const analyser = ctx.createAnalyser();
+                    analyser.fftSize = 256;
+                    analyser.smoothingTimeConstant = 0.5;
+                    source.connect(analyser);
+                    this.micMonitorContext = ctx;
+                    this.micAnalyser = analyser;
+                    this.micDataArray = new Uint8Array(analyser.fftSize);
+                } catch (e) {
+                    console.warn("Mic monitor setup failed", e);
+                }
+            }
+
+            getMicLevel() {
+                if (!this.micAnalyser || !this.micDataArray || this.isPaused) return 0;
+                this.micAnalyser.getByteTimeDomainData(this.micDataArray);
+                let sumSquares = 0;
+                for (let i = 0; i < this.micDataArray.length; i++) {
+                    const normalized = (this.micDataArray[i] - 128) / 128;
+                    sumSquares += normalized * normalized;
+                }
+                const rms = Math.sqrt(sumSquares / this.micDataArray.length);
+                return Math.min(100, Math.round(rms * 320));
+            }
+
             async setupStreams(config) {
+                this.cleanupStreams();
+
                 // 1. Request Mic (First)
                 if (config.mic) {
                     try {
@@ -345,7 +746,8 @@
                         });
                         this.micStream = userStream;
                     } catch (e) {
-                        console.warn("Mic access failed", e);
+                        this.cleanupStreams();
+                        throw new Error("PERM_DENIED");
                     }
                 }
 
@@ -358,11 +760,13 @@
                         const userStream = await navigator.mediaDevices.getUserMedia(constraints);
                         this.camStream = userStream; 
                     } catch (e) {
-                        console.warn("Cam access failed", e);
+                        this.cleanupStreams();
+                        throw new Error("PERM_DENIED");
                     }
                 }
 
                 // 3. Request Screen (Last - triggers context switch)
+                let sysAudioMissing = false;
                 if (config.screen || config.sysAudio) {
                     try {
                         this.screenStream = await navigator.mediaDevices.getDisplayMedia({
@@ -370,133 +774,328 @@
                             audio: config.sysAudio ? true : false
                         });
                         
-                        // Handle native browser stop button
-                        if (this.screenStream.getVideoTracks().length > 0) {
-                            this.screenStream.getVideoTracks()[0].onended = () => {
-                                if (this.onStopCallback) this.onStopCallback();
-                            };
+                        const videoTracks = this.screenStream.getVideoTracks();
+                        const audioTracks = this.screenStream.getAudioTracks();
+
+                        if (!config.screen && config.sysAudio && audioTracks.length === 0) {
+                            this.cleanupStreams();
+                            throw new Error("NO_SYS_AUDIO");
+                        }
+
+                        if (config.screen && config.sysAudio && audioTracks.length === 0) {
+                            sysAudioMissing = true;
+                        }
+
+                        // Handle native browser stop button with double-fire guard
+                        let stopNotified = false;
+                        const notifyStop = () => {
+                            if (stopNotified) return;
+                            stopNotified = true;
+                            if (videoTracks.length > 0) videoTracks[0].onended = null;
+                            if (audioTracks.length > 0) audioTracks[0].onended = null;
+                            if (this.onStopCallback) this.onStopCallback();
+                        };
+                        if (videoTracks.length > 0) {
+                            videoTracks[0].onended = notifyStop;
+                        }
+                        if (!config.screen && config.sysAudio && audioTracks.length > 0) {
+                            audioTracks[0].onended = notifyStop;
                         }
                     } catch (e) {
+                        this.cleanupStreams();
+                        if (e.message === 'NO_SYS_AUDIO') throw e;
                         if (e.name === 'NotAllowedError') throw new Error("CANCELLED");
                         else if (e.name === 'NotFoundError') throw new Error("NOT_SUPPORTED");
                         else throw new Error(e.message);
                     }
                 }
+                return { sysAudioMissing };
             }
 
-            startRecording(config) {
+            async startRecording(config) {
                 this.recordedScreenChunks = [];
                 this.recordedCamChunks = [];
                 this.recordedMicChunks = [];
-                this.isActive = true;
+                this.screenRecorder = null;
+                this.camRecorder = null;
+                this.micRecorder = null;
+                this.isPaused = false;
+                this.isStopping = false;
                 
-                // FIXED SCOPE: Declare variable here to prevent ReferenceError
-                let screenMime = "video/webm"; 
+                let screenMime = null; 
+                let startedCount = 0;
+                const isMixed = config.recordingMode === 'mixed';
+                const shouldBurnWm = !!(config.screen && config.watermark.enabled && config.watermark.burnIn && config.watermark.text && config.watermark.text.trim());
+                let micConsumedByMix = false;
 
-                // --- 1. Screen / System Audio Recording ---
-                if ((config.screen || config.sysAudio) && this.screenStream) {
-                    let sysTracks = [];
-                    // Drop video track if user only wants system audio
-                    if (config.screen && this.screenStream.getVideoTracks().length > 0) {
-                        sysTracks.push(this.screenStream.getVideoTracks()[0]);
-                    }
-                    // Include audio track if requested and available
-                    if (config.sysAudio && this.screenStream.getAudioTracks().length > 0) {
-                        sysTracks.push(this.screenStream.getAudioTracks()[0]);
-                    }
-                    
-                    if (sysTracks.length > 0) {
-                        const sysStreamForRec = new MediaStream(sysTracks);
-                        const isAudioOnly = !config.screen && config.sysAudio;
-                        
-                        screenMime = this.getMimeType(isAudioOnly ? 'audio' : 'video');
-                        
-                        const options = { mimeType: screenMime };
-                        if (isAudioOnly) options.audioBitsPerSecond = 128000;
-                        else options.videoBitsPerSecond = 4000000;
+                try {
+                    const liveMicTrack = (config.mic && this.micStream && this.micStream.getAudioTracks().length > 0 && this.micStream.getAudioTracks()[0].readyState === 'live')
+                        ? this.micStream.getAudioTracks()[0]
+                        : null;
 
-                        this.screenRecorder = new MediaRecorder(sysStreamForRec, options);
-                        this.screenRecorder.ondataavailable = (e) => { if (e.data.size > 0) this.recordedScreenChunks.push(e.data); };
-                        this.screenRecorder.start(1000);
-                    }
-                }
+                    // --- 1. Screen / System Audio Recording ---
+                    if ((config.screen || config.sysAudio) && this.screenStream) {
+                        let sysTracks = [];
+                        let hasVideo = false;
+                        let hasAudio = false;
 
-                // --- 2. Camera Recording (If enabled) ---
-                if (config.cam && this.camStream) {
-                    let camTracks = [this.camStream.getVideoTracks()[0]];
-                    // If mic is enabled, add mic audio to camera video file
-                    if (config.mic && this.micStream) {
-                        if (this.micStream.getAudioTracks().length > 0) {
-                            camTracks.push(this.micStream.getAudioTracks()[0]);
+                        if (config.screen && this.screenStream.getVideoTracks().length > 0) {
+                            const rawVTrack = this.screenStream.getVideoTracks()[0];
+                            if (rawVTrack.readyState === 'live') {
+                                if (shouldBurnWm) {
+                                    const compTrack = await this.createCompositedVideoTrack(rawVTrack, config);
+                                    if (compTrack) {
+                                        sysTracks.push(compTrack);
+                                        hasVideo = true;
+                                    }
+                                } else {
+                                    sysTracks.push(rawVTrack);
+                                    hasVideo = true;
+                                }
+                            }
                         }
-                    } else if (this.camStream.getAudioTracks().length > 0) {
-                        // Fallback to cam mic if no separate mic
-                        camTracks.push(this.camStream.getAudioTracks()[0]);
+
+                        const audioSources = [];
+                        if (config.sysAudio && this.screenStream.getAudioTracks().length > 0) {
+                            const aTrack = this.screenStream.getAudioTracks()[0];
+                            if (aTrack.readyState === 'live') audioSources.push(aTrack);
+                        }
+                        if (isMixed && liveMicTrack) {
+                            audioSources.push(liveMicTrack);
+                            micConsumedByMix = true;
+                        }
+
+                        if (audioSources.length > 0) {
+                            const finalAudioTrack = isMixed
+                                ? await this.createMixedAudioTrack(audioSources)
+                                : audioSources[0];
+                            if (finalAudioTrack) {
+                                sysTracks.push(finalAudioTrack);
+                                hasAudio = true;
+                            }
+                        }
+                        
+                        if (sysTracks.length > 0) {
+                            const sysStreamForRec = new MediaStream(sysTracks);
+                            const isAudioOnly = !hasVideo && hasAudio;
+                            
+                            screenMime = this.getMimeType(isAudioOnly ? 'audio' : 'video', hasAudio);
+                            
+                            const options = {};
+                            if (screenMime) options.mimeType = screenMime;
+                            if (isAudioOnly) {
+                                options.audioBitsPerSecond = 128000;
+                            } else {
+                                options.videoBitsPerSecond = 5000000;
+                                if (hasAudio) options.audioBitsPerSecond = 128000;
+                            }
+
+                            this.screenRecorder = new MediaRecorder(sysStreamForRec, options);
+                            this.screenRecorder.ondataavailable = (e) => { if (e.data.size > 0) this.recordedScreenChunks.push(e.data); };
+                            this.screenRecorder.start(1000);
+                            startedCount++;
+                        }
                     }
+
+                    // --- 2. Camera Recording ---
+                    if (config.cam && this.camStream && this.camStream.getVideoTracks().length > 0) {
+                        const camTrack = this.camStream.getVideoTracks()[0];
+                        if (camTrack.readyState === 'live') {
+                            const camTracks = [camTrack];
+                            let camHasAudio = false;
+                            // If screen/sysAudio are OFF and Mixed mode is selected, combine mic into camera video
+                            if (isMixed && !micConsumedByMix && liveMicTrack) {
+                                camTracks.push(liveMicTrack);
+                                camHasAudio = true;
+                                micConsumedByMix = true;
+                            }
+                            const camStreamForRec = new MediaStream(camTracks);
+                            const camMime = this.getMimeType('video', camHasAudio);
+                            const camOptions = {
+                                videoBitsPerSecond: 2500000
+                            };
+                            if (camMime) camOptions.mimeType = camMime;
+                            if (camHasAudio) camOptions.audioBitsPerSecond = 128000;
+                            
+                            this.camRecorder = new MediaRecorder(camStreamForRec, camOptions);
+                            this.camRecorder.ondataavailable = (e) => { if (e.data.size > 0) this.recordedCamChunks.push(e.data); };
+                            this.camRecorder.start(1000);
+                            startedCount++;
+                        }
+                    } 
                     
-                    const camStreamForRec = new MediaStream(camTracks);
-                    const camMime = this.getMimeType('video');
-                    
-                    this.camRecorder = new MediaRecorder(camStreamForRec, {
-                        mimeType: camMime, 
-                        videoBitsPerSecond: 2500000
+                    // --- 3. Mic Recording (Unbundled or Mic-only) ---
+                    if (liveMicTrack && !micConsumedByMix) {
+                        const audioMime = this.getMimeType('audio', true);
+                        const micOptions = {
+                            audioBitsPerSecond: 128000
+                        };
+                        if (audioMime) micOptions.mimeType = audioMime;
+                        this.micRecorder = new MediaRecorder(new MediaStream([liveMicTrack]), micOptions);
+                        this.micRecorder.ondataavailable = (e) => { if (e.data.size > 0) this.recordedMicChunks.push(e.data); };
+                        this.micRecorder.start(1000);
+                        startedCount++;
+                    }
+
+                    if (startedCount === 0) {
+                        throw new Error("NO_ACTIVE_TRACKS");
+                    }
+
+                    if (liveMicTrack) {
+                        await this.startMicMonitor();
+                    }
+
+                    this.isActive = true;
+                    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+                    this.requestWakeLock();
+                    return screenMime || (this.screenRecorder && this.screenRecorder.mimeType) || "";
+                } catch (e) {
+                    [this.screenRecorder, this.camRecorder, this.micRecorder].forEach(rec => {
+                        if (rec && rec.state !== 'inactive') {
+                            try { rec.stop(); } catch (_) {}
+                        }
                     });
-                    this.camRecorder.ondataavailable = (e) => { if (e.data.size > 0) this.recordedCamChunks.push(e.data); };
-                    this.camRecorder.start(1000);
-                } 
-                
-                // --- 3. Mic Recording (If enabled AND Cam is disabled) ---
-                // Explicitly separate mic audio when cam is off to avoid mixing
-                else if (config.mic && this.micStream) {
-                    const audioMime = this.getMimeType('audio');
-                    this.micRecorder = new MediaRecorder(this.micStream, {
-                        mimeType: audioMime,
-                        audioBitsPerSecond: 128000
-                    });
-                    this.micRecorder.ondataavailable = (e) => { if (e.data.size > 0) this.recordedMicChunks.push(e.data); };
-                    this.micRecorder.start(1000);
+                    this.screenRecorder = null;
+                    this.camRecorder = null;
+                    this.micRecorder = null;
+                    this.isActive = false;
+                    this.cleanupStreams();
+                    throw e;
                 }
-                
-                return screenMime;
             }
 
-            getMimeType(type) {
+            pauseRecording() {
+                if (!this.isActive || this.isPaused || this.isStopping) return false;
+                const activeRecs = [this.screenRecorder, this.camRecorder, this.micRecorder].filter(rec => rec && rec.state === 'recording');
+                if (activeRecs.length === 0) return false;
+                let allPaused = true;
+                activeRecs.forEach(rec => {
+                    try {
+                        rec.pause();
+                        if (rec.state !== 'paused') allPaused = false;
+                    } catch (e) {
+                        console.warn("Pause failed", e);
+                        allPaused = false;
+                    }
+                });
+                if (!allPaused) {
+                    activeRecs.forEach(rec => {
+                        if (rec.state === 'paused') {
+                            try { rec.resume(); } catch (_) {}
+                        }
+                    });
+                    return false;
+                }
+                this.isPaused = true;
+                return true;
+            }
+
+            resumeRecording() {
+                if (!this.isActive || !this.isPaused || this.isStopping) return false;
+                const pausedRecs = [this.screenRecorder, this.camRecorder, this.micRecorder].filter(rec => rec && rec.state === 'paused');
+                if (pausedRecs.length === 0) {
+                    this.isPaused = false;
+                    return true;
+                }
+                let resumedAny = false;
+                pausedRecs.forEach(rec => {
+                    try {
+                        rec.resume();
+                        if (rec.state === 'recording') resumedAny = true;
+                    } catch (e) {
+                        console.warn("Resume failed", e);
+                    }
+                });
+                if (!resumedAny) return false;
+                this.isPaused = false;
+                return true;
+            }
+
+            getMimeType(type, withAudio = false) {
+                if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+                    return null;
+                }
                 if (type === 'video') {
-                    const types = ["video/mp4;codecs=avc1.4d002a", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
-                    return types.find(t => MediaRecorder.isTypeSupported(t)) || "video/webm";
+                    const types = withAudio
+                        ? [
+                            "video/mp4;codecs=avc1.4d002a,mp4a.40.2",
+                            "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+                            "video/mp4",
+                            "video/webm;codecs=vp9,opus",
+                            "video/webm;codecs=vp8,opus",
+                            "video/webm"
+                        ]
+                        : [
+                            "video/mp4;codecs=avc1.4d002a",
+                            "video/mp4",
+                            "video/webm;codecs=vp9",
+                            "video/webm"
+                        ];
+                    return types.find(t => MediaRecorder.isTypeSupported(t)) || null;
                 } else {
                     const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
-                    return types.find(t => MediaRecorder.isTypeSupported(t)) || "audio/webm";
+                    return types.find(t => MediaRecorder.isTypeSupported(t)) || null;
                 }
             }
 
             async stopRecording() {
-                const stopRec = (rec) => new Promise(resolve => {
-                    if (!rec || rec.state === 'inactive') { resolve(); return; }
-                    rec.onstop = resolve;
-                    rec.stop();
-                });
-
-                await Promise.all([
-                    stopRec(this.screenRecorder),
-                    stopRec(this.camRecorder),
-                    stopRec(this.micRecorder)
-                ]);
-
+                if (!this.isActive || this.isStopping) return null;
+                this.isStopping = true;
                 this.isActive = false;
-                
-                // Stop all tracks
-                [this.screenStream, this.camStream, this.micStream].forEach(s => s?.getTracks().forEach(t => t.stop()));
 
-                const screenType = this.screenRecorder?.mimeType || 'video/webm';
-                const camType = this.camRecorder?.mimeType || 'video/webm';
-                const micType = this.micRecorder?.mimeType || 'audio/webm';
+                try {
+                    const stopRec = (rec) => new Promise(resolve => {
+                        if (!rec || rec.state === 'inactive') { resolve(); return; }
+                        let settled = false;
+                        const finish = () => {
+                            if (settled) return;
+                            settled = true;
+                            clearTimeout(timer);
+                            rec.onstop = null;
+                            rec.onerror = null;
+                            resolve();
+                        };
+                        const timer = setTimeout(finish, 3000);
+                        rec.onstop = finish;
+                        rec.onerror = finish;
+                        try {
+                            rec.stop();
+                        } catch (e) {
+                            console.warn("MediaRecorder stop failed", e);
+                            finish();
+                        }
+                    });
 
-                return {
-                    screenBlob: (this.screenRecorder && this.recordedScreenChunks.length > 0) ? new Blob(this.recordedScreenChunks, { type: screenType }) : null,
-                    camBlob: (this.camRecorder && this.recordedCamChunks.length > 0) ? new Blob(this.recordedCamChunks, { type: camType }) : null,
-                    micBlob: (this.micRecorder && this.recordedMicChunks.length > 0) ? new Blob(this.recordedMicChunks, { type: micType }) : null
-                };
+                    const screenRec = this.screenRecorder;
+                    const camRec = this.camRecorder;
+                    const micRec = this.micRecorder;
+
+                    await Promise.all([
+                        stopRec(screenRec),
+                        stopRec(camRec),
+                        stopRec(micRec)
+                    ]);
+
+                    this.isPaused = false;
+                    
+                    // Stop all tracks, composite workers, audio contexts & release Wake Lock
+                    this.cleanupStreams();
+                    this.screenRecorder = null;
+                    this.camRecorder = null;
+                    this.micRecorder = null;
+
+                    const screenType = (screenRec && screenRec.mimeType) || (this.recordedScreenChunks[0] && this.recordedScreenChunks[0].type) || 'video/webm';
+                    const camType = (camRec && camRec.mimeType) || (this.recordedCamChunks[0] && this.recordedCamChunks[0].type) || 'video/webm';
+                    const micType = (micRec && micRec.mimeType) || (this.recordedMicChunks[0] && this.recordedMicChunks[0].type) || 'audio/webm';
+
+                    return {
+                        screenBlob: (screenRec && this.recordedScreenChunks.length > 0) ? new Blob(this.recordedScreenChunks, { type: screenType }) : null,
+                        camBlob: (camRec && this.recordedCamChunks.length > 0) ? new Blob(this.recordedCamChunks, { type: camType }) : null,
+                        micBlob: (micRec && this.recordedMicChunks.length > 0) ? new Blob(this.recordedMicChunks, { type: micType }) : null
+                    };
+                } finally {
+                    this.isStopping = false;
+                }
             }
         }
         const engine = new RecorderEngine();
@@ -507,32 +1106,163 @@
             useEffect(() => {
                 const timer = setTimeout(onClose, 5000);
                 return () => clearTimeout(timer);
-            }, []);
+            }, [msg, type, onClose]);
             const colors = type === 'error' ? 'bg-red-500/90 text-white' : (type === 'info' ? 'bg-slate-800/90 text-white dark:bg-slate-200/90 dark:text-slate-900' : 'bg-brand-500/90 text-white');
             return (
-                <div className={`fixed top-4 right-4 ${colors} px-4 py-3 rounded-lg shadow-lg z-50 animate-fade-in flex items-center gap-2 backdrop-blur-md max-w-sm`}>
+                <div className={'fixed top-4 right-4 ' + colors + ' px-4 py-3 rounded-lg shadow-lg z-50 animate-fade-in flex items-center gap-2 backdrop-blur-md max-w-sm'}>
                     <div className="flex-shrink-0 mt-0.5">
-                    {type === 'error' ? <i data-lucide="alert-circle"></i> : (type === 'info' ? <i data-lucide="info"></i> : <i data-lucide="check-circle"></i>)}
+                    {type === 'error' ? <Icons.AlertCircle /> : (type === 'info' ? <Icons.Info /> : <Icons.CheckCircle />)}
                     </div>
                     <span className="text-sm">{msg}</span>
                 </div>
             );
         };
 
+        const PreviewScreen = ({ config, theme, t }) => {
+            const [aspect, setAspect] = useState(16/9);
+            useEffect(() => {
+                const updateAspect = () => {
+                    const ratio = window.innerWidth / window.innerHeight;
+                    if (ratio < 0.5) setAspect(0.5); else if (ratio > 2.5) setAspect(2.5); else setAspect(ratio);
+                };
+                window.addEventListener('resize', updateAspect);
+                updateAspect();
+                return () => window.removeEventListener('resize', updateAspect);
+            }, []);
+
+            const getWatermarkStyle = () => {
+                const pos = config.watermark.position;
+                const scales = ['0.8rem', '1.5rem', '2.5rem', '3.5rem'];
+                const fontSize = scales[config.watermark.fontSizeIdx] || '0.8rem';
+                const baseStyle = {
+                    opacity: config.watermark.opacity / 100,
+                    color: theme === 'light' && config.watermark.opacity < 50 ? '#000' : '#fff',
+                    position: 'absolute', fontSize: fontSize
+                };
+                switch (pos) {
+                    case 0: return { ...baseStyle, top: '1rem', left: '1rem' }; 
+                    case 1: return { ...baseStyle, top: '1rem', right: '1rem' }; 
+                    case 2: return { ...baseStyle, bottom: '1rem', left: '1rem' }; 
+                    case 3: return { ...baseStyle, bottom: '1rem', right: '1rem' }; 
+                    case 4: return { ...baseStyle, top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }; 
+                    case 5: return { ...baseStyle, top: '-50%', left: '-50%', width: '200%', height: '200%', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', transform: 'rotate(-30deg) scale(1.5)', fontSize: config.watermark.fontSizeIdx >= 2 ? '3rem' : '1.5rem' }; 
+                    default: return baseStyle;
+                }
+            };
+
+            return (
+                <div 
+                    className="relative bg-slate-800 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center shadow-lg group select-none transition-all duration-300 w-full max-h-[50vh] mx-auto"
+                    style={{ aspectRatio: aspect }}
+                >
+                    <div className="absolute inset-0 bg-gradient-to-br from-brand-500/10 to-accent-500/10 dark:from-brand-500/20 dark:to-accent-500/20"></div>
+                    <div className="text-slate-400 dark:text-slate-600 text-sm flex flex-col items-center z-0">
+                        <Icons.Monitor className="w-12 h-12 mb-2 opacity-50" />
+                        <span>{t.preview}</span>
+                    </div>
+                    {config.watermark.enabled && (
+                        <div className={'font-bold pointer-events-none whitespace-nowrap z-10 ' + ['font-basic', 'font-serif', 'font-rounded', 'font-stylish', 'font-mono'][config.watermark.font]} style={getWatermarkStyle()}>
+                            {config.watermark.position === 5 ? Array(40).fill(config.watermark.text || t.placeholder).join("       ") : (config.watermark.text || t.placeholder)}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const MobileRecordingGuide = ({ t, initialTab = 'ios' }) => {
+            const [activeTab, setActiveTab] = useState(initialTab);
+
+            useEffect(() => {
+                setActiveTab(initialTab);
+            }, [initialTab]);
+
+            const isIos = activeTab === 'ios';
+            const steps = isIos ? t.iosSteps : t.androidSteps;
+            const tipTitle = isIos ? t.iosTipTitle : t.androidTipTitle;
+            const tipText = isIos ? t.iosTip : t.androidTip;
+
+            return (
+                <div className="text-left">
+                    <div className="flex items-center gap-2.5 mb-2">
+                        <div className="p-2 rounded-xl bg-brand-500/15 text-brand-600 dark:text-brand-400">
+                            <Icons.Smartphone className="w-5 h-5" />
+                        </div>
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
+                            {t.mobileGuideTitle}
+                        </h3>
+                    </div>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+                        {t.mobileGuideSubtitle}
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-200/80 dark:bg-slate-800/80 mb-5">
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('ios')}
+                            className={'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all ' + (isIos ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white')}
+                        >
+                            {t.iosTab}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('android')}
+                            className={'py-2.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition-all ' + (!isIos ? 'bg-white dark:bg-slate-900 text-accent-600 dark:text-accent-400 shadow' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white')}
+                        >
+                            {t.androidTab}
+                        </button>
+                    </div>
+
+                    <ol className="space-y-3 mb-5">
+                        {steps.map((step, idx) => (
+                            <li key={idx} className="flex items-start gap-3 p-3 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">
+                                <span className={'flex-shrink-0 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center text-white mt-0.5 ' + (isIos ? 'bg-brand-500' : 'bg-accent-500')}>
+                                    {idx + 1}
+                                </span>
+                                <span className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 leading-relaxed">
+                                    {step}
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
+
+                    <div className={'p-3.5 rounded-xl border mb-4 ' + (isIos ? 'bg-brand-50/70 dark:bg-brand-900/20 border-brand-200 dark:border-brand-800/50' : 'bg-accent-50/70 dark:bg-accent-900/20 border-accent-200 dark:border-accent-800/50')}>
+                        <div className={'text-xs font-bold mb-1 flex items-center gap-1.5 ' + (isIos ? 'text-brand-700 dark:text-brand-300' : 'text-accent-700 dark:text-accent-300')}>
+                            <Icons.Info />
+                            <span>{tipTitle}</span>
+                        </div>
+                        <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                            {tipText}
+                        </p>
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        {t.mobileGuideNote}
+                    </p>
+                </div>
+            );
+        };
+
         const App = () => {
             const [isMobile, setIsMobile] = useState(false);
+            const [defaultGuideTab, setDefaultGuideTab] = useState('ios');
             const [mode, setMode] = useState('settings'); 
             const [lang, setLang] = useState('ja');
             const [theme, setTheme] = useState('dark');
             const [config, setConfig] = useState({
-                watermark: { enabled: false, text: "", position: 3, opacity: 80, font: 0, fontSizeIdx: 0 }, 
+                recordingMode: 'unbundled',
+                watermark: { enabled: false, burnIn: false, text: "", position: 3, opacity: 80, font: 0, fontSizeIdx: 0 }, 
                 screen: true, sysAudio: true, mic: true, cam: false
             });
             const [count, setCount] = useState(5); 
+            const [isPaused, setIsPaused] = useState(false);
+            const [elapsedSeconds, setElapsedSeconds] = useState(0);
+            const [micLevel, setMicLevel] = useState(0);
             const [blobs, setBlobs] = useState({ screen: null, cam: null, mic: null });
+            const [previewUrls, setPreviewUrls] = useState({ screen: null, cam: null, mic: null });
             const [toast, setToast] = useState(null); 
             
             const [showPreCheck, setShowPreCheck] = useState(false);
+            const [showMobileGuide, setShowMobileGuide] = useState(false);
 
             // Mobile Detection Logic
             useEffect(() => {
@@ -540,42 +1270,143 @@
                 const isTouch = navigator.maxTouchPoints > 0;
                 const mobileCheck = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (navigator.platform === 'MacIntel' && isTouch);
                 setIsMobile(mobileCheck);
+                if (/Android/i.test(ua)) {
+                    setDefaultGuideTab('android');
+                }
             }, []);
 
             const t = translations[lang] || translations['en'];
-            const showToast = (msg, type='success') => setToast({msg, type});
+            const showToast = useCallback((msg, type='success') => setToast({ id: Date.now(), msg, type }), []);
+            const closeToast = useCallback(() => setToast(null), []);
+
+            const formatDuration = (sec) => {
+                const hrs = Math.floor(sec / 3600);
+                const mins = Math.floor((sec % 3600) / 60);
+                const secs = sec % 60;
+                const pad = (n) => (n < 10 ? '0' + n : '' + n);
+                return pad(hrs) + ':' + pad(mins) + ':' + pad(secs);
+            };
+
+            const getBlobExt = (blob) => {
+                const mime = (blob && blob.type ? blob.type : '').toLowerCase();
+                if (mime.includes('mp4')) return 'mp4';
+                if (mime.includes('ogg')) return 'ogg';
+                return 'webm';
+            };
+
+            const getBlobFormatLabel = (blob) => {
+                const ext = getBlobExt(blob);
+                if (ext === 'mp4') return 'MP4';
+                if (ext === 'ogg') return 'OGG';
+                return 'WebM';
+            };
 
             useEffect(() => {
-                if (typeof lucide !== 'undefined') lucide.createIcons();
                 document.documentElement.classList.toggle('dark', theme === 'dark');
                 document.documentElement.classList.toggle('light', theme === 'light');
-            }, [mode, toast, theme, lang, isMobile, showPreCheck]); 
+            }, [theme]);
+
+            // Manage Blob URLs cleanly for Review Screen
+            useEffect(() => {
+                const nextUrls = {
+                    screen: blobs.screen ? URL.createObjectURL(blobs.screen) : null,
+                    cam: blobs.cam ? URL.createObjectURL(blobs.cam) : null,
+                    mic: blobs.mic ? URL.createObjectURL(blobs.mic) : null
+                };
+                setPreviewUrls(nextUrls);
+                return () => {
+                    if (nextUrls.screen) URL.revokeObjectURL(nextUrls.screen);
+                    if (nextUrls.cam) URL.revokeObjectURL(nextUrls.cam);
+                    if (nextUrls.mic) URL.revokeObjectURL(nextUrls.mic);
+                };
+            }, [blobs]);
+
+            // Recording Elapsed Timer
+            useEffect(() => {
+                if (mode === 'recording' && !isPaused) {
+                    const timer = setInterval(() => {
+                        setElapsedSeconds(prev => prev + 1);
+                    }, 1000);
+                    return () => clearInterval(timer);
+                }
+            }, [mode, isPaused]);
+
+            // Live Mic Level Meter during Recording
+            useEffect(() => {
+                if (mode === 'recording' && config.mic) {
+                    const meterTimer = setInterval(() => {
+                        setMicLevel(engine.getMicLevel());
+                    }, 100);
+                    return () => {
+                        clearInterval(meterTimer);
+                        setMicLevel(0);
+                    };
+                }
+                setMicLevel(0);
+            }, [mode, config.mic]);
 
             // Countdown Logic
             useEffect(() => {
+                let cancelled = false;
                 if (mode === 'countdown') {
                     if (count > 0) {
                         const timer = setTimeout(() => setCount(count - 1), 1000);
                         return () => clearTimeout(timer);
                     } else {
                         // Start Actual Recording
-                        engine.startRecording(config);
-                        setMode('recording');
-                        showToast(`${t.recStart}`);
+                        (async () => {
+                            try {
+                                await engine.startRecording(config);
+                                if (cancelled) {
+                                    await engine.stopRecording();
+                                    return;
+                                }
+                                setIsPaused(false);
+                                setElapsedSeconds(0);
+                                setMode('recording');
+                                showToast(t.recStart);
+                            } catch (e) {
+                                console.error(e);
+                                if (!cancelled) {
+                                    setMode('settings');
+                                    showToast(t.startError, 'error');
+                                }
+                            }
+                        })();
                     }
                 }
+                return () => { cancelled = true; };
             }, [mode, count]);
 
             // External stop handler
             useEffect(() => {
                 engine.onStopCallback = () => {
-                    if (mode === 'recording') handleStopRecording();
+                    if (mode === 'recording') {
+                        handleStopRecording();
+                    } else if (mode === 'countdown') {
+                        engine.cleanupStreams();
+                        setMode('settings');
+                        showToast(t.screenError, 'error');
+                    }
                 };
-            }, [mode]);
+            }, [mode, t]);
+
+            // Prevent accidental tab close / reload during recording or unsaved review
+            useEffect(() => {
+                const hasUnsavedMedia = mode === 'review' && !!(blobs.screen || blobs.cam || blobs.mic);
+                if (mode === 'recording' || hasUnsavedMedia) {
+                    const handleBeforeUnload = (e) => {
+                        e.preventDefault();
+                        e.returnValue = '';
+                    };
+                    window.addEventListener('beforeunload', handleBeforeUnload);
+                    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+                }
+            }, [mode, blobs]);
 
             const handleDownloadPNG = async () => {
-                if(!config.watermark.text) {
-                    showToast("テキストを入力してください", 'error');
+                if(!config.watermark.text || !config.watermark.text.trim()) {
+                    showToast(t.textRequired, 'error');
                     return;
                 }
                 const isPortrait = window.innerHeight > window.innerWidth;
@@ -583,31 +1414,57 @@
                 const h = isPortrait ? 1920 : 1080;
                 
                 const blob = await engine.generateWatermarkPNG(config, w, h);
+                if (!blob) {
+                    showToast(t.wmError, 'error');
+                    return;
+                }
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `watermark_${Date.now()}.png`;
+                a.download = 'watermark_' + Date.now() + '.png';
                 a.click();
-                URL.revokeObjectURL(url);
-                showToast(`透かし画像を保存しました (${w}x${h})`);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                showToast(t.wmSaved + ' (' + w + 'x' + h + ')');
             };
 
             const handleInitRecording = async () => {
                 setShowPreCheck(false);
                 try {
-                    await engine.setupStreams(config);
+                    const setupResult = await engine.setupStreams(config);
+                    if (setupResult && setupResult.sysAudioMissing) {
+                        showToast(t.sysAudioMissingWarn, 'info');
+                    }
                     setCount(5); 
                     setMode('countdown');
                 } catch (e) {
-                    const map = { "CANCELLED": t.screenError, "NOT_SUPPORTED": t.deviceError, "PERM_DENIED": t.permError };
+                    const map = { "CANCELLED": t.screenError, "NOT_SUPPORTED": t.deviceError, "PERM_DENIED": t.permError, "NO_SYS_AUDIO": t.noSysAudio };
                     showToast(map[e.message] || e.message, 'error');
                 }
             };
 
+            const handleTogglePause = () => {
+                if (!engine.isActive || engine.isStopping) return;
+                if (isPaused) {
+                    if (engine.resumeRecording()) {
+                        setIsPaused(false);
+                        showToast(t.recResumed, 'info');
+                    }
+                } else {
+                    if (engine.pauseRecording()) {
+                        setIsPaused(true);
+                        showToast(t.recPaused, 'info');
+                    } else {
+                        showToast(t.pauseUnsupported, 'error');
+                    }
+                }
+            };
+
             const handleStopRecording = async () => {
-                if (!engine.isActive) return; 
+                if (!engine.isActive || engine.isStopping) return; 
                 try {
                     const result = await engine.stopRecording();
+                    if (!result) return;
+                    setIsPaused(false);
                     setBlobs({ screen: result.screenBlob, cam: result.camBlob, mic: result.micBlob });
                     setMode('review');
                 } catch (e) {
@@ -616,89 +1473,78 @@
                 }
             };
 
-            const handleDownload = (type) => {
+            const triggerBlobDownload = (type, silent = false) => {
                 const blob = blobs[type];
                 if(!blob) return;
                 
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                // screenBlob might be webm or mp4, audio or video
-                const ext = blob.type.includes('audio') ? 'webm' : 'mp4';
-                a.download = `ProRec_${type}_${Date.now()}.${ext}`;
+                const ext = getBlobExt(blob);
+                a.download = 'ProRec_' + type + '_' + Date.now() + '.' + ext;
                 a.click();
-                URL.revokeObjectURL(url);
-                showToast(`保存しました`);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                if (!silent) showToast(t.saved);
             };
 
-            const PreviewScreen = () => {
-                const [aspect, setAspect] = useState(16/9);
-                useEffect(() => {
-                    const updateAspect = () => {
-                        const ratio = window.innerWidth / window.innerHeight;
-                        if (ratio < 0.5) setAspect(0.5); else if (ratio > 2.5) setAspect(2.5); else setAspect(ratio);
-                    };
-                    window.addEventListener('resize', updateAspect);
-                    updateAspect();
-                    return () => window.removeEventListener('resize', updateAspect);
-                }, []);
-
-                const getWatermarkStyle = () => {
-                    const pos = config.watermark.position;
-                    const scales = ['0.8rem', '1.5rem', '2.5rem', '3.5rem'];
-                    const fontSize = scales[config.watermark.fontSizeIdx] || '0.8rem';
-                    const baseStyle = {
-                        opacity: config.watermark.opacity / 100,
-                        color: theme === 'light' && config.watermark.opacity < 50 ? '#000' : '#fff',
-                        position: 'absolute', fontSize: fontSize
-                    };
-                    switch (pos) {
-                        case 0: return { ...baseStyle, top: '1rem', left: '1rem' }; 
-                        case 1: return { ...baseStyle, top: '1rem', right: '1rem' }; 
-                        case 2: return { ...baseStyle, bottom: '1rem', left: '1rem' }; 
-                        case 3: return { ...baseStyle, bottom: '1rem', right: '1rem' }; 
-                        case 4: return { ...baseStyle, top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }; 
-                        case 5: return { ...baseStyle, top: '-50%', left: '-50%', width: '200%', height: '200%', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', transform: 'rotate(-30deg) scale(1.5)', fontSize: config.watermark.fontSizeIdx >= 2 ? '3rem' : '1.5rem' }; 
-                        default: return baseStyle;
-                    }
-                };
-
-                return (
-                    <div 
-                        className="relative bg-slate-800 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center shadow-lg group select-none transition-all duration-300 w-full max-h-[50vh] mx-auto"
-                        style={{ aspectRatio: aspect }}
-                    >
-                        <div className="absolute inset-0 bg-gradient-to-br from-brand-500/10 to-accent-500/10 dark:from-brand-500/20 dark:to-accent-500/20"></div>
-                        <div className="text-slate-400 dark:text-slate-600 text-sm flex flex-col items-center z-0">
-                            <i data-lucide="monitor" className="w-12 h-12 mb-2 opacity-50"></i>
-                            <span>{t.preview}</span>
-                        </div>
-                        {config.watermark.enabled && (
-                            <div className={`font-bold pointer-events-none whitespace-nowrap z-10 ${['font-basic', 'font-serif', 'font-rounded', 'font-stylish', 'font-mono'][config.watermark.font]}`} style={getWatermarkStyle()}>
-                                {config.watermark.position === 5 ? Array(40).fill(config.watermark.text || t.placeholder).join("       ") : (config.watermark.text || t.placeholder)}
-                            </div>
-                        )}
-                    </div>
-                );
+            const handleDownload = (type) => {
+                triggerBlobDownload(type, false);
             };
 
-            // BLOCK MOBILE USERS
+            const handleDownloadAll = () => {
+                const types = ['screen', 'cam', 'mic'].filter(k => !!blobs[k]);
+                if (types.length === 0) return;
+                types.forEach((type, idx) => {
+                    setTimeout(() => {
+                        triggerBlobDownload(type, true);
+                    }, idx * 450);
+                });
+                showToast(t.saveAllStarted);
+            };
+
+            // BLOCK MOBILE USERS (WITH BUILT-IN OS SCREEN RECORDING GUIDE)
             if (isMobile) {
                 return (
-                    <div className="h-screen w-full flex items-center justify-center relative overflow-hidden text-slate-900 dark:text-white">
+                    <div className="min-h-screen w-full flex flex-col items-center py-6 px-4 pb-16 relative overflow-y-auto text-slate-900 dark:text-white">
                         <div className="aurora-bg"></div>
-                        <div className="glass p-8 rounded-2xl max-w-sm mx-4 text-center border-red-500/30 border shadow-2xl animate-fade-in relative z-10">
-                            <div className="flex justify-center items-center gap-4 mb-6">
-                                <div className="text-slate-400 opacity-50"><Icons.Laptop /></div>
-                                <div className="text-red-500 animate-pulse"><Icons.Ban /></div>
-                                <div className="text-slate-400 opacity-50"><Icons.Smartphone /></div>
+                        <div className="w-full max-w-lg z-10 space-y-5 animate-fade-in">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="bg-gradient-to-br from-brand-500 to-accent-500 p-2 rounded-xl shadow-md">
+                                        <Icons.Aperture className="text-white w-5 h-5" />
+                                    </div>
+                                    <span className="font-bold text-lg bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-accent-600 dark:from-brand-400 dark:to-accent-400">
+                                        {t.title}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="p-2.5 rounded-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors shadow-sm text-slate-700 dark:text-yellow-400">
+                                        {theme === 'dark' ? <Icons.Sun /> : <Icons.Moon />}
+                                    </button>
+                                    <select value={lang} onChange={(e) => setLang(e.target.value)} className="bg-white/80 dark:bg-slate-900/80 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-brand-500">
+                                        <option value="ja" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">日本語</option>
+                                        <option value="en" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">English</option>
+                                    </select>
+                                </div>
                             </div>
-                            <h2 className="text-xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-pink-500">
-                                {t.mobileTitle}
-                            </h2>
-                            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                                {t.mobileDesc}
-                            </p>
+
+                            <div className="glass p-6 rounded-2xl text-center border-red-500/30 border shadow-xl">
+                                <div className="flex justify-center items-center gap-4 mb-4">
+                                    <div className="text-slate-400 opacity-50"><Icons.Laptop /></div>
+                                    <div className="text-red-500 animate-pulse"><Icons.Ban /></div>
+                                    <div className="text-slate-400 opacity-50"><Icons.Smartphone /></div>
+                                </div>
+                                <h2 className="text-lg font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-pink-500">
+                                    {t.mobileTitle}
+                                </h2>
+                                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    {t.mobileDesc}
+                                </p>
+                            </div>
+
+                            <div className="glass p-6 rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-xl">
+                                <MobileRecordingGuide t={t} initialTab={defaultGuideTab} />
+                            </div>
                         </div>
                     </div>
                 );
@@ -706,39 +1552,59 @@
 
             if (mode === 'settings') {
                 const canStart = config.screen || config.sysAudio || config.mic || config.cam;
+                const isMixed = config.recordingMode === 'mixed';
+                const canBurnWm = config.screen && config.watermark.text.trim().length > 0;
+
                 return (
                     <div className="min-h-screen p-4 md:p-8 flex flex-col items-center pb-20 relative overflow-y-auto">
                         <div className="aurora-bg"></div>
-                        {toast && <Toast msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+                        {toast && <Toast key={toast.id} msg={toast.msg} type={toast.type} onClose={closeToast} />}
                         
                         {/* PRE-CHECK MODAL */}
                         {showPreCheck && (
                             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4">
-                                <div className="glass p-8 rounded-2xl max-w-md w-full shadow-2xl border border-white/10 relative">
-                                    <button onClick={() => setShowPreCheck(false)} className="absolute top-4 right-4 text-slate-400 hover:text-white"><i data-lucide="x"></i></button>
+                                <div className="glass p-8 rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 dark:border-white/10 relative">
+                                    <button onClick={() => setShowPreCheck(false)} className="absolute top-4 right-4 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"><Icons.X /></button>
                                     <div className="flex items-center gap-3 mb-6">
                                         <div className="bg-brand-500 p-2 rounded-lg text-white"><Icons.Video /></div>
-                                        <h3 className="text-xl font-bold text-white">{t.preCheckTitle}</h3>
+                                        <h3 className="text-xl font-bold text-slate-900 dark:text-white">{t.preCheckTitle}</h3>
                                     </div>
-                                    <div className="space-y-4 text-sm text-slate-300 mb-8">
+                                    <div className="space-y-4 text-sm text-slate-700 dark:text-slate-300 mb-8">
                                         <p>{t.preCheckDesc}</p>
                                         <div className="flex gap-3 items-start">
-                                            <div className="mt-1 text-brand-400"><i data-lucide="check-circle" className="w-4 h-4"></i></div>
+                                            <div className="mt-1 text-brand-500 dark:text-brand-400"><Icons.CheckCircle className="w-4 h-4" /></div>
                                             <span>{t.preCheckStep1}</span>
                                         </div>
                                         {(config.screen || config.sysAudio) && (
                                             <div className="flex gap-3 items-start">
-                                                <div className="mt-1 text-brand-400"><i data-lucide="check-circle" className="w-4 h-4"></i></div>
+                                                <div className="mt-1 text-brand-500 dark:text-brand-400"><Icons.CheckCircle className="w-4 h-4" /></div>
                                                 <span>{t.preCheckStep2}</span>
                                             </div>
                                         )}
                                         <div className="flex gap-3 items-start">
-                                            <div className="mt-1 text-brand-400"><i data-lucide="clock" className="w-4 h-4"></i></div>
+                                            <div className="mt-1 text-brand-500 dark:text-brand-400"><Icons.Clock className="w-4 h-4" /></div>
                                             <span>{t.preCheckStep3}</span>
                                         </div>
                                     </div>
                                     <button onClick={handleInitRecording} className="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-all transform active:scale-95 shadow-lg">
-                                        {t.preCheckBtn} <i data-lucide="arrow-right" className="w-4 h-4"></i>
+                                        {t.preCheckBtn} <Icons.ArrowRight className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* MOBILE RECORDING GUIDE MODAL */}
+                        {showMobileGuide && (
+                            <div onClick={() => setShowMobileGuide(false)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in p-4">
+                                <div onClick={(e) => e.stopPropagation()} className="glass p-6 sm:p-8 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 dark:border-white/10 relative">
+                                    <button onClick={() => setShowMobileGuide(false)} className="absolute top-4 right-4 p-2 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors" aria-label={t.mobileGuideClose}>
+                                        <Icons.X />
+                                    </button>
+                                    <div className="pr-8">
+                                        <MobileRecordingGuide t={t} initialTab={defaultGuideTab} />
+                                    </div>
+                                    <button onClick={() => setShowMobileGuide(false)} className="w-full mt-5 py-3 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-sm transition-colors">
+                                        {t.mobileGuideClose}
                                     </button>
                                 </div>
                             </div>
@@ -748,7 +1614,7 @@
                             <header className="flex flex-col md:flex-row justify-between items-center mb-10 gap-4">
                                 <div className="flex items-center gap-4">
                                     <div className="bg-gradient-to-br from-brand-500 to-accent-500 p-2.5 rounded-xl shadow-lg shadow-brand-500/20">
-                                        <i data-lucide="aperture" className="text-white w-7 h-7"></i>
+                                        <Icons.Aperture className="text-white w-7 h-7" />
                                     </div>
                                     <div>
                                         <h1 className="text-3xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-accent-600 dark:from-brand-400 dark:to-accent-400">
@@ -757,7 +1623,11 @@
                                         <p className="text-xs text-slate-500 dark:text-slate-400 font-medium tracking-wide">{t.subtitle}</p>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-3">
+                                <div className="flex flex-wrap items-center justify-center gap-3">
+                                    <button onClick={() => setShowMobileGuide(true)} className="p-2.5 rounded-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors shadow-sm text-slate-700 dark:text-slate-300 flex items-center gap-2" title={t.mobileGuideBtn}>
+                                        <Icons.Smartphone className="w-5 h-5" />
+                                        <span className="hidden md:inline text-xs font-bold">{t.mobileGuideBtn}</span>
+                                    </button>
                                     <button onClick={() => showToast(t.aboutTimeDesc, 'info')} className="p-2.5 rounded-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors shadow-sm text-slate-700 dark:text-slate-300 flex items-center gap-2" title={t.aboutTime}>
                                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                                         <span className="hidden md:inline text-xs font-bold">{t.aboutTime}</span>
@@ -769,9 +1639,9 @@
                                     <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className="p-2.5 rounded-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors shadow-sm text-slate-700 dark:text-yellow-400">
                                         {theme === 'dark' ? <Icons.Sun /> : <Icons.Moon />}
                                     </button>
-                                    <select value={lang} onChange={(e) => setLang(e.target.value)} className="bg-transparent border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-700 dark:text-slate-300 focus:outline-none focus:border-brand-500">
-                                        <option value="ja">日本語</option>
-                                        <option value="en">English</option>
+                                    <select value={lang} onChange={(e) => setLang(e.target.value)} className="bg-white/80 dark:bg-slate-900/80 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-brand-500">
+                                        <option value="ja" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">日本語</option>
+                                        <option value="en" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">English</option>
                                     </select>
                                 </div>
 
@@ -782,21 +1652,52 @@
                                 <div className="space-y-6 animate-slide-up" style={{animationDelay: '0.1s'}}>
                                     <div>
                                         <h2 className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3 uppercase tracking-wider flex items-center gap-2">
-                                            <i data-lucide="eye" className="w-3 h-3"></i> {t.preview}
+                                            <Icons.Eye className="w-3 h-3" /> {t.preview}
                                         </h2>
-                                        <PreviewScreen />
+                                        <PreviewScreen config={config} theme={theme} t={t} />
                                     </div>
 
                                     <div className="p-6 glass rounded-2xl">
                                         <h3 className="font-bold mb-6 flex items-center gap-2 text-lg text-slate-800 dark:text-white">
-                                            <i data-lucide="settings" className="w-5 h-5 text-brand-500"></i> {t.deviceSettings}
+                                            <Icons.Settings className="w-5 h-5 text-brand-500" /> {t.deviceSettings}
                                         </h3>
+
+                                        {/* RECORDING MODE 2-CHOICE SELECTOR */}
+                                        <div className="mb-6 pb-5 border-b border-slate-200 dark:border-slate-700/50">
+                                            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
+                                                {t.saveModeLabel}
+                                            </div>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfig({...config, recordingMode: 'unbundled'})}
+                                                    className={'text-left p-3 rounded-xl border transition-all ' + (!isMixed ? 'bg-brand-500/15 border-brand-500 text-slate-900 dark:text-white shadow-sm' : 'border-slate-200 dark:border-slate-700/70 text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60')}
+                                                >
+                                                    <div className="text-xs font-bold flex items-center gap-1.5">
+                                                        <span className={'w-2 h-2 rounded-full ' + (!isMixed ? 'bg-brand-500' : 'bg-slate-400')}></span>
+                                                        {t.saveModeUnbundled}
+                                                    </div>
+                                                    <div className="text-[11px] opacity-80 mt-1 leading-snug">{t.saveModeUnbundledDesc}</div>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfig({...config, recordingMode: 'mixed'})}
+                                                    className={'text-left p-3 rounded-xl border transition-all ' + (isMixed ? 'bg-accent-500/15 border-accent-500 text-slate-900 dark:text-white shadow-sm' : 'border-slate-200 dark:border-slate-700/70 text-slate-600 dark:text-slate-400 hover:bg-slate-100/60 dark:hover:bg-slate-800/60')}
+                                                >
+                                                    <div className="text-xs font-bold flex items-center gap-1.5">
+                                                        <span className={'w-2 h-2 rounded-full ' + (isMixed ? 'bg-accent-500' : 'bg-slate-400')}></span>
+                                                        {t.saveModeMixed}
+                                                    </div>
+                                                    <div className="text-[11px] opacity-80 mt-1 leading-snug">{t.saveModeMixedDesc}</div>
+                                                </button>
+                                            </div>
+                                        </div>
                                         
                                         {/* SCREEN TOGGLE */}
                                         <div className="mb-4 pb-4 border-b border-slate-200 dark:border-slate-700/50">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
-                                                    <div className={`p-2.5 rounded-full transition-colors ${config.screen ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+                                                    <div className={'p-2.5 rounded-full transition-colors ' + (config.screen ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500')}>
                                                         <Icons.Monitor />
                                                     </div>
                                                     <div>
@@ -804,8 +1705,8 @@
                                                         <div className="text-xs text-slate-500 dark:text-slate-400">{t.screenDesc}</div>
                                                     </div>
                                                 </div>
-                                                <button onClick={() => setConfig({...config, screen: !config.screen})} className={`w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ${config.screen ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                                                    <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ${config.screen ? 'translate-x-5' : ''}`}></div>
+                                                <button onClick={() => setConfig({...config, screen: !config.screen})} className={'w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ' + (config.screen ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700')}>
+                                                    <div className={'w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ' + (config.screen ? 'translate-x-5' : '')}></div>
                                                 </button>
                                             </div>
                                         </div>
@@ -814,7 +1715,7 @@
                                         <div className="mb-4 pb-4 border-b border-slate-200 dark:border-slate-700/50">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
-                                                    <div className={`p-2.5 rounded-full transition-colors ${config.sysAudio ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+                                                    <div className={'p-2.5 rounded-full transition-colors ' + (config.sysAudio ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500')}>
                                                         {config.sysAudio ? <Icons.Volume2 /> : <Icons.VolumeX />}
                                                     </div>
                                                     <div>
@@ -822,8 +1723,8 @@
                                                         <div className="text-xs text-slate-500 dark:text-slate-400">{t.sysAudioDesc}</div>
                                                     </div>
                                                 </div>
-                                                <button onClick={() => setConfig({...config, sysAudio: !config.sysAudio})} className={`w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ${config.sysAudio ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                                                    <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ${config.sysAudio ? 'translate-x-5' : ''}`}></div>
+                                                <button onClick={() => setConfig({...config, sysAudio: !config.sysAudio})} className={'w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ' + (config.sysAudio ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700')}>
+                                                    <div className={'w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ' + (config.sysAudio ? 'translate-x-5' : '')}></div>
                                                 </button>
                                             </div>
                                             {config.sysAudio && !config.screen && <div className="text-[10px] text-purple-600 dark:text-purple-400 mt-2 font-bold bg-purple-50/50 dark:bg-purple-900/20 p-2 rounded">{t.sysAudioNote}</div>}
@@ -833,7 +1734,7 @@
                                         <div className="mb-4 pb-4 border-b border-slate-200 dark:border-slate-700/50">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
-                                                    <div className={`p-2.5 rounded-full transition-colors ${config.mic ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+                                                    <div className={'p-2.5 rounded-full transition-colors ' + (config.mic ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500')}>
                                                         {config.mic ? <Icons.Mic /> : <Icons.MicOff />}
                                                     </div>
                                                     <div>
@@ -841,18 +1742,22 @@
                                                         <div className="text-xs text-slate-500 dark:text-slate-400">{t.micDesc}</div>
                                                     </div>
                                                 </div>
-                                                <button onClick={() => setConfig({...config, mic: !config.mic})} className={`w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ${config.mic ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                                                    <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ${config.mic ? 'translate-x-5' : ''}`}></div>
+                                                <button onClick={() => setConfig({...config, mic: !config.mic})} className={'w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ' + (config.mic ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700')}>
+                                                    <div className={'w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ' + (config.mic ? 'translate-x-5' : '')}></div>
                                                 </button>
                                             </div>
-                                            {config.mic && <div className="text-[10px] text-brand-500 mt-2 font-bold bg-brand-50/50 dark:bg-brand-900/20 p-2 rounded">{t.micNote}</div>}
+                                            {config.mic && (
+                                                <div className={'text-[10px] mt-2 font-bold p-2 rounded ' + (isMixed && (config.screen || config.sysAudio || config.cam) ? 'text-accent-600 dark:text-accent-400 bg-accent-50/50 dark:bg-accent-900/20' : 'text-brand-500 bg-brand-50/50 dark:bg-brand-900/20')}>
+                                                    {isMixed && (config.screen || config.sysAudio || config.cam) ? t.micNoteMixed : t.micNote}
+                                                </div>
+                                            )}
                                         </div>
 
                                         {/* CAM TOGGLE */}
                                         <div className="mb-2">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-3">
-                                                    <div className={`p-2.5 rounded-full transition-colors ${config.cam ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+                                                    <div className={'p-2.5 rounded-full transition-colors ' + (config.cam ? 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500')}>
                                                         {config.cam ? <Icons.Video /> : <Icons.VideoOff />}
                                                     </div>
                                                     <div>
@@ -860,11 +1765,15 @@
                                                         <div className="text-xs text-slate-500 dark:text-slate-400">{t.camDesc}</div>
                                                     </div>
                                                 </div>
-                                                <button onClick={() => setConfig({...config, cam: !config.cam})} className={`w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ${config.cam ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                                                    <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ${config.cam ? 'translate-x-5' : ''}`}></div>
+                                                <button onClick={() => setConfig({...config, cam: !config.cam})} className={'w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ' + (config.cam ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700')}>
+                                                    <div className={'w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ' + (config.cam ? 'translate-x-5' : '')}></div>
                                                 </button>
                                             </div>
-                                            {config.cam && <div className="text-[10px] text-green-600 dark:text-green-400 mt-2 font-bold bg-green-50/50 dark:bg-green-900/20 p-2 rounded">{t.camNote}</div>}
+                                            {config.cam && (
+                                                <div className="text-[10px] text-green-600 dark:text-green-400 mt-2 font-bold bg-green-50/50 dark:bg-green-900/20 p-2 rounded">
+                                                    {isMixed && !config.screen && !config.sysAudio && config.mic ? t.camNoteMixedAudio : t.camNote}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -872,12 +1781,12 @@
                                 <div className="space-y-6 animate-slide-up" style={{animationDelay: '0.2s'}}>
                                     <div className="p-6 glass rounded-2xl h-fit">
                                         <h3 className="font-bold mb-6 flex items-center gap-2 text-lg text-slate-800 dark:text-white">
-                                            <i data-lucide="layers" className="w-5 h-5 text-accent-500"></i> {t.watermarkSettings}
+                                            <Icons.Layers className="w-5 h-5 text-accent-500" /> {t.watermarkSettings}
                                         </h3>
                                         
                                         <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200 dark:border-slate-700/50">
                                             <div className="flex items-center gap-3">
-                                                <div className={`p-2.5 rounded-full transition-colors ${config.watermark.enabled ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+                                                <div className={'p-2.5 rounded-full transition-colors ' + (config.watermark.enabled ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-500')}>
                                                     <Icons.Type />
                                                 </div>
                                                 <div>
@@ -885,8 +1794,8 @@
                                                     <div className="text-xs text-slate-500 dark:text-slate-400">{t.wmEnabledDesc}</div>
                                                 </div>
                                             </div>
-                                            <button onClick={() => setConfig({...config, watermark: {...config.watermark, enabled: !config.watermark.enabled}})} className={`w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ${config.watermark.enabled ? 'bg-purple-500' : 'bg-slate-300 dark:bg-slate-700'}`}>
-                                                <div className={`w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ${config.watermark.enabled ? 'translate-x-5' : ''}`}></div>
+                                            <button onClick={() => setConfig({...config, watermark: {...config.watermark, enabled: !config.watermark.enabled}})} className={'w-12 h-7 rounded-full p-1 transition-colors duration-200 ease-in-out ' + (config.watermark.enabled ? 'bg-purple-500' : 'bg-slate-300 dark:bg-slate-700')}>
+                                                <div className={'w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ' + (config.watermark.enabled ? 'translate-x-5' : '')}></div>
                                             </button>
                                         </div>
 
@@ -896,19 +1805,19 @@
                                                 
                                                 <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
                                                     {t.fonts.map((f, i) => (
-                                                        <button key={i} onClick={() => setConfig({...config, watermark: {...config.watermark, font: i}})} className={`flex-shrink-0 px-3 py-2 rounded-lg border text-xs font-medium ${config.watermark.font === i ? 'bg-purple-500 border-purple-500 text-white' : 'border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'} ${['font-basic', 'font-serif', 'font-rounded', 'font-stylish', 'font-mono'][i]}`}>{f}</button>
+                                                        <button key={i} onClick={() => setConfig({...config, watermark: {...config.watermark, font: i}})} className={'flex-shrink-0 px-3 py-2 rounded-lg border text-xs font-medium ' + (config.watermark.font === i ? 'bg-purple-500 border-purple-500 text-white' : 'border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800') + ' ' + ['font-basic', 'font-serif', 'font-rounded', 'font-stylish', 'font-mono'][i]}>{f}</button>
                                                     ))}
                                                 </div>
 
                                                 <div className="flex gap-2">
                                                     {t.sizes.map((s, i) => (
-                                                        <button key={i} onClick={() => setConfig({...config, watermark: {...config.watermark, fontSizeIdx: i}})} className={`flex-1 text-xs py-2 rounded-lg border ${config.watermark.fontSizeIdx === i ? 'bg-purple-500 border-purple-500 text-white' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>{s}</button>
+                                                        <button key={i} onClick={() => setConfig({...config, watermark: {...config.watermark, fontSizeIdx: i}})} className={'flex-1 text-xs py-2 rounded-lg border ' + (config.watermark.fontSizeIdx === i ? 'bg-purple-500 border-purple-500 text-white' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800')}>{s}</button>
                                                     ))}
                                                 </div>
 
                                                 <div className="grid grid-cols-3 gap-3">
                                                     {t.positions.map((label, idx) => (
-                                                        <button key={idx} onClick={() => setConfig({...config, watermark: {...config.watermark, position: idx}})} className={`text-xs py-2.5 rounded-lg border ${config.watermark.position === idx ? 'bg-gradient-to-r from-brand-500 to-accent-500 text-white' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>{label}</button>
+                                                        <button key={idx} onClick={() => setConfig({...config, watermark: {...config.watermark, position: idx}})} className={'text-xs py-2.5 rounded-lg border ' + (config.watermark.position === idx ? 'bg-gradient-to-r from-brand-500 to-accent-500 text-white' : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800')}>{label}</button>
                                                     ))}
                                                 </div>
 
@@ -918,6 +1827,33 @@
                                                         <span className="text-xs text-brand-600 dark:text-brand-400 font-mono font-bold bg-brand-100 dark:bg-brand-900/30 px-2 py-0.5 rounded">{config.watermark.opacity}%</span>
                                                     </div>
                                                     <input type="range" min="10" max="100" value={config.watermark.opacity} onChange={e => setConfig({...config, watermark: {...config.watermark, opacity: parseInt(e.target.value)}})} className="w-full cursor-pointer" />
+                                                </div>
+
+                                                {/* BURN-IN COMPOSITE RECORDING SWITCH */}
+                                                <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-800/50 bg-purple-50/40 dark:bg-purple-900/15">
+                                                    <div className="flex items-center justify-between gap-3">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className={'p-2 rounded-full transition-colors ' + (config.watermark.burnIn && canBurnWm ? 'bg-purple-500 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-500')}>
+                                                                <Icons.Sparkles className="w-4 h-4" />
+                                                            </div>
+                                                            <div>
+                                                                <div className="text-xs font-bold text-slate-800 dark:text-slate-100">{t.wmBurnIn}</div>
+                                                                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{t.wmBurnInDesc}</div>
+                                                            </div>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setConfig({...config, watermark: {...config.watermark, burnIn: !config.watermark.burnIn}})}
+                                                            className={'w-12 h-7 flex-shrink-0 rounded-full p-1 transition-colors duration-200 ease-in-out ' + (config.watermark.burnIn ? 'bg-purple-500' : 'bg-slate-300 dark:bg-slate-700')}
+                                                        >
+                                                            <div className={'w-5 h-5 bg-white rounded-full shadow-md transform transition-transform duration-200 ' + (config.watermark.burnIn ? 'translate-x-5' : '')}></div>
+                                                        </button>
+                                                    </div>
+                                                    {config.watermark.burnIn && (
+                                                        <div className={'text-[10px] mt-2 font-bold p-2 rounded ' + (canBurnWm ? 'text-purple-700 dark:text-purple-300 bg-purple-100/70 dark:bg-purple-900/30' : 'text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-900/30')}>
+                                                            {canBurnWm ? t.wmBurnInWarn : t.wmBurnInNeedScreen}
+                                                        </div>
+                                                    )}
                                                 </div>
                                                 
                                                 <button onClick={handleDownloadPNG} className="w-full py-3 rounded-xl border border-purple-500 text-purple-600 dark:text-purple-400 font-bold hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors flex items-center justify-center gap-2">
@@ -931,13 +1867,13 @@
                                         <button 
                                             onClick={() => setShowPreCheck(true)} 
                                             disabled={!canStart}
-                                            className={`w-full font-bold py-5 rounded-2xl transition-all flex items-center justify-center gap-3 shadow-lg group ${canStart ? 'bg-gradient-to-r from-slate-900 to-slate-800 dark:from-white dark:to-slate-200 text-white dark:text-slate-900 hover:shadow-xl active:scale-[0.98]' : 'bg-slate-300 dark:bg-slate-800 text-slate-500 cursor-not-allowed'}`}
+                                            className={'w-full font-bold py-5 rounded-2xl transition-all flex items-center justify-center gap-3 shadow-lg group ' + (canStart ? 'bg-gradient-to-r from-slate-900 to-slate-800 dark:from-white dark:to-slate-200 text-white dark:text-slate-900 hover:shadow-xl active:scale-[0.98]' : 'bg-slate-300 dark:bg-slate-800 text-slate-500 cursor-not-allowed')}
                                         >
-                                            <i data-lucide="play-circle" className={`w-6 h-6 ${canStart ? 'text-brand-400 dark:text-brand-600 group-hover:scale-110 transition-transform' : 'text-slate-400'}`}></i>
+                                            <Icons.PlayCircle className={'w-6 h-6 ' + (canStart ? 'text-brand-400 dark:text-brand-600 group-hover:scale-110 transition-transform' : 'text-slate-400')} />
                                             <span className="text-lg">{t.launch}</span>
                                         </button>
                                         <p className="text-center text-xs text-slate-500 dark:text-slate-500 mt-4 font-medium">
-                                            {canStart ? t.launchDesc : "設定を1つ以上ONにしてください"}
+                                            {canStart ? t.launchDesc : t.enableOneSetting}
                                         </p>
                                     </div>
                                 </div>
@@ -951,11 +1887,12 @@
                 return (
                     <div className="h-screen w-full flex items-center justify-center relative overflow-hidden">
                         <div className="aurora-bg"></div>
+                        {toast && <Toast key={toast.id} msg={toast.msg} type={toast.type} onClose={closeToast} />}
                         <div className="text-center z-10">
-                            <div className="text-[12rem] font-black text-white drop-shadow-2xl animate-countdown">
+                            <div className="text-[12rem] font-black text-slate-900 dark:text-white drop-shadow-2xl animate-countdown">
                                 {count}
                             </div>
-                            <div className="text-xl text-slate-300 font-bold tracking-widest uppercase mt-4">
+                            <div className="text-xl text-slate-700 dark:text-slate-300 font-bold tracking-widest uppercase mt-4">
                                 {t.ready}
                             </div>
                         </div>
@@ -967,7 +1904,7 @@
                 return (
                     <div className="h-screen w-full flex items-end justify-center pb-10 relative overflow-hidden">
                         <div className="aurora-bg"></div>
-                        {toast && <Toast msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+                        {toast && <Toast key={toast.id} msg={toast.msg} type={toast.type} onClose={closeToast} />}
                         
                         <div className="absolute top-10 left-0 w-full text-center pointer-events-none z-0">
                             <p className="text-slate-500 dark:text-slate-400 text-sm bg-slate-100/50 dark:bg-slate-900/50 inline-block px-4 py-2 rounded-full backdrop-blur-sm">
@@ -975,26 +1912,57 @@
                             </p>
                         </div>
 
-                        <div className="glass px-8 py-5 rounded-full flex items-center gap-8 shadow-2xl animate-slide-up transform transition-all hover:scale-105 z-20 bg-white/80 dark:bg-black/40 backdrop-blur-xl border border-white/20">
-                            <div className="flex gap-4">
-                                <div className={`flex flex-col items-center gap-1 w-12 ${config.mic ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 dark:text-slate-600'}`}>
+                        <div className="glass max-w-[95vw] px-4 sm:px-8 py-4 sm:py-5 rounded-3xl sm:rounded-full flex flex-wrap sm:flex-nowrap items-center justify-center gap-3 sm:gap-7 shadow-2xl animate-slide-up transform transition-all hover:scale-[1.02] z-20 bg-white/80 dark:bg-black/40 backdrop-blur-xl border border-white/20">
+                            <div className="flex gap-2.5 sm:gap-4 items-center">
+                                <div className={'flex flex-col items-center gap-1 w-12 sm:w-14 ' + (config.mic ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 dark:text-slate-600')}>
                                     {config.mic ? <Icons.Mic /> : <Icons.MicOff />}
-                                    <span className="text-[10px] font-bold tracking-wider mt-1">MIC</span>
+                                    <span className="text-[10px] font-bold tracking-wider">MIC</span>
+                                    {config.mic && (
+                                        <div className="w-10 sm:w-12 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full overflow-hidden">
+                                            <div
+                                                className={'h-full rounded-full transition-all duration-100 ' + (micLevel > 75 ? 'bg-red-500' : (micLevel > 25 ? 'bg-accent-500' : 'bg-brand-500'))}
+                                                style={{ width: Math.max(6, micLevel) + '%' }}
+                                            ></div>
+                                        </div>
+                                    )}
                                 </div>
-                                <div className={`flex flex-col items-center gap-1 w-12 ${config.cam ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-600'}`}>
+                                <div className={'flex flex-col items-center gap-1 w-10 sm:w-12 ' + (config.cam ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-600')}>
                                     {config.cam ? <Icons.Video /> : <Icons.VideoOff />}
                                     <span className="text-[10px] font-bold tracking-wider mt-1">CAM</span>
                                 </div>
                             </div>
-                            <div className="relative group mx-4">
-                                <button onClick={handleStopRecording} className={`w-20 h-20 rounded-full flex items-center justify-center transition-all duration-300 shadow-xl border-4 bg-slate-900 dark:bg-slate-800 border-slate-700 hover:scale-105`}>
-                                    <div className="w-8 h-8 bg-red-500 rounded-md shadow-[0_0_20px_rgba(239,68,68,0.6)]"></div>
+
+                            <div className="flex items-center gap-3 sm:gap-4">
+                                <button
+                                    onClick={handleTogglePause}
+                                    title={isPaused ? t.resumeBtn : t.pauseBtn}
+                                    className={'w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-200 shadow-lg border-2 hover:scale-105 ' + (isPaused ? 'bg-amber-500 border-amber-300 text-white' : 'bg-slate-200 dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-800 dark:text-white')}
+                                >
+                                    {isPaused ? <Icons.Play className="w-5 h-5" /> : <Icons.Pause className="w-5 h-5" />}
                                 </button>
-                                <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span className="relative inline-flex rounded-full h-5 w-5 bg-red-500"></span></span>
+
+                                <div className="relative group">
+                                    <button
+                                        onClick={handleStopRecording}
+                                        title={t.stopBtn}
+                                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center transition-all duration-300 shadow-xl border-4 bg-slate-900 dark:bg-slate-800 border-slate-700 hover:scale-105"
+                                    >
+                                        <div className="w-6 h-6 sm:w-8 sm:h-8 bg-red-500 rounded-md shadow-[0_0_20px_rgba(239,68,68,0.6)]"></div>
+                                    </button>
+                                    {!isPaused && (
+                                        <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span className="relative inline-flex rounded-full h-5 w-5 bg-red-500"></span></span>
+                                    )}
+                                </div>
                             </div>
-                            <div className="w-px h-10 bg-slate-300 dark:bg-slate-700"></div>
-                            <div className="w-24 text-center">
-                                <span className="text-red-500 font-mono font-bold animate-pulse text-lg tracking-widest">{t.rec}</span>
+
+                            <div className="hidden sm:block w-px h-10 bg-slate-300 dark:bg-slate-700"></div>
+                            <div className="w-24 sm:w-28 text-center">
+                                <div className={'font-mono font-bold text-sm tracking-widest ' + (isPaused ? 'text-amber-500' : 'text-red-500 animate-pulse')}>
+                                    {isPaused ? t.paused : t.rec}
+                                </div>
+                                <div className="font-mono font-bold text-base text-slate-800 dark:text-white mt-0.5">
+                                    {formatDuration(elapsedSeconds)}
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1002,92 +1970,116 @@
             }
 
             if (mode === 'review') {
+                const isMixed = config.recordingMode === 'mixed';
+                const wasWmBurned = !!(config.screen && config.watermark.enabled && config.watermark.burnIn && config.watermark.text.trim());
+                const availableCount = ['screen', 'cam', 'mic'].filter(k => !!blobs[k]).length;
+
                 return (
-                    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative bg-slate-900">
-                        <div className="aurora-bg opacity-30"></div>
-                        {toast && <Toast msg={toast.msg} type={toast.type} onClose={() => setToast(null)} />}
+                    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative bg-slate-100 dark:bg-slate-900 transition-colors">
+                        <div className="aurora-bg opacity-40 dark:opacity-30"></div>
+                        {toast && <Toast key={toast.id} msg={toast.msg} type={toast.type} onClose={closeToast} />}
                         
-                        <div className="w-full max-w-6xl bg-white dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xl backdrop-blur-xl z-10">
-                            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-black/40">
-                                <h2 className="font-bold flex items-center gap-3 text-xl text-slate-800 dark:text-white">
-                                    <i data-lucide="film" className="text-brand-500"></i> {t.review}
-                                </h2>
-                                <button onClick={() => { setBlobs({screen:null, cam:null, mic:null}); setMode('settings'); }} className="text-sm text-slate-500 hover:text-red-500 transition-colors flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">
-                                    <i data-lucide="trash-2" className="w-4 h-4"></i> {t.discard}
-                                </button>
+                        <div className="w-full max-w-6xl bg-white/95 dark:bg-slate-900/80 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xl backdrop-blur-xl z-10">
+                            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap justify-between items-center gap-3 bg-slate-50 dark:bg-black/40">
+                                <div className="flex items-center gap-3">
+                                    <h2 className="font-bold flex items-center gap-3 text-xl text-slate-800 dark:text-white">
+                                        <Icons.Film className="text-brand-500" /> {t.review}
+                                    </h2>
+                                    <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                        {formatDuration(elapsedSeconds)}
+                                    </span>
+                                    {wasWmBurned && (
+                                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 flex items-center gap-1">
+                                            <Icons.Sparkles className="w-3.5 h-3.5" /> {t.wmBurnedBadge}
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {availableCount >= 2 && (
+                                        <button onClick={handleDownloadAll} className="text-sm font-bold bg-gradient-to-r from-brand-600 to-accent-600 hover:from-brand-500 hover:to-accent-500 text-white transition-all flex items-center gap-2 px-4 py-2 rounded-lg shadow">
+                                            <Icons.Package className="w-4 h-4" /> {t.saveAll} ({availableCount})
+                                        </button>
+                                    )}
+                                    <button onClick={() => { setBlobs({screen:null, cam:null, mic:null}); setMode('settings'); }} className="text-sm text-slate-500 hover:text-red-500 transition-colors flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20">
+                                        <Icons.Trash2 className="w-4 h-4" /> {t.discard}
+                                    </button>
+                                </div>
                             </div>
                             
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6 bg-black/50 overflow-y-auto max-h-[70vh]">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-6 bg-slate-100/80 dark:bg-black/50 overflow-y-auto max-h-[70vh]">
                                 {/* SCREEN OR SYSTEM AUDIO RESULT */}
                                 {config.screen ? (
                                     <div className="space-y-2">
-                                        <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Screen Recording (Main)</div>
-                                        <div className="aspect-video bg-black flex items-center justify-center relative shadow-inner rounded-lg overflow-hidden">
-                                            {blobs.screen ? <video src={URL.createObjectURL(blobs.screen)} controls className="w-full h-full"></video> : <span className="text-slate-600">No Data</span>}
+                                        <div className="text-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider">
+                                            {isMixed ? t.reviewScreenMixed : t.reviewScreenMain}
                                         </div>
-                                        <button onClick={() => handleDownload('screen')} className={`w-full py-3 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-bold flex items-center justify-center gap-2 transition-colors`}>
-                                            <i data-lucide="download"></i> {t.save}
+                                        <div className="aspect-video bg-black flex items-center justify-center relative shadow-inner rounded-lg overflow-hidden">
+                                            {previewUrls.screen ? <video src={previewUrls.screen} controls className="w-full h-full"></video> : <span className="text-slate-500">{t.reviewNoData}</span>}
+                                        </div>
+                                        <button onClick={() => handleDownload('screen')} disabled={!blobs.screen} className="w-full py-3 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white font-bold flex items-center justify-center gap-2 transition-colors">
+                                            <Icons.Download /> {(isMixed ? t.saveMixed : t.save) + ' (' + getBlobFormatLabel(blobs.screen) + ')'}
                                         </button>
                                     </div>
                                 ) : config.sysAudio ? (
                                     <div className="space-y-2">
-                                        <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">System Audio Only</div>
-                                        <div className="aspect-video bg-slate-800 flex items-center justify-center relative shadow-inner rounded-lg overflow-hidden flex-col gap-2">
-                                            <div className="text-purple-500 animate-pulse"><Icons.Volume2 /></div>
-                                            {blobs.screen ? <audio src={URL.createObjectURL(blobs.screen)} controls className="w-11/12 h-8"></audio> : <span className="text-slate-600">No Data</span>}
+                                        <div className="text-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider">
+                                            {isMixed && config.mic ? t.reviewMixedAudioOnly : t.reviewSysAudioOnly}
                                         </div>
-                                        <button onClick={() => handleDownload('screen')} className={`w-full py-3 rounded-lg bg-purple-700 hover:bg-purple-600 text-white font-bold flex items-center justify-center gap-2 transition-colors`}>
-                                            <i data-lucide="download"></i> {t.saveSysAudio}
+                                        <div className="aspect-video bg-slate-200 dark:bg-slate-800 flex items-center justify-center relative shadow-inner rounded-lg overflow-hidden flex-col gap-2">
+                                            <div className="text-purple-500 animate-pulse"><Icons.Volume2 /></div>
+                                            {previewUrls.screen ? <audio src={previewUrls.screen} controls className="w-11/12 h-8"></audio> : <span className="text-slate-500">{t.reviewNoData}</span>}
+                                        </div>
+                                        <button onClick={() => handleDownload('screen')} disabled={!blobs.screen} className="w-full py-3 rounded-lg bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white font-bold flex items-center justify-center gap-2 transition-colors">
+                                            <Icons.Download /> {(isMixed && config.mic ? t.saveMixedAudio : t.saveSysAudio) + ' (' + getBlobFormatLabel(blobs.screen) + ')'}
                                         </button>
                                     </div>
                                 ) : (
-                                    <div className="flex items-center justify-center flex-col gap-2 text-slate-500 text-sm border-2 border-dashed border-slate-700 rounded-lg p-10">
-                                        <div className="p-3 bg-slate-800 rounded-full"><Icons.Monitor /></div>
-                                        <span>Screen/System Not Recorded</span>
+                                    <div className="flex items-center justify-center flex-col gap-2 text-slate-500 text-sm border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-10">
+                                        <div className="p-3 bg-slate-200 dark:bg-slate-800 rounded-full"><Icons.Monitor /></div>
+                                        <span>{t.reviewScreenNotRecorded}</span>
                                     </div>
                                 )}
 
                                 {/* CAMERA RESULT */}
                                 {blobs.cam ? (
                                     <div className="space-y-2">
-                                        <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Camera Recording</div>
+                                        <div className="text-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider">{t.reviewCamTitle}</div>
                                         <div className="aspect-video bg-black flex items-center justify-center relative shadow-inner rounded-lg overflow-hidden">
-                                            <video src={URL.createObjectURL(blobs.cam)} controls className="w-full h-full"></video>
+                                            <video src={previewUrls.cam} controls className="w-full h-full"></video>
                                         </div>
-                                        <button onClick={() => handleDownload('cam')} className={`w-full py-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold flex items-center justify-center gap-2 transition-colors`}>
-                                            <i data-lucide="download"></i> {t.saveCam}
+                                        <button onClick={() => handleDownload('cam')} className="w-full py-3 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold flex items-center justify-center gap-2 transition-colors">
+                                            <Icons.Download /> {t.saveCam + ' (' + getBlobFormatLabel(blobs.cam) + ')'}
                                         </button>
                                     </div>
                                 ) : (
-                                    <div className="flex items-center justify-center flex-col gap-2 text-slate-500 text-sm border-2 border-dashed border-slate-700 rounded-lg p-10">
-                                        <div className="p-3 bg-slate-800 rounded-full"><Icons.VideoOff /></div>
-                                        <span>Camera Not Recorded</span>
+                                    <div className="flex items-center justify-center flex-col gap-2 text-slate-500 text-sm border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-10">
+                                        <div className="p-3 bg-slate-200 dark:bg-slate-800 rounded-full"><Icons.VideoOff /></div>
+                                        <span>{t.reviewCamNotRecorded}</span>
                                     </div>
                                 )}
 
                                 {/* MIC RESULT */}
                                 {blobs.mic ? (
                                     <div className="space-y-2">
-                                        <div className="text-xs text-slate-400 font-bold uppercase tracking-wider">Mic Audio Only</div>
-                                        <div className="aspect-video bg-slate-800 flex items-center justify-center relative shadow-inner rounded-lg overflow-hidden flex-col gap-2">
+                                        <div className="text-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider">{t.reviewMicTitle}</div>
+                                        <div className="aspect-video bg-slate-200 dark:bg-slate-800 flex items-center justify-center relative shadow-inner rounded-lg overflow-hidden flex-col gap-2">
                                             <div className="text-brand-500 animate-pulse"><Icons.Music /></div>
-                                            <audio src={URL.createObjectURL(blobs.mic)} controls className="w-11/12 h-8"></audio>
+                                            <audio src={previewUrls.mic} controls className="w-11/12 h-8"></audio>
                                         </div>
-                                        <button onClick={() => handleDownload('mic')} className={`w-full py-3 rounded-lg bg-green-700 hover:bg-green-600 text-white font-bold flex items-center justify-center gap-2 transition-colors`}>
-                                            <i data-lucide="download"></i> {t.saveMic}
+                                        <button onClick={() => handleDownload('mic')} className="w-full py-3 rounded-lg bg-green-700 hover:bg-green-600 text-white font-bold flex items-center justify-center gap-2 transition-colors">
+                                            <Icons.Download /> {t.saveMic + ' (' + getBlobFormatLabel(blobs.mic) + ')'}
                                         </button>
                                     </div>
                                 ) : (
-                                    <div className="flex items-center justify-center flex-col gap-2 text-slate-500 text-sm border-2 border-dashed border-slate-700 rounded-lg p-10">
-                                        <div className="p-3 bg-slate-800 rounded-full"><Icons.MicOff /></div>
-                                        <span>Mic Audio Not Separated</span>
-                                        {config.cam && <span className="text-[10px] text-green-500">(Included in Cam File)</span>}
+                                    <div className="flex items-center justify-center flex-col gap-2 text-slate-500 text-sm border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-10">
+                                        <div className="p-3 bg-slate-200 dark:bg-slate-800 rounded-full"><Icons.MicOff /></div>
+                                        <span>{isMixed && config.mic && (config.screen || config.sysAudio || config.cam) ? t.micMergedNotice : t.reviewMicNotRecorded}</span>
                                     </div>
                                 )}
                             </div>
                             
                             <div className="p-6 flex justify-end gap-4 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
-                                <button onClick={() => setMode('settings')} className="px-6 py-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-700 dark:text-slate-300 font-medium">
+                                <button onClick={() => { setBlobs({screen:null, cam:null, mic:null}); setMode('settings'); }} className="px-6 py-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors text-slate-700 dark:text-slate-300 font-medium">
                                     {t.back}
                                 </button>
                             </div>
