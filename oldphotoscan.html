@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RetroScan Omni</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -17,6 +17,8 @@
             background-color: #1a1a1a; 
             color: #f3f4f6; 
             overscroll-behavior-y: none; 
+            height: 100vh;
+            height: 100dvh;
         }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -39,7 +41,8 @@
         #crop-container { 
             position: relative; 
             width: 100%; 
-            height: calc(100vh - 200px); 
+            flex: 1 1 0%;
+            min-height: 0;
             background: #000; 
             touch-action: none; 
             overflow: hidden; 
@@ -93,11 +96,86 @@
             background: rgba(59, 130, 246, 0.8); 
         }
 
+        /* Deglare Ruler (テカリ軽減ルーラー) */
+        .ruler-track-bg {
+            position: relative;
+            height: 30px;
+            display: flex;
+            align-items: center;
+        }
+        .ruler-ticks {
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            top: 50%;
+            height: 14px;
+            transform: translateY(-50%);
+            pointer-events: none;
+            border-radius: 4px;
+            background-image:
+                linear-gradient(to right, rgba(251, 191, 36, 0.55) 1.5px, transparent 1.5px),
+                linear-gradient(to right, rgba(156, 163, 175, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, transparent 46%, rgba(75, 85, 99, 0.9) 46%, rgba(75, 85, 99, 0.9) 54%, transparent 54%);
+            background-size: 20% 100%, 5% 65%, 100% 100%;
+            background-position: 0 center, 0 center, 0 center;
+            background-repeat: repeat-x, repeat-x, no-repeat;
+        }
+        .ruler-ticks-white {
+            background-image:
+                linear-gradient(to right, rgba(125, 211, 252, 0.65) 1.5px, transparent 1.5px),
+                linear-gradient(to right, rgba(156, 163, 175, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, transparent 46%, rgba(75, 85, 99, 0.9) 46%, rgba(75, 85, 99, 0.9) 54%, transparent 54%);
+        }
+        .ruler-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 30px;
+            background: transparent;
+            cursor: pointer;
+            margin: 0;
+        }
+        .ruler-slider::-webkit-slider-runnable-track {
+            height: 6px;
+            background: transparent;
+        }
+        .ruler-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #f59e0b;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+            margin-top: -9px;
+        }
+        .ruler-slider::-moz-range-track {
+            height: 6px;
+            background: transparent;
+        }
+        .ruler-slider::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #f59e0b;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+        }
+        .ruler-slider-white::-webkit-slider-thumb {
+            background: #38bdf8;
+        }
+        .ruler-slider-white::-moz-range-thumb {
+            background: #38bdf8;
+        }
+
         /* Hidden file input */
         #file-input { display: none; }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col overflow-hidden">
+<body class="w-screen flex flex-col overflow-hidden">
 
     <!-- Screen 1: Home -->
     <div id="screen-home" class="flex-1 flex flex-col items-center justify-center p-6 space-y-8 absolute inset-0 z-10 bg-gray-900">
@@ -126,35 +204,49 @@
     <!-- Screen 2: Edit/Crop -->
     <div id="screen-edit" class="flex-1 flex flex-col absolute inset-0 z-20 bg-gray-900 hidden">
         <!-- Header -->
-        <div class="h-14 bg-gray-900 flex justify-between items-center px-4 border-b border-gray-800">
-            <button id="btn-edit-cancel" class="text-gray-400 hover:text-white px-2 py-1"><i class="fas fa-times text-xl"></i></button>
+        <div class="h-14 bg-gray-900 flex justify-between items-center px-3 border-b border-gray-800">
+            <button id="btn-edit-cancel" class="text-gray-400 hover:text-white min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg active:bg-gray-800"><i class="fas fa-times text-xl"></i></button>
             <div class="text-sm font-medium" id="edit-counter">1 / 1</div>
-            <button id="btn-edit-done" class="text-blue-400 font-bold px-2 py-1 hover:text-blue-300">確定 <i class="fas fa-check ml-1"></i></button>
+            <button id="btn-edit-done" class="text-blue-400 font-bold min-w-[44px] min-h-[44px] px-3 flex items-center justify-center rounded-lg hover:text-blue-300 active:bg-gray-800">確定 <i class="fas fa-check ml-1"></i></button>
         </div>
 
         <!-- Working Area -->
-        <div id="crop-container" class="flex-1">
+        <div id="crop-container" class="flex-1 min-h-0">
             <canvas id="image-canvas"></canvas>
             <canvas id="ui-canvas"></canvas>
             <div id="magnifier">
                 <canvas id="magnifier-canvas"></canvas>
                 <div id="magnifier-crosshair"></div>
             </div>
+            <!-- 拡大確認コントロール（1.0x〜4.0x） -->
+            <div id="zoom-controls" class="absolute bottom-3 right-3 z-30 flex items-center gap-2 select-none">
+                <button id="btn-zoom-reset" type="button" class="hidden min-h-[40px] px-3 rounded-full bg-gray-900/85 hover:bg-gray-800 text-amber-300 border border-amber-400/50 text-xs font-mono font-bold shadow-lg backdrop-blur-sm flex items-center gap-1.5 active:scale-95 transition" aria-label="表示倍率をリセット">
+                    <span id="zoom-badge-text">1.0x</span>
+                    <i class="fas fa-times text-[11px]"></i>
+                </button>
+                <button id="btn-zoom-in" type="button" class="w-11 h-11 rounded-full bg-gray-900/85 hover:bg-gray-800 text-gray-100 border border-gray-600/80 shadow-lg backdrop-blur-sm flex items-center justify-center active:scale-95 transition" aria-label="画像を拡大" title="拡大（ピンチ・ダブルタップ対応）">
+                    <i class="fas fa-search-plus text-base"></i>
+                </button>
+            </div>
         </div>
 
         <!-- Tools Area -->
         <div class="h-auto pb-6 pt-4 bg-gray-900 border-t border-gray-800 px-4 space-y-4 relative z-40">
             <div class="flex justify-around">
-                <button class="tool-btn flex flex-col items-center space-y-1 text-blue-400" data-tool="crop">
+                <button class="tool-btn flex flex-col items-center space-y-1 text-blue-400 min-w-[56px]" data-tool="crop">
                     <i class="fas fa-crop-alt text-xl"></i>
                     <span class="text-[10px]">切り抜き</span>
                 </button>
-                <button class="tool-btn flex flex-col items-center space-y-1 text-gray-400" data-tool="filter">
+                <button class="tool-btn flex flex-col items-center space-y-1 text-gray-400 min-w-[56px]" data-tool="filter">
                     <i class="fas fa-magic text-xl"></i>
                     <span class="text-[10px]">エフェクト</span>
                 </button>
-                <button id="btn-rotate" class="flex flex-col items-center space-y-1 text-gray-400 active:text-white">
-                    <i class="fas fa-undo text-xl"></i>
+                <button id="btn-deglare" class="tool-btn flex flex-col items-center space-y-1 text-gray-400 transition-colors active:scale-95 min-w-[56px]" data-tool="deglare" aria-pressed="false">
+                    <i class="fas fa-sun text-xl"></i>
+                    <span class="text-[10px]" id="deglare-label">テカリ軽減</span>
+                </button>
+                <button id="btn-rotate" class="flex flex-col items-center space-y-1 text-gray-400 active:text-white min-w-[56px]">
+                    <i class="fas fa-redo text-xl"></i>
                     <span class="text-[10px]">回転</span>
                 </button>
             </div>
@@ -167,6 +259,52 @@
                 <button class="effect-btn px-3 py-1 rounded-full text-xs sm:text-sm bg-gray-800 text-gray-300 border border-gray-700" data-effect="sepia">セピア</button>
                 <button class="effect-btn px-3 py-1 rounded-full text-xs sm:text-sm bg-gray-800 text-gray-300 border border-gray-700" data-effect="grayscale">白黒</button>
             </div>
+
+            <!-- Deglare Ruler Options -->
+            <div id="deglare-options" class="hidden pt-2 border-t border-gray-800 space-y-2.5 max-w-md mx-auto w-full">
+                <!-- ルーラー1: 軽減の強さ -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs px-1">
+                        <span class="text-gray-300 font-medium"><i class="fas fa-sun text-amber-400 mr-1"></i>軽減の強さ</span>
+                        <span id="deglare-value" class="font-mono font-bold text-amber-400 bg-gray-800 px-2 py-0.5 rounded-md border border-gray-700">OFF (0%)</span>
+                    </div>
+                    <div class="ruler-track-bg">
+                        <div class="ruler-ticks"></div>
+                        <input type="range" id="deglare-slider" class="ruler-slider" min="0" max="100" step="1" value="0" aria-label="テカリ軽減の強さ">
+                    </div>
+                    <div class="flex justify-between text-[10px] text-gray-500 font-mono px-2 -mt-1 select-none">
+                        <span>0%</span>
+                        <span>25%</span>
+                        <span>50%</span>
+                        <span>75%</span>
+                        <span>100%</span>
+                    </div>
+                </div>
+
+                <!-- ルーラー2: 反応する白レベル -->
+                <div id="deglare-white-group" class="space-y-1 pt-1 border-t border-gray-800/80 transition-opacity">
+                    <div class="flex items-center justify-between text-xs px-1">
+                        <span class="text-gray-300 font-medium"><i class="fas fa-adjust text-sky-400 mr-1"></i>反応する白レベル</span>
+                        <span id="deglare-white-value" class="font-mono font-bold text-sky-300 bg-gray-800 px-2 py-0.5 rounded-md border border-gray-700">標準 (50%)</span>
+                    </div>
+                    <div class="ruler-track-bg">
+                        <div class="ruler-ticks ruler-ticks-white"></div>
+                        <input type="range" id="deglare-white-slider" class="ruler-slider ruler-slider-white" min="0" max="100" step="1" value="50" aria-label="反応する白レベル">
+                    </div>
+                    <div class="flex justify-between text-[10px] text-gray-500 px-2 -mt-1 select-none">
+                        <span>広め</span>
+                        <span>標準</span>
+                        <span>白飛び限定</span>
+                    </div>
+                </div>
+
+                <div class="flex justify-center gap-2 pt-0.5">
+                    <button class="deglare-preset-btn px-3 py-1 rounded-full text-xs bg-amber-500 text-gray-950 font-bold border border-amber-400" data-level="0">OFF</button>
+                    <button class="deglare-preset-btn px-3 py-1 rounded-full text-xs bg-gray-800 text-gray-300 border border-gray-700" data-level="35">弱 (35%)</button>
+                    <button class="deglare-preset-btn px-3 py-1 rounded-full text-xs bg-gray-800 text-gray-300 border border-gray-700" data-level="60">標準 (60%)</button>
+                    <button class="deglare-preset-btn px-3 py-1 rounded-full text-xs bg-gray-800 text-gray-300 border border-gray-700" data-level="90">強 (90%)</button>
+                </div>
+            </div>
             
             <div class="text-center text-xs text-gray-500 pt-1" id="tool-hint">四隅の青い丸をドラッグして、写真の枠に合わせてください</div>
         </div>
@@ -174,13 +312,13 @@
 
     <!-- Screen 3: Gallery -->
     <div id="screen-gallery" class="flex-1 flex flex-col absolute inset-0 z-30 bg-gray-900 hidden">
-        <div class="h-14 bg-gray-900 flex justify-between items-center px-4 border-b border-gray-800 shadow-md">
-            <button id="btn-gallery-back" class="text-gray-400 hover:text-white px-2 py-1"><i class="fas fa-chevron-left text-xl"></i></button>
+        <div class="h-14 shrink-0 bg-gray-900 flex justify-between items-center px-3 border-b border-gray-800 shadow-md">
+            <button id="btn-gallery-back" class="text-gray-400 hover:text-white min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg active:bg-gray-800"><i class="fas fa-chevron-left text-xl"></i></button>
             <div class="text-sm font-bold">スキャン結果 (<span id="gallery-count">0</span>)</div>
-            <div class="w-8"></div>
+            <div class="w-11"></div>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-4 hide-scrollbar pb-[280px]">
+        <div class="flex-1 min-h-0 overflow-y-auto p-4 hide-scrollbar pb-6">
             <div class="text-xs text-gray-400 mb-3 text-center"><i class="fas fa-info-circle mr-1"></i>画像をタップすると再編集できます</div>
             <div id="gallery-grid" class="grid grid-cols-2 gap-4">
                 <!-- Gallery items will be injected here -->
@@ -188,7 +326,7 @@
         </div>
 
         <!-- Export Toolbar -->
-        <div class="absolute bottom-0 left-0 w-full bg-gray-800 border-t border-gray-700 p-4 pb-8 rounded-t-2xl shadow-[0_-10px_20px_rgba(0,0,0,0.3)]">
+        <div class="shrink-0 w-full bg-gray-800 border-t border-gray-700 p-4 pb-6 rounded-t-2xl shadow-[0_-10px_20px_rgba(0,0,0,0.3)] z-10">
             
             <!-- 追加スキャン機能 -->
             <div class="flex space-x-3 mb-4">
@@ -262,11 +400,12 @@
         }
         function releaseWakeLock() { 
             if (wakeLock !== null) {
-                wakeLock.release().then(() => { wakeLock = null; }); 
+                wakeLock.release().then(() => { wakeLock = null; }).catch(() => { wakeLock = null; }); 
             }
         }
 
         // --- UI Manager ---
+        let toastTimer = null;
         const UI = {
             showLoading: (msg = '処理中...') => { 
                 document.getElementById('loading-text').innerText = msg; 
@@ -279,12 +418,14 @@
             },
             showToast: (msg, dur = 3000) => { 
                 const t = document.getElementById('toast'); 
+                if (toastTimer !== null) clearTimeout(toastTimer);
                 t.innerText = msg; 
                 t.style.opacity = '1'; 
                 t.style.transform = 'translate(-50%, 0)'; 
-                setTimeout(() => { 
+                toastTimer = setTimeout(() => { 
                     t.style.opacity = '0'; 
                     t.style.transform = 'translate(-50%, -20px)'; 
+                    toastTimer = null;
                 }, dur); 
             },
             confirm: (title, desc, okText = 'OK', okColor = 'bg-red-600') => {
@@ -297,7 +438,7 @@
                     document.getElementById('modal-title').innerText = title; 
                     document.getElementById('modal-desc').innerText = desc; 
                     btnOk.innerText = okText; 
-                    btnOk.className = `px-4 py-2 rounded-lg text-white font-medium ${okColor}`;
+                    btnOk.className = 'px-4 py-2 rounded-lg text-white font-medium ' + okColor;
                     
                     modal.style.display = 'flex'; 
                     setTimeout(() => content.classList.replace('scale-95', 'scale-100'), 10);
@@ -329,14 +470,22 @@
             rawImages: [], 
             processedItems: [], 
             currentEditIndex: 0, 
+            currentRawBlob: null,
             isReEditing: false, 
             reEditItemIndex: -1,
+            isProcessing: false,
             currentImage: null, 
             previewScale: 1, 
+            zoom: 1,
+            panX: 0,
+            panY: 0,
             corners: [], 
             activeCorner: -1, 
             rotation: 0, 
             effect: 'none', 
+            deglare: false,
+            deglareLevel: 0,
+            deglareWhiteLevel: 50,
             exportMaxSize: 3000, 
             exportQuality: 1.0, 
             currentTool: 'crop',
@@ -344,10 +493,18 @@
                 State.corners = []; 
                 State.activeCorner = -1; 
                 State.rotation = 0; 
+                State.zoom = 1;
+                State.panX = 0;
+                State.panY = 0;
                 State.effect = 'none'; 
+                State.deglare = false;
+                State.deglareLevel = 0;
+                State.deglareWhiteLevel = 50;
                 State.currentTool = 'crop'; 
                 applyToolUI('crop'); 
                 applyEffectUI('none'); 
+                applyDeglareUI(0, 50);
+                updateZoomUI();
             }
         };
 
@@ -355,6 +512,13 @@
         const container = document.getElementById('crop-container');
         const imgCanvas = document.getElementById('image-canvas');
         const imgCtx = imgCanvas.getContext('2d', { willReadFrequently: true });
+
+        // プレビュー用の元画像バッファ＆ピクセルキャッシュ（ルーラー操作時の高速描画用）
+        const previewSrcCanvas = document.createElement('canvas');
+        const previewSrcCtx = previewSrcCanvas.getContext('2d', { willReadFrequently: true });
+        let previewSrcPixels = null;
+        let previewWorkImgData = null;
+        let previewRenderRaf = null;
         
         const uiCanvas = document.getElementById('ui-canvas');
         const uiCtx = uiCanvas.getContext('2d');
@@ -363,9 +527,187 @@
         const magCanvas = document.getElementById('magnifier-canvas');
         const magCtx = magCanvas.getContext('2d');
 
+        // --- Core Image Processing Utilities ---
+
+        /**
+         * 単位正方形 (0,0)-(1,0)-(1,1)-(0,1) から4隅への3x3射影変換（ホモグラフィ）係数を算出
+         * 4点がねじれ・退化している場合は null を返し、呼び出し側で双線形補間にフォールバックする
+         */
+        function computeHomographyFromUnitSquare(p0, p1, p2, p3) {
+            const dx1 = p1.x - p2.x, dx2 = p3.x - p2.x;
+            const dy1 = p1.y - p2.y, dy2 = p3.y - p2.y;
+            const sx = p0.x - p1.x + p2.x - p3.x;
+            const sy = p0.y - p1.y + p2.y - p3.y;
+            const det = dx1 * dy2 - dx2 * dy1;
+            if (Math.abs(det) < 1e-5) return null;
+
+            const g = (sx * dy2 - sy * dx2) / det;
+            const h = (dx1 * sy - dy1 * sx) / det;
+
+            // 四隅での分母が0以下になるねじれ・凹四角形を安全に弾く
+            if (1 + g <= 1e-4 || 1 + h <= 1e-4 || 1 + g + h <= 1e-4) return null;
+
+            return {
+                a: p1.x - p0.x + g * p1.x,
+                b: p3.x - p0.x + h * p3.x,
+                c: p0.x,
+                d: p1.y - p0.y + g * p1.y,
+                e: p3.y - p0.y + h * p3.y,
+                f: p0.y,
+                g: g,
+                h: h
+            };
+        }
+
+        /**
+         * 1ピクセルに対して「テカリ軽減（照明反射・白浮き抑制）」を
+         * 強度(level: 0〜100) と 反応する白レベル(whiteLevel: 0〜100) 付きで適用
+         * whiteLevel を上げるほど真っ白なテカリ部分だけに限定反応し、通常の明るい部分の暗化を防ぐ
+         */
+        function applyDeglarePixel(r, g, b, level, whiteLevel = 50) {
+            if (level <= 0) return [r, g, b];
+
+            const t = Math.max(0, Math.min(100, level)) / 60;
+            const wNorm = Math.max(0, Math.min(100, whiteLevel)) / 100;
+            const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+
+            // 反応する白レベルに応じて、輝度の反応開始点と彩度の絞り込みを動的調整
+            const lumStart = 115 + wNorm * 103;
+            const lumSpan = Math.max(24, 105 - wNorm * 73);
+            let lumFactor = (lum - lumStart) / lumSpan;
+            if (lumFactor < 0) lumFactor = 0;
+            else if (lumFactor > 1) lumFactor = 1;
+            lumFactor = lumFactor * lumFactor * (3 - 2 * lumFactor);
+
+            const satLimit = 0.55 - wNorm * 0.27;
+            const satSpan = Math.max(0.18, 0.42 - wNorm * 0.20);
+            let satFactor = (satLimit - sat) / satSpan;
+            if (satFactor < 0) satFactor = 0;
+            else if (satFactor > 1) satFactor = 1;
+            satFactor = satFactor * satFactor * (3 - 2 * satFactor);
+
+            // 完全白飛び付近では不自然な灰色化を防ぎつつ、白飛び限定時は抑え込みを維持
+            let clipGuard = 1.0;
+            if (minC > 235) {
+                const minGuard = 0.45 + wNorm * 0.20;
+                clipGuard = Math.max(minGuard, 1.0 - (minC - 235) / 36);
+            }
+
+            const glareMask = lumFactor * satFactor * clipGuard;
+            if (glareMask > 0.001) {
+                const veilStrength = Math.min(0.82, (0.46 + wNorm * 0.10) * t);
+                const veilBase = 90 + wNorm * 52;
+                const veil = Math.max(0, minC - veilBase) * veilStrength * glareMask;
+                r -= veil;
+                g -= veil;
+                b -= veil;
+
+                // 白浮きで薄れた色差をわずかに補完
+                const newLum = 0.299 * r + 0.587 * g + 0.114 * b;
+                const chromaBoost = 1.0 + Math.min(0.60, 0.35 * t) * glareMask;
+                r = newLum + (r - newLum) * chromaBoost;
+                g = newLum + (g - newLum) * chromaBoost;
+                b = newLum + (b - newLum) * chromaBoost;
+            }
+
+            // 高輝度ソフトニー圧縮をテカリ判定マスクと白レベルへ連動（全体の暗化を防止）
+            const globalKneeMix = Math.max(0, 1.0 - wNorm * 1.4);
+            const kneeWeight = Math.min(1.0, glareMask + globalKneeMix * (1.0 - glareMask) * 0.5);
+            if (kneeWeight > 0.001) {
+                const knee = 255 - Math.min(80, 50 * t) * (1.0 - wNorm * 0.55);
+                const slope = 1.0 - Math.min(0.60, 0.38 * t);
+                if (r > knee) r = r + ((knee + (r - knee) * slope) - r) * kneeWeight;
+                if (g > knee) g = g + ((knee + (g - knee) * slope) - g) * kneeWeight;
+                if (b > knee) b = b + ((knee + (b - knee) * slope) - b) * kneeWeight;
+            }
+
+            return [
+                r < 0 ? 0 : (r > 255 ? 255 : r),
+                g < 0 ? 0 : (g > 255 ? 255 : g),
+                b < 0 ? 0 : (b > 255 ? 255 : b)
+            ];
+        }
+
+        /**
+         * 退色復元用のパーセンタイル範囲（上下1.5%除外）をヒストグラムから計算
+         * roi（切り抜き枠の外接矩形）が指定された場合は枠内のみを優先集計し、背景色の影響を抑える
+         */
+        function computeReviveBounds(data, imgW = 0, imgH = 0, roi = null) {
+            const histR = new Uint32Array(256);
+            const histG = new Uint32Array(256);
+            const histB = new Uint32Array(256);
+            let total = 0;
+
+            if (roi && imgW > 0 && imgH > 0) {
+                const x0 = Math.max(0, Math.floor(roi.minX));
+                const x1 = Math.min(imgW - 1, Math.ceil(roi.maxX));
+                const y0 = Math.max(0, Math.floor(roi.minY));
+                const y1 = Math.min(imgH - 1, Math.ceil(roi.maxY));
+                const roiArea = (x1 - x0 + 1) * (y1 - y0 + 1);
+                const pxStep = roiArea > 120000 ? 2 : 1;
+
+                for (let y = y0; y <= y1; y += pxStep) {
+                    const rowOffset = y * imgW;
+                    for (let x = x0; x <= x1; x += pxStep) {
+                        const i = (rowOffset + x) * 4;
+                        if (data[i + 3] === 0) continue;
+                        histR[data[i]]++;
+                        histG[data[i + 1]]++;
+                        histB[data[i + 2]]++;
+                        total++;
+                    }
+                }
+            }
+
+            if (total === 0) {
+                const step = data.length > 400000 ? 16 : 4;
+                for (let i = 0; i < data.length; i += step) {
+                    if (data[i + 3] === 0) continue;
+                    histR[data[i]]++;
+                    histG[data[i + 1]]++;
+                    histB[data[i + 2]]++;
+                    total++;
+                }
+            }
+
+            if (total === 0) {
+                return { minR: 0, rR: 255, minG: 0, rG: 255, minB: 0, rB: 255 };
+            }
+
+            const lowTarget = Math.floor(total * 0.015);
+            const highTarget = Math.ceil(total * 0.985);
+
+            function findBounds(hist) {
+                let acc = 0, minVal = 0, maxVal = 255;
+                for (let v = 0; v < 256; v++) {
+                    acc += hist[v];
+                    if (acc >= lowTarget) { minVal = v; break; }
+                }
+                acc = 0;
+                for (let v = 0; v < 256; v++) {
+                    acc += hist[v];
+                    if (acc >= highTarget) { maxVal = v; break; }
+                }
+                if (maxVal - minVal < 16) return { min: 0, range: 255 };
+                return { min: minVal, range: maxVal - minVal };
+            }
+
+            const bR = findBounds(histR);
+            const bG = findBounds(histG);
+            const bB = findBounds(histB);
+            return {
+                minR: bR.min, rR: bR.range,
+                minG: bG.min, rG: bG.range,
+                minB: bB.min, rB: bB.range
+            };
+        }
+
         // --- Core Engine: Asynchronous Perspective Mapping & Effects ---
         // 処理の重いピクセル演算をチャンクに分割し、UIフリーズを回避します
-        async function processPerspectiveAndEffect(sourceImg, srcCorners, destWidth, destHeight, effectType) {
+        async function processPerspectiveAndEffect(sourceImg, srcCorners, destWidth, destHeight, effectType, deglareLevel = 0, deglareWhiteLevel = 50) {
             return new Promise((resolve) => {
                 const srcCanvas = document.createElement('canvas'); 
                 srcCanvas.width = sourceImg.width; 
@@ -377,9 +719,11 @@
                 const srcData = srcDataObj.data;
                 const sw = srcCanvas.width; 
                 const sh = srcCanvas.height;
+                srcCanvas.width = 0;
+                srcCanvas.height = 0;
 
-                const destW = Math.round(destWidth);
-                const destH = Math.round(destHeight);
+                const destW = Math.max(1, Math.min(4096, Math.round(destWidth)));
+                const destH = Math.max(1, Math.min(4096, Math.round(destHeight)));
                 const destCanvas = document.createElement('canvas');
                 destCanvas.width = destW; 
                 destCanvas.height = destH;
@@ -389,8 +733,13 @@
                 const destData = destDataObj.data;
 
                 const p0 = srcCorners[0], p1 = srcCorners[1], p2 = srcCorners[2], p3 = srcCorners[3];
+                const H = computeHomographyFromUnitSquare(p0, p1, p2, p3);
+                const maxSrcX = sw - 1;
+                const maxSrcY = sh - 1;
+                const numericDeglare = typeof deglareLevel === 'number' ? deglareLevel : (deglareLevel ? 60 : 0);
+                const numericWhiteLevel = typeof deglareWhiteLevel === 'number' ? deglareWhiteLevel : 50;
 
-                // 1. Perspective Mapping (Asynchronous Chunking)
+                // 1. Perspective Mapping (Homography + Bilinear Sampling, Asynchronous Chunking)
                 let currentY = 0;
                 const mappingChunkSize = 100; // 一度に処理する行数
 
@@ -407,20 +756,44 @@
                         
                         for (let x = 0; x < destW; x++) {
                             const u = x / (destW - 1 || 1); 
-                            const invU = 1 - u;
-                            const sx = invU * (p0x_v + p3x_v) + u * (p1x_v + p2x_v);
-                            const sy = invU * (p0y_v + p3y_v) + u * (p1y_v + p2y_v);
+                            let sx, sy;
+
+                            if (H !== null) {
+                                const denom = H.g * u + H.h * v + 1;
+                                sx = (H.a * u + H.b * v + H.c) / denom;
+                                sy = (H.d * u + H.e * v + H.f) / denom;
+                            } else {
+                                const invU = 1 - u;
+                                sx = invU * (p0x_v + p3x_v) + u * (p1x_v + p2x_v);
+                                sy = invU * (p0y_v + p3y_v) + u * (p1y_v + p2y_v);
+                            }
                             
-                            const srcX = Math.round(sx); 
-                            const srcY = Math.round(sy); 
                             const dstIdx = (y * destW + x) * 4;
-                            
-                            if (srcX >= 0 && srcX < sw && srcY >= 0 && srcY < sh) {
-                                const srcIdx = (srcY * sw + srcX) * 4;
-                                destData[dstIdx] = srcData[srcIdx]; 
-                                destData[dstIdx + 1] = srcData[srcIdx + 1]; 
-                                destData[dstIdx + 2] = srcData[srcIdx + 2]; 
-                                destData[dstIdx + 3] = srcData[srcIdx + 3];
+                            if (sx >= 0 && sx <= maxSrcX && sy >= 0 && sy <= maxSrcY) {
+                                // バイリニア補間サンプリング（斜め補正時のジャギー軽減）
+                                const x0 = Math.floor(sx);
+                                const y0 = Math.floor(sy);
+                                const x1 = x0 < maxSrcX ? x0 + 1 : x0;
+                                const y1 = y0 < maxSrcY ? y0 + 1 : y0;
+                                const fx = sx - x0;
+                                const fy = sy - y0;
+                                const invFx = 1 - fx;
+                                const invFy = 1 - fy;
+
+                                const w00 = invFx * invFy;
+                                const w10 = fx * invFy;
+                                const w01 = invFx * fy;
+                                const w11 = fx * fy;
+
+                                const i00 = (y0 * sw + x0) * 4;
+                                const i10 = (y0 * sw + x1) * 4;
+                                const i01 = (y1 * sw + x0) * 4;
+                                const i11 = (y1 * sw + x1) * 4;
+
+                                destData[dstIdx]     = srcData[i00]     * w00 + srcData[i10]     * w10 + srcData[i01]     * w01 + srcData[i11]     * w11;
+                                destData[dstIdx + 1] = srcData[i00 + 1] * w00 + srcData[i10 + 1] * w10 + srcData[i01 + 1] * w01 + srcData[i11 + 1] * w11;
+                                destData[dstIdx + 2] = srcData[i00 + 2] * w00 + srcData[i10 + 2] * w10 + srcData[i01 + 2] * w01 + srcData[i11 + 2] * w11;
+                                destData[dstIdx + 3] = 255;
                             } else {
                                 destData[dstIdx + 3] = 0;
                             }
@@ -431,30 +804,47 @@
                     if (currentY < destH) {
                         requestAnimationFrame(processMappingChunk);
                     } else {
-                        startEffectProcessing(); // 次のフェーズへ
+                        startDeglareProcessing(); // 次のフェーズ（テカリ軽減）へ
                     }
                 }
 
-                // 2. Effect Application (Asynchronous Chunking)
+                // 2. Deglare Processing (Asynchronous Chunking)
+                function startDeglareProcessing() {
+                    if (numericDeglare <= 0) {
+                        startEffectProcessing();
+                        return;
+                    }
+
+                    let currentIndex = 0;
+                    const deglareChunkSize = 4 * destW * 100;
+
+                    function processDeglareChunk() {
+                        const endIndex = Math.min(currentIndex + deglareChunkSize, destData.length);
+                        for (let i = currentIndex; i < endIndex; i += 4) {
+                            if (destData[i + 3] === 0) continue;
+                            const out = applyDeglarePixel(destData[i], destData[i + 1], destData[i + 2], numericDeglare, numericWhiteLevel);
+                            destData[i] = out[0];
+                            destData[i + 1] = out[1];
+                            destData[i + 2] = out[2];
+                        }
+                        currentIndex = endIndex;
+                        if (currentIndex < destData.length) {
+                            requestAnimationFrame(processDeglareChunk);
+                        } else {
+                            startEffectProcessing();
+                        }
+                    }
+                    processDeglareChunk();
+                }
+
+                // 3. Effect Application (Asynchronous Chunking)
                 function startEffectProcessing() {
                     if (effectType === 'none') {
                         finishProcessing();
                         return;
                     }
 
-                    let minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
-                    
-                    // 退色復元用の事前スキャン (間引きで行うためここは同期で問題なし)
-                    if (effectType.startsWith('color-revive')) {
-                        for (let i = 0; i < destData.length; i += 40) {
-                            if (destData[i+3] === 0) continue;
-                            if(destData[i]<minR) minR=destData[i]; if(destData[i]>maxR) maxR=destData[i]; 
-                            if(destData[i+1]<minG) minG=destData[i+1]; if(destData[i+1]>maxG) maxG=destData[i+1]; 
-                            if(destData[i+2]<minB) minB=destData[i+2]; if(destData[i+2]>maxB) maxB=destData[i+2];
-                        }
-                    }
-
-                    const rR = maxR - minR || 1, rG = maxG - minG || 1, rB = maxB - minB || 1;
+                    const bounds = effectType.startsWith('color-revive') ? computeReviveBounds(destData) : null;
                     const strength = effectType === 'color-revive' ? 1.0 : 0.5;
 
                     let currentIndex = 0;
@@ -464,23 +854,23 @@
                         const endIndex = Math.min(currentIndex + effectChunkSize, destData.length);
                         
                         for (let i = currentIndex; i < endIndex; i += 4) {
-                            if (destData[i+3] === 0) continue;
+                            if (destData[i + 3] === 0) continue;
                             
                             if (effectType === 'grayscale') {
-                                const avg = destData[i] * 0.299 + destData[i+1] * 0.587 + destData[i+2] * 0.114; 
-                                destData[i] = destData[i+1] = destData[i+2] = avg; 
+                                const avg = destData[i] * 0.299 + destData[i + 1] * 0.587 + destData[i + 2] * 0.114; 
+                                destData[i] = destData[i + 1] = destData[i + 2] = avg; 
                             } else if (effectType === 'sepia') {
-                                const r = destData[i], g = destData[i+1], b = destData[i+2];
+                                const r = destData[i], g = destData[i + 1], b = destData[i + 2];
                                 destData[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189)); 
-                                destData[i+1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168)); 
-                                destData[i+2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
-                            } else if (effectType.startsWith('color-revive')) {
-                                const nr = (destData[i] - minR) * 255 / rR;
-                                const ng = (destData[i+1] - minG) * 255 / rG;
-                                const nb = (destData[i+2] - minB) * 255 / rB;
+                                destData[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168)); 
+                                destData[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
+                            } else if (effectType.startsWith('color-revive') && bounds) {
+                                const nr = Math.max(0, Math.min(255, (destData[i] - bounds.minR) * 255 / bounds.rR));
+                                const ng = Math.max(0, Math.min(255, (destData[i + 1] - bounds.minG) * 255 / bounds.rG));
+                                const nb = Math.max(0, Math.min(255, (destData[i + 2] - bounds.minB) * 255 / bounds.rB));
                                 destData[i] = destData[i] * (1 - strength) + nr * strength; 
-                                destData[i+1] = destData[i+1] * (1 - strength) + ng * strength; 
-                                destData[i+2] = destData[i+2] * (1 - strength) + nb * strength;
+                                destData[i + 1] = destData[i + 1] * (1 - strength) + ng * strength; 
+                                destData[i + 2] = destData[i + 2] * (1 - strength) + nb * strength;
                             }
                         }
 
@@ -495,7 +885,7 @@
                     processEffectChunk();
                 }
 
-                // 3. Finalize
+                // 4. Finalize
                 function finishProcessing() {
                     destCtx.putImageData(destDataObj, 0, 0); 
                     resolve(destCanvas);
@@ -507,34 +897,140 @@
         }
 
         // --- Editing UI Handlers ---
-        function applyEffectStyle() {
-            const el = imgCanvas;
-            if(State.effect === 'grayscale') el.style.filter = 'grayscale(100%)';
-            else if(State.effect === 'sepia') el.style.filter = 'sepia(100%)';
-            else if(State.effect === 'color-revive') el.style.filter = 'contrast(1.2) saturate(1.5)';
-            else if(State.effect === 'color-revive-mild') el.style.filter = 'contrast(1.1) saturate(1.2)';
-            else el.style.filter = 'none';
+        /**
+         * 予約済みのプレビュー描画フレームを安全にキャンセル
+         */
+        function cancelPendingPreviewRender() {
+            if (previewRenderRaf !== null) {
+                cancelAnimationFrame(previewRenderRaf);
+                previewRenderRaf = null;
+            }
         }
 
-        function loadEditScreen(index, isRestore = false) {
+        /**
+         * ルーラー連続操作時のフレーム間引き描画スケジューラ
+         */
+        function schedulePreviewRender() {
+            if (previewRenderRaf !== null) return;
+            previewRenderRaf = requestAnimationFrame(() => {
+                previewRenderRaf = null;
+                renderEditPreview();
+            });
+        }
+
+        /**
+         * 編集プレビュー用キャンバスに「テカリ軽減」および「エフェクト」の実処理結果を直接描画
+         */
+        function renderEditPreview() {
+            const w = previewSrcCanvas.width;
+            const h = previewSrcCanvas.height;
+            if (w <= 0 || h <= 0) return;
+
+            imgCanvas.style.filter = 'none';
+
+            if (State.deglareLevel <= 0 && State.effect === 'none') {
+                imgCtx.clearRect(0, 0, w, h);
+                imgCtx.drawImage(previewSrcCanvas, 0, 0);
+                return;
+            }
+
+            if (!previewSrcPixels || !previewWorkImgData || previewWorkImgData.width !== w || previewWorkImgData.height !== h) {
+                previewSrcPixels = previewSrcCtx.getImageData(0, 0, w, h).data;
+                previewWorkImgData = imgCtx.createImageData(w, h);
+            }
+
+            const data = previewWorkImgData.data;
+            data.set(previewSrcPixels);
+
+            if (State.deglareLevel > 0) {
+                const lvl = State.deglareLevel;
+                const wLvl = State.deglareWhiteLevel;
+                for (let i = 0; i < data.length; i += 4) {
+                    const out = applyDeglarePixel(data[i], data[i + 1], data[i + 2], lvl, wLvl);
+                    data[i] = out[0];
+                    data[i + 1] = out[1];
+                    data[i + 2] = out[2];
+                }
+            }
+
+            if (State.effect === 'grayscale') {
+                for (let i = 0; i < data.length; i += 4) {
+                    const avg = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+                    data[i] = data[i + 1] = data[i + 2] = avg;
+                }
+            } else if (State.effect === 'sepia') {
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2];
+                    data[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189));
+                    data[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168));
+                    data[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
+                }
+            } else if (State.effect.startsWith('color-revive')) {
+                let roi = null;
+                if (State.corners.length === 4) {
+                    const minX = Math.min(State.corners[0].x, State.corners[1].x, State.corners[2].x, State.corners[3].x);
+                    const maxX = Math.max(State.corners[0].x, State.corners[1].x, State.corners[2].x, State.corners[3].x);
+                    const minY = Math.min(State.corners[0].y, State.corners[1].y, State.corners[2].y, State.corners[3].y);
+                    const maxY = Math.max(State.corners[0].y, State.corners[1].y, State.corners[2].y, State.corners[3].y);
+                    if (maxX - minX >= 10 && maxY - minY >= 10) {
+                        roi = { minX: minX, maxX: maxX, minY: minY, maxY: maxY };
+                    }
+                }
+                const bounds = computeReviveBounds(data, w, h, roi);
+                const strength = State.effect === 'color-revive' ? 1.0 : 0.5;
+                for (let i = 0; i < data.length; i += 4) {
+                    const nr = Math.max(0, Math.min(255, (data[i] - bounds.minR) * 255 / bounds.rR));
+                    const ng = Math.max(0, Math.min(255, (data[i + 1] - bounds.minG) * 255 / bounds.rG));
+                    const nb = Math.max(0, Math.min(255, (data[i + 2] - bounds.minB) * 255 / bounds.rB));
+                    data[i] = data[i] * (1 - strength) + nr * strength;
+                    data[i + 1] = data[i + 1] * (1 - strength) + ng * strength;
+                    data[i + 2] = data[i + 2] * (1 - strength) + nb * strength;
+                }
+            }
+
+            imgCtx.putImageData(previewWorkImgData, 0, 0);
+        }
+
+        function loadEditScreen(index, isRestore = false, rawBlobOverride = null) {
+            cancelPendingPreviewRender();
             State.currentEditIndex = index;
+            const targetBlob = rawBlobOverride || State.rawImages[index];
+
+            if (!targetBlob) {
+                UI.hideLoading();
+                UI.showToast('対象の画像データが見つかりませんでした');
+                if (State.processedItems.length > 0) {
+                    buildGallery();
+                    UI.switchScreen('screen-gallery');
+                } else {
+                    UI.switchScreen('screen-home');
+                }
+                return;
+            }
+            State.currentRawBlob = targetBlob;
             
             if (!isRestore) { 
-                document.getElementById('edit-counter').innerText = `${index + 1} / ${State.rawImages.length}`; 
+                document.getElementById('edit-counter').innerText = (index + 1) + ' / ' + State.rawImages.length; 
                 State.resetEditState(); 
             } else { 
-                document.getElementById('edit-counter').innerText = `再編集`; 
+                document.getElementById('edit-counter').innerText = '再編集'; 
+                State.currentTool = 'crop';
+                State.zoom = 1;
+                State.panX = 0;
+                State.panY = 0;
                 applyToolUI(State.currentTool); 
                 applyEffectUI(State.effect); 
+                applyDeglareUI(State.deglareLevel, State.deglareWhiteLevel);
+                updateZoomUI();
             }
             
             UI.showLoading(isRestore ? '設定を復元中...' : '画像展開中...');
             
-            const url = URL.createObjectURL(State.rawImages[index]);
+            const url = URL.createObjectURL(targetBlob);
             const img = new Image();
             
             img.onload = () => {
-                State.currentImage = img; 
+                State.currentImage = null;
                 let w = img.width, h = img.height, max = 1200;
                 
                 if (Math.max(w, h) > max) { 
@@ -542,13 +1038,19 @@
                     w *= r; 
                     h *= r; 
                 }
+                w = Math.max(1, Math.round(w));
+                h = Math.max(1, Math.round(h));
                 
+                previewSrcCanvas.width = w;
+                previewSrcCanvas.height = h;
+                previewSrcCtx.drawImage(img, 0, 0, w, h);
+                previewSrcPixels = previewSrcCtx.getImageData(0, 0, w, h).data;
+                previewWorkImgData = imgCtx.createImageData(w, h);
+
                 imgCanvas.width = w; 
                 imgCanvas.height = h; 
-                imgCtx.drawImage(img, 0, 0, w, h);
-                applyEffectStyle(); 
                 
-                imgCanvas.style.transform = `rotate(${State.rotation}deg)`;
+                applyImageTransform();
                 UI.switchScreen('screen-edit');
                 
                 requestAnimationFrame(() => {
@@ -562,20 +1064,146 @@
                             {x: mx, y: h-my}
                         ]; 
                     }
+                    renderEditPreview();
                     drawUI(); 
                     UI.hideLoading();
                 });
                 URL.revokeObjectURL(url);
-            }; 
+            };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                UI.hideLoading();
+                UI.showToast('画像の展開に失敗しました');
+                if (isRestore) {
+                    State.isReEditing = false;
+                    State.reEditItemIndex = -1;
+                    UI.switchScreen('screen-gallery');
+                } else if (index + 1 < State.rawImages.length) {
+                    loadEditScreen(index + 1);
+                } else if (State.processedItems.length > 0) {
+                    buildGallery();
+                    UI.switchScreen('screen-gallery');
+                } else {
+                    UI.switchScreen('screen-home');
+                }
+            };
             img.src = url;
         }
 
         let containerRect = null;
+        const ZOOM_MIN = 1.0;
+        const ZOOM_MAX = 4.0;
+
+        /**
+         * 拡大時のパン移動範囲を画像が見失われない安全範囲にクランプ
+         */
+        function clampPan() {
+            if (State.zoom <= 1.001) {
+                State.zoom = 1.0;
+                State.panX = 0;
+                State.panY = 0;
+                return;
+            }
+            const cw = containerRect ? containerRect.width : uiCanvas.width;
+            const ch = containerRect ? containerRect.height : uiCanvas.height;
+            if (cw <= 0 || ch <= 0 || imgCanvas.width <= 0 || imgCanvas.height <= 0) return;
+
+            const effScale = State.previewScale * State.zoom;
+            const rotSwap = State.rotation === 90 || State.rotation === 270;
+            const dispW = (rotSwap ? imgCanvas.height : imgCanvas.width) * effScale;
+            const dispH = (rotSwap ? imgCanvas.width : imgCanvas.height) * effScale;
+
+            const maxPanX = Math.max(0, (dispW - cw) / 2 + 40);
+            const maxPanY = Math.max(0, (dispH - ch) / 2 + 40);
+            State.panX = Math.max(-maxPanX, Math.min(maxPanX, State.panX));
+            State.panY = Math.max(-maxPanY, Math.min(maxPanY, State.panY));
+        }
+
+        /**
+         * パン・拡大・回転をまとめて画像キャンバスへ反映
+         */
+        function applyImageTransform() {
+            imgCanvas.style.transform =
+                'translate(' + State.panX + 'px, ' + State.panY + 'px) ' +
+                'scale(' + State.zoom + ') ' +
+                'rotate(' + State.rotation + 'deg)';
+        }
+
+        /**
+         * 拡大コントロールUI（倍率バッジ・ボタン状態・カーソル）を更新
+         */
+        function updateZoomUI() {
+            const resetBtn = document.getElementById('btn-zoom-reset');
+            const badgeText = document.getElementById('zoom-badge-text');
+            const zoomInBtn = document.getElementById('btn-zoom-in');
+            const zoomed = State.zoom > 1.01;
+
+            if (resetBtn) {
+                if (zoomed) resetBtn.classList.remove('hidden');
+                else resetBtn.classList.add('hidden');
+            }
+            if (badgeText) {
+                badgeText.innerText = State.zoom.toFixed(1) + 'x';
+            }
+            if (zoomInBtn) {
+                if (State.zoom >= ZOOM_MAX - 0.01) {
+                    zoomInBtn.classList.add('opacity-40');
+                } else {
+                    zoomInBtn.classList.remove('opacity-40');
+                }
+            }
+            if (container) {
+                container.style.cursor = zoomed ? (isPanning ? 'grabbing' : 'grab') : 'default';
+            }
+        }
+
+        /**
+         * 拡大倍率・パン位置を1.0倍へリセット
+         */
+        function resetZoomState(redraw = true) {
+            State.zoom = 1.0;
+            State.panX = 0;
+            State.panY = 0;
+            applyImageTransform();
+            updateZoomUI();
+            if (redraw) drawUI();
+        }
+
+        /**
+         * 指定したコンテナ内座標 (focalX, focalY) を中心に拡大率を変更（1.0x〜4.0x）
+         */
+        function setZoomAt(nextZoom, focalX, focalY) {
+            if (!containerRect) containerRect = container.getBoundingClientRect();
+            const cw = containerRect.width;
+            const ch = containerRect.height;
+            if (cw <= 0 || ch <= 0) return;
+
+            const oldZoom = State.zoom;
+            const clampedZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, nextZoom));
+            if (clampedZoom <= 1.001) {
+                resetZoomState(true);
+                return;
+            }
+
+            const fx = focalX - cw / 2;
+            const fy = focalY - ch / 2;
+            const ratio = clampedZoom / oldZoom;
+            State.zoom = clampedZoom;
+            State.panX = fx - (fx - State.panX) * ratio;
+            State.panY = fy - (fy - State.panY) * ratio;
+
+            clampPan();
+            applyImageTransform();
+            updateZoomUI();
+            drawUI();
+        }
+
         function updateUIBounds() {
             containerRect = container.getBoundingClientRect();
             const pad = 30;
             const cw = containerRect.width, ch = containerRect.height;
-            const aw = cw - pad * 2, ah = ch - pad * 2;
+            if (cw <= 0 || ch <= 0 || imgCanvas.width <= 0 || imgCanvas.height <= 0) return;
+            const aw = Math.max(10, cw - pad * 2), ah = Math.max(10, ch - pad * 2);
             const iw = imgCanvas.width, ih = imgCanvas.height;
             
             let dw = iw, dh = ih; 
@@ -589,28 +1217,33 @@
             const fw = iw * scale, fh = ih * scale;
             const left = (cw - fw) / 2, top = (ch - fh) / 2;
             
-            imgCanvas.style.width = `${fw}px`; 
-            imgCanvas.style.height = `${fh}px`; 
-            imgCanvas.style.left = `${left}px`; 
-            imgCanvas.style.top = `${top}px`;
+            imgCanvas.style.width = fw + 'px'; 
+            imgCanvas.style.height = fh + 'px'; 
+            imgCanvas.style.left = left + 'px'; 
+            imgCanvas.style.top = top + 'px';
             
             uiCanvas.width = cw; 
             uiCanvas.height = ch;
+
+            clampPan();
+            applyImageTransform();
+            updateZoomUI();
         }
 
         function imgToScreen(x, y) {
             let cx = imgCanvas.width / 2, cy = imgCanvas.height / 2;
             let dx = x - cx, dy = y - cy;
             let rad = State.rotation * Math.PI / 180;
-            let nx = dx * Math.cos(rad) - dy * Math.sin(rad);
-            let ny = dx * Math.sin(rad) + dy * Math.cos(rad);
-            nx *= State.previewScale; ny *= State.previewScale; 
-            return { x: uiCanvas.width / 2 + nx, y: uiCanvas.height / 2 + ny };
+            let effScale = State.previewScale * State.zoom;
+            let nx = (dx * Math.cos(rad) - dy * Math.sin(rad)) * effScale;
+            let ny = (dx * Math.sin(rad) + dy * Math.cos(rad)) * effScale;
+            return { x: uiCanvas.width / 2 + State.panX + nx, y: uiCanvas.height / 2 + State.panY + ny };
         }
 
         function screenToImg(sx, sy) {
-            let nx = (sx - uiCanvas.width / 2) / State.previewScale;
-            let ny = (sy - uiCanvas.height / 2) / State.previewScale;
+            let effScale = State.previewScale * State.zoom;
+            let nx = (sx - uiCanvas.width / 2 - State.panX) / effScale;
+            let ny = (sy - uiCanvas.height / 2 - State.panY) / effScale;
             let rad = -State.rotation * Math.PI / 180;
             let px = nx * Math.cos(rad) - ny * Math.sin(rad);
             let py = nx * Math.sin(rad) + ny * Math.cos(rad); 
@@ -661,74 +1294,267 @@
             });
         }
 
-        function updateMagnifier(sx, sy, imgP) {
+        function updateMagnifier(localX, localY, imgP) {
+            const cw = containerRect ? containerRect.width : window.innerWidth;
             magDiv.style.display = 'block'; 
-            magDiv.style.left = sx < window.innerWidth / 2 ? (window.innerWidth - 120) + 'px' : '20px'; 
+            magDiv.style.left = localX < cw / 2 ? (cw - 120) + 'px' : '20px'; 
             magDiv.style.top = '20px';
             
             const mw = magCanvas.width = 100, mh = magCanvas.height = 100; 
-            magCtx.clearRect(0,0,mw,mh); 
+            magCtx.clearRect(0, 0, mw, mh); 
             magCtx.fillStyle = '#000'; 
-            magCtx.fillRect(0,0,mw,mh);
+            magCtx.fillRect(0, 0, mw, mh);
             
+            // ソース範囲外クリップによるSafari真っ黒化を防ぎ、拡大中もさらに細部を見やすく描画
+            const magZoom = Math.min(6, Math.max(2, State.zoom * 1.4)) * State.previewScale;
             magCtx.save(); 
-            magCtx.translate(mw/2, mh/2); 
+            magCtx.translate(mw / 2, mh / 2); 
             magCtx.rotate(State.rotation * Math.PI / 180);
-            
-            const size = 100 / 2 / State.previewScale; 
-            magCtx.drawImage(imgCanvas, imgP.x - size/2, imgP.y - size/2, size, size, -mw/2, -mh/2, mw, mh); 
+            magCtx.scale(magZoom, magZoom);
+            magCtx.drawImage(imgCanvas, -imgP.x, -imgP.y);
             magCtx.restore();
             
-            magCanvas.style.filter = State.effect !== 'none' ? imgCanvas.style.filter : 'none';
+            magCanvas.style.filter = 'none';
         }
 
-        // --- Touch & Mouse Events ---
+        // --- Touch & Mouse Events (切り抜き・ピンチ拡大・パン・ダブルタップ対応) ---
         let isDragging = false;
+        let isPanning = false;
+        let isPinching = false;
+        let panLastPos = null;
+        let pinchStartDist = 0;
+        let pinchStartZoom = 1;
+        let pinchStartPanX = 0;
+        let pinchStartPanY = 0;
+        let pinchStartMid = null;
+        let tapCandidate = false;
+        let tapStartPos = null;
+        let tapMoved = false;
+        let lastTapTime = 0;
+        let lastTapPos = null;
+        let lastTouchEndTime = 0;
+
+        function getTouchLocalPos(touch) {
+            return {
+                x: touch.clientX - containerRect.left,
+                y: touch.clientY - containerRect.top
+            };
+        }
+
         function getEventPos(e) { 
             return e.touches && e.touches.length > 0 ? 
-                { x: e.touches[0].clientX - containerRect.left, y: e.touches[0].clientY - containerRect.top } : 
+                getTouchLocalPos(e.touches[0]) : 
                 { x: e.clientX - containerRect.left, y: e.clientY - containerRect.top }; 
+        }
+
+        function findHitCorner(p) {
+            if (State.currentTool !== 'crop' || State.corners.length !== 4) return -1;
+            let minD = 40, active = -1;
+            State.corners.map(c => imgToScreen(c.x, c.y)).forEach((c, i) => {
+                const d = Math.hypot(c.x - p.x, c.y - p.y);
+                if (d < minD) { minD = d; active = i; }
+            });
+            return active;
+        }
+
+        function startPinch(t0, t1) {
+            const p0 = getTouchLocalPos(t0);
+            const p1 = getTouchLocalPos(t1);
+            isPinching = true;
+            isPanning = false;
+            tapCandidate = false;
+            lastTapTime = 0;
+            if (isDragging) {
+                isDragging = false;
+                State.activeCorner = -1;
+                magDiv.style.display = 'none';
+                drawUI();
+            }
+            pinchStartDist = Math.max(10, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+            pinchStartZoom = State.zoom;
+            pinchStartPanX = State.panX;
+            pinchStartPanY = State.panY;
+            pinchStartMid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+        }
+
+        function toggleDoubleTapZoom(localX, localY) {
+            if (State.zoom > 1.05) {
+                resetZoomState(true);
+            } else {
+                setZoomAt(2.5, localX, localY);
+            }
         }
         
         function onDown(e) {
-            if (State.currentTool !== 'crop' || State.corners.length !== 4) return;
-            const p = getEventPos(e); 
-            let minD = 40, active = -1;
-            
-            State.corners.map(c => imgToScreen(c.x, c.y)).forEach((c, i) => { 
-                const d = Math.hypot(c.x - p.x, c.y - p.y); 
-                if (d < minD) { minD = d; active = i; } 
-            });
-            
-            if (active !== -1) { 
-                isDragging = true; 
-                State.activeCorner = active; 
-                drawUI(); 
-                e.preventDefault(); 
+            if (e.target && e.target.closest('#zoom-controls')) return;
+            containerRect = container.getBoundingClientRect();
+
+            // 2本指ピンチ拡大開始
+            if (e.touches && e.touches.length >= 2) {
+                startPinch(e.touches[0], e.touches[1]);
+                e.preventDefault();
+                return;
+            }
+
+            const p = getEventPos(e);
+            const active = findHitCorner(p);
+
+            if (active !== -1) {
+                isDragging = true;
+                isPanning = false;
+                tapCandidate = false;
+                lastTapTime = 0;
+                State.activeCorner = active;
+                drawUI();
+                e.preventDefault();
+                return;
+            }
+
+            // タッチでのダブルタップ判定用
+            if (e.touches && e.touches.length === 1) {
+                tapCandidate = true;
+                tapStartPos = p;
+                tapMoved = false;
+            } else {
+                tapCandidate = false;
+            }
+
+            // 拡大中はドラッグで表示位置をパン移動
+            if (State.zoom > 1.001) {
+                isPanning = true;
+                panLastPos = p;
+                updateZoomUI();
+                e.preventDefault();
             }
         }
         
         function onMove(e) {
-            if (!isDragging || State.activeCorner === -1) return; 
-            e.preventDefault();
-            const p = getEventPos(e);
-            let imgP = screenToImg(p.x, p.y);
-            
-            imgP.x = Math.max(0, Math.min(imgCanvas.width, imgP.x)); 
-            imgP.y = Math.max(0, Math.min(imgCanvas.height, imgP.y));
-            
-            State.corners[State.activeCorner] = imgP; 
-            drawUI(); 
-            updateMagnifier(p.x + containerRect.left, p.y + containerRect.top, imgP);
+            // 2本指ピンチ拡大・同時パン
+            if (isPinching && e.touches && e.touches.length >= 2) {
+                e.preventDefault();
+                const p0 = getTouchLocalPos(e.touches[0]);
+                const p1 = getTouchLocalPos(e.touches[1]);
+                const dist = Math.max(10, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+                const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+                const nextZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, pinchStartZoom * (dist / pinchStartDist)));
+
+                if (nextZoom <= 1.001) {
+                    resetZoomState(true);
+                    return;
+                }
+
+                const cw = containerRect.width;
+                const ch = containerRect.height;
+                const sx0 = pinchStartMid.x - cw / 2;
+                const sy0 = pinchStartMid.y - ch / 2;
+                const sx1 = mid.x - cw / 2;
+                const sy1 = mid.y - ch / 2;
+                const ratio = nextZoom / pinchStartZoom;
+
+                State.zoom = nextZoom;
+                State.panX = sx1 - (sx0 - pinchStartPanX) * ratio;
+                State.panY = sy1 - (sy0 - pinchStartPanY) * ratio;
+                clampPan();
+                applyImageTransform();
+                updateZoomUI();
+                drawUI();
+                return;
+            }
+
+            // 四隅ハンドルのドラッグ
+            if (isDragging && State.activeCorner !== -1) {
+                e.preventDefault();
+                const p = getEventPos(e);
+                let imgP = screenToImg(p.x, p.y);
+                
+                imgP.x = Math.max(0, Math.min(imgCanvas.width, imgP.x)); 
+                imgP.y = Math.max(0, Math.min(imgCanvas.height, imgP.y));
+                
+                State.corners[State.activeCorner] = imgP; 
+                drawUI(); 
+                updateMagnifier(p.x, p.y, imgP);
+                return;
+            }
+
+            // タップ移動量チェック
+            if (tapCandidate && tapStartPos && e.touches && e.touches.length === 1) {
+                const pTap = getTouchLocalPos(e.touches[0]);
+                if (Math.hypot(pTap.x - tapStartPos.x, pTap.y - tapStartPos.y) > 12) {
+                    tapMoved = true;
+                }
+            }
+
+            // 拡大中のパン移動
+            if (isPanning && panLastPos) {
+                e.preventDefault();
+                const p = getEventPos(e);
+                State.panX += p.x - panLastPos.x;
+                State.panY += p.y - panLastPos.y;
+                panLastPos = p;
+                clampPan();
+                applyImageTransform();
+                drawUI();
+            }
         }
         
         function onUp(e) { 
+            const isTouchEvent = e && e.type && e.type.indexOf('touch') === 0;
+
+            if (isPinching) {
+                if (e.touches && e.touches.length === 1) {
+                    // 2本指から1本指へ移行時はジャンプせず滑らかにパン継続
+                    isPinching = false;
+                    if (State.zoom > 1.001) {
+                        isPanning = true;
+                        panLastPos = getTouchLocalPos(e.touches[0]);
+                    }
+                    updateZoomUI();
+                    return;
+                }
+                if (!e.touches || e.touches.length === 0) {
+                    isPinching = false;
+                    isPanning = false;
+                    panLastPos = null;
+                    lastTouchEndTime = Date.now();
+                    updateZoomUI();
+                    return;
+                }
+            }
+
             if (isDragging) { 
                 isDragging = false; 
                 State.activeCorner = -1; 
                 magDiv.style.display = 'none'; 
                 drawUI(); 
-            } 
+                if (State.effect.startsWith('color-revive')) {
+                    schedulePreviewRender();
+                }
+            }
+
+            if (isPanning) {
+                isPanning = false;
+                panLastPos = null;
+                updateZoomUI();
+            }
+
+            // タッチでのダブルタップ拡大切替（1.0x ⇔ 2.5x）
+            if (isTouchEvent && (!e.touches || e.touches.length === 0)) {
+                const now = Date.now();
+                lastTouchEndTime = now;
+                if (tapCandidate && !tapMoved && tapStartPos) {
+                    if (now - lastTapTime < 320 && lastTapPos && Math.hypot(tapStartPos.x - lastTapPos.x, tapStartPos.y - lastTapPos.y) < 36) {
+                        toggleDoubleTapZoom(tapStartPos.x, tapStartPos.y);
+                        lastTapTime = 0;
+                        lastTapPos = null;
+                        e.preventDefault();
+                    } else {
+                        lastTapTime = now;
+                        lastTapPos = tapStartPos;
+                    }
+                }
+                tapCandidate = false;
+                tapStartPos = null;
+            }
         }
 
         container.addEventListener('mousedown', onDown); 
@@ -736,7 +1562,39 @@
         window.addEventListener('mouseup', onUp);
         container.addEventListener('touchstart', onDown, {passive: false}); 
         window.addEventListener('touchmove', onMove, {passive: false}); 
-        window.addEventListener('touchend', onUp);
+        window.addEventListener('touchend', onUp, {passive: false});
+        window.addEventListener('touchcancel', onUp);
+
+        // PCマウス向け：ダブルクリック拡大＆ホイール拡大
+        container.addEventListener('dblclick', (e) => {
+            if (e.target && e.target.closest('#zoom-controls')) return;
+            if (Date.now() - lastTouchEndTime < 500) return;
+            containerRect = container.getBoundingClientRect();
+            const p = { x: e.clientX - containerRect.left, y: e.clientY - containerRect.top };
+            if (findHitCorner(p) !== -1) return;
+            toggleDoubleTapZoom(p.x, p.y);
+        });
+
+        container.addEventListener('wheel', (e) => {
+            if (e.target && e.target.closest('#zoom-controls')) return;
+            e.preventDefault();
+            containerRect = container.getBoundingClientRect();
+            const p = { x: e.clientX - containerRect.left, y: e.clientY - containerRect.top };
+            const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
+            setZoomAt(State.zoom * factor, p.x, p.y);
+        }, { passive: false });
+
+        // 拡大ボタン・倍率リセットボタン
+        document.getElementById('btn-zoom-in').addEventListener('click', (e) => {
+            e.stopPropagation();
+            containerRect = container.getBoundingClientRect();
+            setZoomAt(State.zoom + 0.75, containerRect.width / 2, containerRect.height / 2);
+        });
+
+        document.getElementById('btn-zoom-reset').addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetZoomState(true);
+        });
         
         window.addEventListener('resize', () => { 
             if (!document.getElementById('screen-edit').classList.contains('hidden')) { 
@@ -748,20 +1606,40 @@
         // --- Toolbar Functions ---
         function applyToolUI(name) {
             document.querySelectorAll('.tool-btn').forEach(b => { 
-                b.classList.remove('text-blue-400'); 
+                b.classList.remove('text-blue-400', 'text-amber-400'); 
                 b.classList.add('text-gray-400'); 
             });
-            const t = document.querySelector(`.tool-btn[data-tool="${name}"]`); 
-            if(t) { 
+            const t = document.querySelector('.tool-btn[data-tool="' + name + '"]'); 
+            if (t) { 
                 t.classList.remove('text-gray-400'); 
-                t.classList.add('text-blue-400'); 
+                t.classList.add(name === 'deglare' ? 'text-amber-400' : 'text-blue-400'); 
             }
+
+            // テカリ軽減が有効な間は別タブ表示中もアイコンをアンバー色で維持
+            applyDeglareUI(State.deglareLevel, State.deglareWhiteLevel);
+
+            const effectPanel = document.getElementById('effect-options');
+            const deglarePanel = document.getElementById('deglare-options');
+            const hint = document.getElementById('tool-hint');
+
             if (name === 'filter') { 
-                document.getElementById('effect-options').classList.remove('hidden'); 
-                document.getElementById('tool-hint').innerText = "お好みのエフェクトを選択してください"; 
+                effectPanel.classList.remove('hidden'); 
+                deglarePanel.classList.add('hidden');
+                hint.innerText = 'お好みのエフェクトを選択してください'; 
+            } else if (name === 'deglare') {
+                effectPanel.classList.add('hidden');
+                deglarePanel.classList.remove('hidden');
+                hint.innerText = '全体が暗くなる場合は「反応する白レベル」を右（白飛び限定）へ上げて調整してください';
             } else { 
-                document.getElementById('effect-options').classList.add('hidden'); 
-                document.getElementById('tool-hint').innerText = "四隅の青い丸をドラッグして枠に合わせてください"; 
+                effectPanel.classList.add('hidden'); 
+                deglarePanel.classList.add('hidden');
+                hint.innerText = '四隅の青い丸をドラッグして枠に合わせてください'; 
+            }
+            if (!document.getElementById('screen-edit').classList.contains('hidden')) {
+                requestAnimationFrame(() => {
+                    updateUIBounds();
+                    drawUI();
+                });
             }
         }
 
@@ -770,16 +1648,109 @@
                 b.classList.remove('bg-blue-600', 'text-white'); 
                 b.classList.add('bg-gray-800', 'text-gray-300'); 
             });
-            const t = document.querySelector(`.effect-btn[data-effect="${name}"]`); 
+            const t = document.querySelector('.effect-btn[data-effect="' + name + '"]'); 
             if(t) { 
                 t.classList.remove('bg-gray-800', 'text-gray-300'); 
                 t.classList.add('bg-blue-600', 'text-white'); 
             }
         }
 
+        function applyDeglareUI(level, whiteLevel = State.deglareWhiteLevel) {
+            const safeLevel = Math.max(0, Math.min(100, Math.round(Number(level) || 0)));
+            const safeWhite = Math.max(0, Math.min(100, Math.round(Number(whiteLevel) === 0 ? 0 : (Number(whiteLevel) || 50))));
+            const enabled = safeLevel > 0;
+            const btn = document.getElementById('btn-deglare');
+            const label = document.getElementById('deglare-label');
+            const slider = document.getElementById('deglare-slider');
+            const valueEl = document.getElementById('deglare-value');
+            const whiteSlider = document.getElementById('deglare-white-slider');
+            const whiteValueEl = document.getElementById('deglare-white-value');
+            const whiteGroup = document.getElementById('deglare-white-group');
+
+            if (btn) {
+                btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+                if (enabled || State.currentTool === 'deglare') {
+                    btn.classList.remove('text-gray-400', 'text-blue-400');
+                    btn.classList.add('text-amber-400');
+                } else {
+                    btn.classList.remove('text-amber-400', 'text-blue-400');
+                    btn.classList.add('text-gray-400');
+                }
+            }
+            if (label) {
+                label.innerText = enabled ? ('テカリ ' + safeLevel + '%') : 'テカリ軽減';
+            }
+            if (slider && parseInt(slider.value, 10) !== safeLevel) {
+                slider.value = String(safeLevel);
+            }
+            if (valueEl) {
+                valueEl.innerText = enabled ? (safeLevel + '%') : 'OFF (0%)';
+            }
+            if (whiteSlider && parseInt(whiteSlider.value, 10) !== safeWhite) {
+                whiteSlider.value = String(safeWhite);
+            }
+            if (whiteValueEl) {
+                let whiteTag = '標準';
+                if (safeWhite <= 25) whiteTag = '広め';
+                else if (safeWhite >= 75) whiteTag = '白飛び限定';
+                whiteValueEl.innerText = whiteTag + ' (' + safeWhite + '%)';
+            }
+            if (whiteGroup) {
+                if (enabled) whiteGroup.classList.remove('opacity-50');
+                else whiteGroup.classList.add('opacity-50');
+            }
+
+            document.querySelectorAll('.deglare-preset-btn').forEach(b => {
+                const presetVal = parseInt(b.dataset.level, 10);
+                if (presetVal === safeLevel) {
+                    b.classList.remove('bg-gray-800', 'text-gray-300', 'border-gray-700');
+                    b.classList.add('bg-amber-500', 'text-gray-950', 'font-bold', 'border-amber-400');
+                } else {
+                    b.classList.remove('bg-amber-500', 'text-gray-950', 'font-bold', 'border-amber-400');
+                    b.classList.add('bg-gray-800', 'text-gray-300', 'border-gray-700');
+                }
+            });
+        }
+
+        function setDeglareLevel(level, useThrottle = false) {
+            const safeLevel = Math.max(0, Math.min(100, Math.round(Number(level) || 0)));
+            State.deglareLevel = safeLevel;
+            State.deglare = safeLevel > 0;
+            applyDeglareUI(safeLevel, State.deglareWhiteLevel);
+            if (useThrottle) {
+                schedulePreviewRender();
+            } else {
+                renderEditPreview();
+            }
+        }
+
+        function setDeglareWhiteLevel(whiteLevel, useThrottle = false) {
+            const parsed = Number(whiteLevel);
+            const safeWhite = Math.max(0, Math.min(100, Math.round(isNaN(parsed) ? 50 : parsed)));
+            State.deglareWhiteLevel = safeWhite;
+            // 強さOFFの状態で白レベルを動かした場合は、変化が確認できるよう自動で標準(60%)を有効化
+            if (State.deglareLevel === 0) {
+                State.deglareLevel = 60;
+                State.deglare = true;
+            }
+            applyDeglareUI(State.deglareLevel, safeWhite);
+            if (useThrottle) {
+                schedulePreviewRender();
+            } else {
+                renderEditPreview();
+            }
+        }
+
         document.querySelectorAll('.tool-btn').forEach(btn => { 
             btn.addEventListener('click', (e) => { 
-                State.currentTool = e.currentTarget.dataset.tool; 
+                const nextTool = e.currentTarget.dataset.tool;
+                State.currentTool = nextTool;
+                // テカリ軽減を初めて開いた時はワンタップで基準値(60%)を適用し、すぐ微調整できるようにする
+                if (nextTool === 'deglare' && State.deglareLevel === 0) {
+                    State.deglareLevel = 60;
+                    State.deglare = true;
+                    renderEditPreview();
+                }
                 applyToolUI(State.currentTool); 
                 drawUI(); 
             }); 
@@ -789,73 +1760,130 @@
             btn.addEventListener('click', (e) => { 
                 State.effect = e.currentTarget.dataset.effect; 
                 applyEffectUI(State.effect); 
-                applyEffectStyle(); 
+                renderEditPreview(); 
             }); 
+        });
+
+        document.getElementById('deglare-slider').addEventListener('input', (e) => {
+            setDeglareLevel(e.currentTarget.value, true);
+        });
+
+        document.getElementById('deglare-white-slider').addEventListener('input', (e) => {
+            setDeglareWhiteLevel(e.currentTarget.value, true);
+        });
+
+        document.querySelectorAll('.deglare-preset-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                setDeglareLevel(e.currentTarget.dataset.level, false);
+            });
         });
         
         document.getElementById('btn-rotate').addEventListener('click', () => { 
-            State.currentTool = 'rotate'; 
-            applyToolUI('rotate'); 
             State.rotation = (State.rotation + 90) % 360; 
-            imgCanvas.style.transform = `rotate(${State.rotation}deg)`; 
+            resetZoomState(false);
             updateUIBounds(); 
             drawUI(); 
         });
 
         // --- Editing Completion ---
         document.getElementById('btn-edit-done').addEventListener('click', async () => {
+            if (State.isProcessing) return;
+            if (!State.currentRawBlob) {
+                UI.showToast('画像データが見つかりませんでした');
+                return;
+            }
+            State.isProcessing = true;
             UI.showLoading('画像処理中...');
             
-            const url = URL.createObjectURL(State.rawImages[State.currentEditIndex]);
+            const sourceBlob = State.currentRawBlob;
+            const url = URL.createObjectURL(sourceBlob);
             const img = new Image();
             
-            await new Promise((resolve) => {
-                img.onload = async () => {
-                    const sx = img.width / imgCanvas.width;
-                    const sy = img.height / imgCanvas.height;
-                    const fc = State.corners.map(c => ({ x: c.x * sx, y: c.y * sy }));
-                    
-                    let fin = [...fc]; 
-                    if (State.rotation === 90) fin = [fc[3], fc[0], fc[1], fc[2]]; 
-                    else if (State.rotation === 180) fin = [fc[2], fc[3], fc[0], fc[1]]; 
-                    else if (State.rotation === 270) fin = [fc[1], fc[2], fc[3], fc[0]];
-                    
-                    const w1 = Math.hypot(fin[0].x - fin[1].x, fin[0].y - fin[1].y);
-                    const w2 = Math.hypot(fin[2].x - fin[3].x, fin[2].y - fin[3].y);
-                    const h1 = Math.hypot(fin[1].x - fin[2].x, fin[1].y - fin[2].y);
-                    const h2 = Math.hypot(fin[3].x - fin[0].x, fin[3].y - fin[0].y);
-                    
-                    // Asynchronous Processing Call
-                    const resCanvas = await processPerspectiveAndEffect(
-                        img, fin, Math.max(w1, w2), Math.max(h1, h2), State.effect
-                    );
-                    
-                    resCanvas.toBlob((blob) => {
-                        const item = { 
-                            blob, 
-                            dataUrl: URL.createObjectURL(blob), 
-                            rawIndex: State.currentEditIndex, 
-                            settings: { 
-                                corners: JSON.parse(JSON.stringify(State.corners)), 
-                                rotation: State.rotation, 
-                                effect: State.effect 
-                            } 
-                        };
-                        
-                        if (State.isReEditing) { 
-                            URL.revokeObjectURL(State.processedItems[State.reEditItemIndex].dataUrl); 
-                            State.processedItems[State.reEditItemIndex] = item; 
-                        } else {
-                            State.processedItems.push(item);
+            try {
+                await new Promise((resolve, reject) => {
+                    img.onload = async () => {
+                        try {
+                            const sx = img.width / imgCanvas.width;
+                            const sy = img.height / imgCanvas.height;
+                            const fc = State.corners.map(c => ({ x: c.x * sx, y: c.y * sy }));
+                            
+                            let fin = [...fc]; 
+                            if (State.rotation === 90) fin = [fc[3], fc[0], fc[1], fc[2]]; 
+                            else if (State.rotation === 180) fin = [fc[2], fc[3], fc[0], fc[1]]; 
+                            else if (State.rotation === 270) fin = [fc[1], fc[2], fc[3], fc[0]];
+                            
+                            const w1 = Math.hypot(fin[0].x - fin[1].x, fin[0].y - fin[1].y);
+                            const w2 = Math.hypot(fin[2].x - fin[3].x, fin[2].y - fin[3].y);
+                            const h1 = Math.hypot(fin[1].x - fin[2].x, fin[1].y - fin[2].y);
+                            const h2 = Math.hypot(fin[3].x - fin[0].x, fin[3].y - fin[0].y);
+                            const outW = Math.max(w1, w2);
+                            const outH = Math.max(h1, h2);
+
+                            if (outW < 10 || outH < 10) {
+                                URL.revokeObjectURL(url);
+                                reject(new Error('選択範囲が小さすぎます'));
+                                return;
+                            }
+                            
+                            // Asynchronous Processing Call
+                            const resCanvas = await processPerspectiveAndEffect(
+                                img, fin, outW, outH, State.effect, State.deglareLevel, State.deglareWhiteLevel
+                            );
+                            
+                            resCanvas.toBlob((blob) => {
+                                resCanvas.width = 0;
+                                resCanvas.height = 0;
+                                URL.revokeObjectURL(url);
+                                if (!blob) {
+                                    reject(new Error('Blob creation failed'));
+                                    return;
+                                }
+                                const item = { 
+                                    blob, 
+                                    dataUrl: URL.createObjectURL(blob), 
+                                    rawBlob: sourceBlob,
+                                    rawIndex: State.currentEditIndex, 
+                                    settings: { 
+                                        corners: JSON.parse(JSON.stringify(State.corners)), 
+                                        rotation: State.rotation, 
+                                        effect: State.effect,
+                                        deglare: State.deglareLevel > 0,
+                                        deglareLevel: State.deglareLevel,
+                                        deglareWhiteLevel: State.deglareWhiteLevel
+                                    } 
+                                };
+                                
+                                if (State.isReEditing) { 
+                                    URL.revokeObjectURL(State.processedItems[State.reEditItemIndex].dataUrl); 
+                                    State.processedItems[State.reEditItemIndex] = item; 
+                                } else {
+                                    State.processedItems.push(item);
+                                }
+                                
+                                resolve();
+                            }, 'image/jpeg', 0.92);
+                        } catch (err) {
+                            URL.revokeObjectURL(url);
+                            reject(err);
                         }
-                        
-                        URL.revokeObjectURL(url); 
-                        resolve();
-                    }, 'image/jpeg', 0.9);
-                }; 
-                img.src = url;
-            });
+                    };
+                    img.onerror = () => {
+                        URL.revokeObjectURL(url);
+                        reject(new Error('Image load failed'));
+                    };
+                    img.src = url;
+                });
+            } catch (err) {
+                console.error(err);
+                State.isProcessing = false;
+                UI.hideLoading();
+                UI.showToast(err && err.message === '選択範囲が小さすぎます' ? '切り抜き範囲をもう少し広くしてください' : '画像処理に失敗しました');
+                return;
+            }
             
+            State.isProcessing = false;
+            cancelPendingPreviewRender();
+            resetZoomState(false);
             UI.hideLoading(); 
             imgCanvas.style.filter = 'none'; 
             imgCanvas.style.transform = 'none';
@@ -882,6 +1910,8 @@
             );
             
             if (ok) {
+                cancelPendingPreviewRender();
+                resetZoomState(false);
                 imgCanvas.style.filter = 'none'; 
                 imgCanvas.style.transform = 'none';
                 
@@ -898,6 +1928,7 @@
                     } else { 
                         UI.switchScreen('screen-home'); 
                         State.rawImages = []; 
+                        State.currentRawBlob = null;
                     } 
                 }
             }
@@ -923,7 +1954,16 @@
                     State.corners = JSON.parse(JSON.stringify(item.settings.corners)); 
                     State.rotation = item.settings.rotation; 
                     State.effect = item.settings.effect; 
-                    loadEditScreen(item.rawIndex, true); 
+                    const restoredLevel = typeof item.settings.deglareLevel === 'number'
+                        ? item.settings.deglareLevel
+                        : (item.settings.deglare ? 60 : 0);
+                    const restoredWhiteLevel = typeof item.settings.deglareWhiteLevel === 'number'
+                        ? item.settings.deglareWhiteLevel
+                        : 50;
+                    State.deglareLevel = restoredLevel;
+                    State.deglareWhiteLevel = restoredWhiteLevel;
+                    State.deglare = restoredLevel > 0;
+                    loadEditScreen(item.rawIndex, true, item.rawBlob); 
                 };
                 
                 const eBadge = document.createElement('div'); 
@@ -931,7 +1971,7 @@
                 eBadge.innerHTML = '<div class="bg-blue-600 text-white text-xs px-3 py-1 rounded-full"><i class="fas fa-pen mr-1"></i>再編集</div>';
                 
                 const delBtn = document.createElement('button'); 
-                delBtn.className = 'absolute top-2 right-2 bg-red-600/90 text-white w-8 h-8 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform z-10'; 
+                delBtn.className = 'absolute top-2 right-2 bg-red-600/90 text-white w-11 h-11 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform z-10'; 
                 delBtn.innerHTML = '<i class="fas fa-trash-alt text-sm"></i>';
                 
                 delBtn.onclick = async (e) => { 
@@ -941,12 +1981,16 @@
                         URL.revokeObjectURL(item.dataUrl); 
                         State.processedItems.splice(index, 1); 
                         buildGallery(); 
-                        if (State.processedItems.length === 0) UI.switchScreen('screen-home'); 
+                        if (State.processedItems.length === 0) {
+                            State.rawImages = [];
+                            State.currentRawBlob = null;
+                            UI.switchScreen('screen-home'); 
+                        }
                     } 
                 };
                 
                 const dlBtn = document.createElement('button'); 
-                dlBtn.className = 'absolute bottom-2 right-2 bg-blue-600/90 text-white w-10 h-10 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform z-10'; 
+                dlBtn.className = 'absolute bottom-2 right-2 bg-blue-600/90 text-white w-11 h-11 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform z-10'; 
                 dlBtn.innerHTML = '<i class="fas fa-download"></i>';
                 
                 dlBtn.onclick = (e) => { 
@@ -978,7 +2022,7 @@
 
         // 🌟 Polaroid Frame Generation Logic
         async function createExportBlob(sourceBlob, maxSize, quality, isPolaroid) {
-            return new Promise((resolve) => {
+            return new Promise((resolve, reject) => {
                 const img = new Image();
                 const url = URL.createObjectURL(sourceBlob);
                 
@@ -990,6 +2034,8 @@
                         w *= ratio; 
                         h *= ratio; 
                     }
+                    w = Math.max(1, Math.round(w));
+                    h = Math.max(1, Math.round(h));
                     
                     if (!isPolaroid && quality >= 0.95 && Math.max(img.width, img.height) <= maxSize) { 
                         URL.revokeObjectURL(url); 
@@ -1001,8 +2047,8 @@
                     const ctx = canvas.getContext('2d');
                     
                     if (isPolaroid) {
-                        const border = Math.max(w, h) * 0.05; // 枠の太さ(5%)
-                        const bottomBorder = border * 4;      // 下の余白
+                        const border = Math.round(Math.max(w, h) * 0.05); // 枠の太さ(5%)
+                        const bottomBorder = border * 4;                  // 下の余白
                         canvas.width = w + border * 2; 
                         canvas.height = h + border + bottomBorder;
                         
@@ -1013,9 +2059,9 @@
                         // 写真を描画
                         ctx.drawImage(img, border, border, w, h);
                         
-                        // 写真の内側にわずかな影(リアリティ向上)
-                        ctx.strokeStyle = 'rgba(0,0,0,0.1)'; 
-                        ctx.lineWidth = 2; 
+                        // 写真の内側にわずかな影(リアリティ向上・解像度比例)
+                        ctx.strokeStyle = 'rgba(0,0,0,0.12)'; 
+                        ctx.lineWidth = Math.max(1, Math.round(border * 0.04)); 
                         ctx.strokeRect(border, border, w, h);
                     } else {
                         canvas.width = w; 
@@ -1024,39 +2070,61 @@
                     }
                     
                     canvas.toBlob(b => { 
+                        canvas.width = 0;
+                        canvas.height = 0;
                         URL.revokeObjectURL(url); 
+                        if (!b) {
+                            reject(new Error('Blob creation failed'));
+                            return;
+                        }
                         resolve(b); 
                     }, 'image/jpeg', quality);
-                }; 
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('Export image load failed'));
+                };
                 
                 img.src = url;
             });
         }
 
         async function downloadSingle(index) {
+            if (State.isProcessing) return;
+            State.isProcessing = true;
             UI.showLoading('画像を作成中...');
-            const isPolaroid = document.getElementById('cb-polaroid').checked;
-            const finalBlob = await createExportBlob(
-                State.processedItems[index].blob, 
-                State.exportMaxSize, 
-                State.exportQuality, 
-                isPolaroid
-            );
-            
-            const a = document.createElement('a'); 
-            a.href = URL.createObjectURL(finalBlob); 
-            a.download = `Scan_${Date.now()}_${index+1}.jpg`;
-            document.body.appendChild(a); 
-            a.click(); 
-            document.body.removeChild(a); 
-            URL.revokeObjectURL(a.href);
-            
-            UI.hideLoading(); 
-            UI.showToast('保存しました');
+            try {
+                const isPolaroid = document.getElementById('cb-polaroid').checked;
+                const finalBlob = await createExportBlob(
+                    State.processedItems[index].blob, 
+                    State.exportMaxSize, 
+                    State.exportQuality, 
+                    isPolaroid
+                );
+                
+                const dlUrl = URL.createObjectURL(finalBlob);
+                const a = document.createElement('a'); 
+                a.href = dlUrl; 
+                a.download = 'Scan_' + Date.now() + '_' + (index + 1) + '.jpg';
+                document.body.appendChild(a); 
+                a.click(); 
+                document.body.removeChild(a); 
+                setTimeout(() => URL.revokeObjectURL(dlUrl), 1000);
+                
+                UI.hideLoading(); 
+                UI.showToast('保存しました');
+            } catch (e) {
+                UI.hideLoading();
+                UI.showToast('保存に失敗しました');
+                console.error(e);
+            } finally {
+                State.isProcessing = false;
+            }
         }
 
         document.getElementById('btn-export-zip').addEventListener('click', async () => {
-            if (State.processedItems.length === 0) return;
+            if (State.isProcessing || State.processedItems.length === 0) return;
+            State.isProcessing = true;
             UI.showLoading('ZIPを作成中... (画面を閉じないでください)');
             const isPolaroid = document.getElementById('cb-polaroid').checked;
             
@@ -1069,16 +2137,17 @@
                         State.exportQuality, 
                         isPolaroid
                     );
-                    zip.file(`RetroScan_${i+1}.jpg`, finalBlob);
+                    zip.file('RetroScan_' + (i + 1) + '.jpg', finalBlob);
                 }
                 const content = await zip.generateAsync({type: 'blob'});
+                const zipUrl = URL.createObjectURL(content);
                 const a = document.createElement('a'); 
-                a.href = URL.createObjectURL(content); 
-                a.download = `RetroScan_Archive_${Date.now()}.zip`;
+                a.href = zipUrl; 
+                a.download = 'RetroScan_Archive_' + Date.now() + '.zip';
                 document.body.appendChild(a); 
                 a.click(); 
                 document.body.removeChild(a); 
-                URL.revokeObjectURL(a.href);
+                setTimeout(() => URL.revokeObjectURL(zipUrl), 1000);
                 
                 UI.hideLoading(); 
                 UI.showToast('ZIPファイルを保存しました');
@@ -1086,6 +2155,8 @@
                 UI.hideLoading(); 
                 UI.showToast('エラーが発生しました'); 
                 console.error(e); 
+            } finally {
+                State.isProcessing = false;
             }
         });
 
@@ -1093,6 +2164,7 @@
             const ok = await UI.confirm('終了しますか？', 'ホームに戻ると、スキャンしたデータは全て消去されます。', '終了して戻る');
             if (ok) { 
                 State.rawImages = []; 
+                State.currentRawBlob = null;
                 State.processedItems.forEach(i => URL.revokeObjectURL(i.dataUrl)); 
                 State.processedItems = []; 
                 UI.switchScreen('screen-home'); 
@@ -1109,17 +2181,25 @@
                     if (Math.max(w, h) > max) { 
                         const r = max / Math.max(w, h); w *= r; h *= r; 
                     }
+                    w = Math.max(1, Math.round(w));
+                    h = Math.max(1, Math.round(h));
                     const canvas = document.createElement('canvas'); 
                     canvas.width = w; canvas.height = h; 
                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                     canvas.toBlob((blob) => { 
+                        canvas.width = 0;
+                        canvas.height = 0;
                         URL.revokeObjectURL(url); 
+                        if (!blob) {
+                            reject(new Error('Blob creation failed'));
+                            return;
+                        }
                         resolve(blob); 
                     }, 'image/jpeg', 0.95);
                 }; 
                 img.onerror = () => { 
                     URL.revokeObjectURL(url); 
-                    reject(new Error("Image load failed")); 
+                    reject(new Error('Image load failed')); 
                 }; 
                 img.src = url;
             });
@@ -1136,14 +2216,21 @@
             }
             
             UI.showLoading('画像を最適化中...'); 
-            if (!isAppendingMode) State.processedItems = []; 
+            if (!isAppendingMode) {
+                State.processedItems.forEach(i => URL.revokeObjectURL(i.dataUrl));
+                State.processedItems = []; 
+            }
             State.rawImages = [];
             
-            try { 
-                for (let i = 0; i < tf.length; i++) {
+            let failedCount = 0;
+            for (let i = 0; i < tf.length; i++) {
+                try { 
                     State.rawImages.push(await normalizeImage(tf[i])); 
+                } catch(e) { 
+                    failedCount++;
                 }
-            } catch(e) { 
+            }
+            if (failedCount > 0) {
                 UI.showToast('一部の画像の読み込みに失敗しました'); 
             }
             
@@ -1157,33 +2244,36 @@
         }
 
         // Event Listeners for File Inputs
+        const fileInput = document.getElementById('file-input');
         document.getElementById('btn-camera').addEventListener('click', () => { 
             isAppendingMode = false; 
-            document.getElementById('file-input').removeAttribute('capture'); 
-            document.getElementById('file-input').setAttribute('capture', 'environment'); 
-            document.getElementById('file-input').click(); 
+            fileInput.removeAttribute('multiple'); 
+            fileInput.setAttribute('capture', 'environment'); 
+            fileInput.click(); 
         });
         
         document.getElementById('btn-file').addEventListener('click', () => { 
             isAppendingMode = false; 
-            document.getElementById('file-input').removeAttribute('capture'); 
-            document.getElementById('file-input').click(); 
+            fileInput.removeAttribute('capture'); 
+            fileInput.setAttribute('multiple', ''); 
+            fileInput.click(); 
         });
         
         document.getElementById('btn-add-camera').addEventListener('click', () => { 
             isAppendingMode = true; 
-            document.getElementById('file-input').removeAttribute('capture'); 
-            document.getElementById('file-input').setAttribute('capture', 'environment'); 
-            document.getElementById('file-input').click(); 
+            fileInput.removeAttribute('multiple'); 
+            fileInput.setAttribute('capture', 'environment'); 
+            fileInput.click(); 
         });
         
         document.getElementById('btn-add-file').addEventListener('click', () => { 
             isAppendingMode = true; 
-            document.getElementById('file-input').removeAttribute('capture'); 
-            document.getElementById('file-input').click(); 
+            fileInput.removeAttribute('capture'); 
+            fileInput.setAttribute('multiple', ''); 
+            fileInput.click(); 
         });
         
-        document.getElementById('file-input').addEventListener('change', (e) => { 
+        fileInput.addEventListener('change', (e) => { 
             handleFiles(e.target.files); 
             e.target.value = ''; 
         });
@@ -1191,7 +2281,7 @@
         // --- PWA Service Worker Registration ---
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js').then(registration => {
+                navigator.serviceWorker.register('./sw.js').then(registration => {
                     console.log('ServiceWorker registration successful with scope: ', registration.scope);
                 }).catch(err => {
                     console.log('ServiceWorker registration failed: ', err);
@@ -1199,7 +2289,7 @@
             });
         }
 
-        console.log("RetroScan Omni [Phase 2/3 Integrated] Loaded successfully.");
+        console.log('RetroScan Omni [Phase 2/3 Integrated] Loaded successfully.');
     </script>
 </body>
 </html>
