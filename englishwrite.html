@@ -93,6 +93,26 @@
             white-space: nowrap; transform-origin: left bottom;
         }
 
+        /* プレビュー直接入力（インライン編集）用スタイル */
+        .line-row-editable { cursor: text; border-radius: 3px; transition: background-color 0.15s; }
+        .line-row-editable:hover { background-color: rgba(219, 234, 254, 0.45); }
+        .line-row-editing { background-color: rgba(219, 234, 254, 0.25); }
+        .inline-edit-input {
+            position: absolute; left: 0; width: 100%; z-index: 20;
+            background: rgba(239, 246, 255, 0.9);
+            border: none; outline: 2px solid #3b82f6; border-radius: 3px;
+            padding: 0 2px; margin: 0; line-height: 1; box-sizing: border-box;
+            font-family: inherit;
+        }
+        .inline-edit-ruby-input {
+            position: absolute; left: 0; top: 0; width: 100%; z-index: 21;
+            font-family: 'Noto Sans JP', sans-serif; font-size: 12px; color: #1f2937;
+            background: rgba(254, 249, 195, 0.96);
+            border: none; outline: 1.5px solid #d97706; border-radius: 2px;
+            padding: 0 3px; margin: 0; box-sizing: border-box;
+        }
+        .inline-edit-transparent { color: #6b7280 !important; }
+
         .page-number { position: absolute; font-family: 'Noto Sans JP', sans-serif; font-size: 14px; color: #4b5563; z-index: 5; }
         .page-number.top-right { text-align: right; }
         .page-number.bottom-center { left: 0; width: 100%; text-align: center; }
@@ -519,6 +539,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
         let audioContext = null;
         let toastTimer = null;
         let ttsRequestId = 0;
+        let genRequestId = 0;
         let ttsCache = { text: '', buffer: null };
         let lastTextBackup = null;
         let draftSaveTimer = null;
@@ -527,6 +548,9 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
         let isRequestCancelledByUser = false;
         let isGenerating = false;
         let cachedSpeechVoices = [];
+        let activeInlineEditor = null;
+        let lastLayoutMetrics = null;
+        let lastInlineOpenTime = 0;
 
         const state = { orientation: 'portrait', columns: 1, rows: 10, zoom: 1.0, text: "" };
 
@@ -887,7 +911,23 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             else if (fontFamily === 'font-playpen') { scaleInput.value = 0.80; offsetInput.value = -15; }
             else if (fontFamily === 'font-quicksand') { scaleInput.value = 0.85; offsetInput.value = -14; }
             else { scaleInput.value = 0.85; offsetInput.value = -15; }
-            updateLayoutUI(skipUpdate); 
+            updateLayoutUI(skipUpdate);
+            if (!skipUpdate && document.fonts && typeof document.fonts.load === 'function') {
+                const fontMap = {
+                    'font-block': '16px "Comic Neue"',
+                    'font-cursive': '16px "Dancing Script"',
+                    'font-playpen': '16px "Playpen Sans"',
+                    'font-quicksand': '16px "Quicksand"'
+                };
+                const fontSpec = fontMap[fontFamily];
+                if (fontSpec && !document.fonts.check(fontSpec)) {
+                    document.fonts.load(fontSpec).then(() => {
+                        if (document.getElementById('font-family').value === fontFamily) {
+                            updateLayout();
+                        }
+                    }).catch(() => {});
+                }
+            }
         }
 
         function updateLayoutUI(skipUpdate = false) {
@@ -923,7 +963,8 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                         ruby: '',
                         rubyScale: 1.0,
                         originalIndex: item.originalIndex,
-                        overrideColorClass: null
+                        overrideColorClass: null,
+                        isGeneratedBlank: true
                     });
                 } else if (practiceMode === 'model-blank') {
                     expanded.push({
@@ -938,7 +979,8 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                         ruby: '',
                         rubyScale: 1.0,
                         originalIndex: item.originalIndex,
-                        overrideColorClass: null
+                        overrideColorClass: null,
+                        isGeneratedBlank: true
                     });
                 } else if (practiceMode === 'model-trace-blank') {
                     expanded.push({
@@ -960,7 +1002,8 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                         ruby: '',
                         rubyScale: 1.0,
                         originalIndex: item.originalIndex,
-                        overrideColorClass: null
+                        overrideColorClass: null,
+                        isGeneratedBlank: true
                     });
                 } else {
                     expanded.push(item);
@@ -1007,6 +1050,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
         }
 
         function updateLayout() {
+            activeInlineEditor = null;
             state.columns = parseInt(document.getElementById('columns').value);
             state.rows = parseInt(document.getElementById('rows').value);
             state.text = document.getElementById('main-text').value;
@@ -1056,6 +1100,19 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
 
             const wrappedLines = processTextForWrapping(state.text, fontFamily, fontSizePx, state.columns, rubyType, extraMargin, bindingType);
             const processedLines = expandPracticeLines(wrappedLines, practiceMode, textColorClass);
+
+            lastLayoutMetrics = {
+                rowHeightPx: rowHeightPx,
+                rubyHeightPx: rubyHeightPx,
+                fourLinesHeightPx: fourLinesHeightPx,
+                fontSizePx: fontSizePx,
+                fontOffset: fontOffset,
+                textColorClass: textColorClass,
+                showRuby: showRuby,
+                rubyType: rubyType,
+                practiceMode: practiceMode,
+                processedCount: processedLines.length
+            };
             const linesPerPage = state.rows * state.columns;
             const totalPages = Math.max(1, Math.ceil(processedLines.length / linesPerPage));
             const totalSlots = totalPages * linesPerPage;
@@ -1158,18 +1215,29 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                         linesBg.innerHTML = fourLinesSvgHtml;
                         lineDiv.appendChild(linesBg);
 
+                        const currentSlotIndex = lineIndex;
+                        lineDiv.setAttribute('data-slot-index', currentSlotIndex);
+
                         if (lineIndex < processedLines.length) {
                             const lineData = processedLines[lineIndex];
-                            
-                            // 連動用イベントとスタイルの追加
-                            lineDiv.setAttribute('data-line-index', lineData.originalIndex);
-                            lineDiv.classList.add('cursor-pointer', 'hover:bg-blue-100', 'transition-colors', 'duration-150', 'rounded');
-                            lineDiv.onclick = (e) => {
-                                e.stopPropagation();
-                                jumpToLine(lineData.originalIndex);
-                            };
-
                             const effectiveColorClass = lineData.overrideColorClass || textColorClass;
+
+                            if (!lineData.isGeneratedBlank) {
+                                lineDiv.setAttribute('data-line-index', lineData.originalIndex);
+                                lineDiv.setAttribute('data-editable', 'true');
+                                lineDiv.setAttribute('data-color-class', effectiveColorClass);
+                                lineDiv.title = showRuby
+                                    ? 'クリックして直接編集（上：ルビ / 下：英語・Enterで次行・Tabで移動）'
+                                    : 'クリックして直接編集（Enterで次行・Escでキャンセル）';
+                                lineDiv.classList.add('line-row-editable');
+                                lineDiv.onmousedown = (e) => {
+                                    handlePreviewRowMouseDown(e, lineDiv);
+                                };
+                                lineDiv.onclick = (e) => {
+                                    handlePreviewRowClick(e, lineDiv);
+                                };
+                            }
+
                             const textSpan = document.createElement('div');
                             textSpan.className = 'text-content ' + effectiveColorClass;
                             textSpan.style.fontSize = fontSizePx + 'px'; textSpan.style.top = rubyHeightPx + 'px'; textSpan.style.height = fourLinesHeightPx + 'px';
@@ -1190,6 +1258,17 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                                 rubySpan.textContent = lineData.ruby;
                                 lineDiv.appendChild(rubySpan);
                             }
+                        } else {
+                            lineDiv.setAttribute('data-new-slot', 'true');
+                            lineDiv.setAttribute('data-color-class', textColorClass);
+                            lineDiv.title = 'クリックして新しい行を直接入力';
+                            lineDiv.classList.add('line-row-editable');
+                            lineDiv.onmousedown = (e) => {
+                                handlePreviewRowMouseDown(e, lineDiv);
+                            };
+                            lineDiv.onclick = (e) => {
+                                handlePreviewRowClick(e, lineDiv);
+                            };
                         }
                         lineIndex++; colDiv.appendChild(lineDiv);
                     }
@@ -1208,12 +1287,18 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                     const pageNumDiv = document.createElement('div');
                     pageNumDiv.className = 'page-number ' + pageNumPos; pageNumDiv.textContent = pageText;
                     
-                    // ページ番号が穴あけやヘッダー・4線に被らないよう、余白中央へ動的に配置
+                    // ページ番号が穴あけ（とじしろ）やヘッダー・4線に被らないよう、本文側余白の中央へ動的に配置
+                    const topBindingOffset = Math.max(0, pTop - paddingBase);
+                    const bottomBindingOffset = Math.max(0, pBottom - paddingBase);
+                    const marginCenterOffset = Math.max(6, (paddingBase - 18) / 2);
                     if (pageNumPos === 'top-right') {
                         pageNumDiv.style.right = pRight + 'px';
-                        pageNumDiv.style.top = Math.max(6, (pTop - 18) / 2) + 'px';
+                        pageNumDiv.style.top = (topBindingOffset + marginCenterOffset) + 'px';
                     } else if (pageNumPos === 'bottom-center') {
-                        pageNumDiv.style.bottom = Math.max(6, (pBottom - 18) / 2) + 'px';
+                        pageNumDiv.style.left = pLeft + 'px';
+                        pageNumDiv.style.right = pRight + 'px';
+                        pageNumDiv.style.width = 'auto';
+                        pageNumDiv.style.bottom = (bottomBindingOffset + marginCenterOffset) + 'px';
                     }
                     
                     page.appendChild(pageNumDiv);
@@ -1354,7 +1439,326 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             }, window.innerWidth < 768 ? 300 : 50);
         }
 
+        function getEditableLineParts(line) {
+            if (!line) return { en: '', ja: '', kana: '' };
+            const parts = splitLineParts(line);
+            return {
+                en: (parts[0] || '').trim(),
+                ja: (parts[1] || '').trim(),
+                kana: (parts[2] || '').trim()
+            };
+        }
+
+        function buildLineFromParts(en, ja, kana) {
+            const cleanEn = (en || '').trim();
+            const cleanJa = (ja || '').trim();
+            const cleanKana = (kana || '').trim();
+            if (!cleanEn && !cleanJa && !cleanKana) return '';
+            if (cleanKana) return cleanEn + ' / ' + cleanJa + ' / ' + cleanKana;
+            if (cleanJa) return cleanEn + ' / ' + cleanJa;
+            return cleanEn;
+        }
+
+        function commitActiveInlineEdit() {
+            if (activeInlineEditor && typeof activeInlineEditor.commit === 'function') {
+                activeInlineEditor.commit(false);
+            }
+        }
+
+        function openPreviewRowFromEvent(e, lineDiv) {
+            if (!lastLayoutMetrics) return;
+
+            const rect = lineDiv.getBoundingClientRect();
+            const relRatio = rect.height > 0 ? (e.clientY - rect.top) / rect.height : 1;
+            const rubyRatio = lastLayoutMetrics.rowHeightPx > 0 ? (lastLayoutMetrics.rubyHeightPx / lastLayoutMetrics.rowHeightPx) : 0;
+            const clickedField = (lastLayoutMetrics.showRuby && relRatio < rubyRatio) ? 'ruby' : 'english';
+
+            const slotIndex = parseInt(lineDiv.getAttribute('data-slot-index'), 10);
+            const isNewSlot = lineDiv.getAttribute('data-new-slot') === 'true';
+            const lineIndexAttr = lineDiv.getAttribute('data-line-index');
+            const targetLineIndex = lineIndexAttr !== null ? parseInt(lineIndexAttr, 10) : -1;
+
+            if (activeInlineEditor) {
+                activeInlineEditor.commit(false);
+            }
+
+            if (isNewSlot) {
+                const refreshedSlot = document.querySelector('#pages-container .line-row[data-slot-index="' + slotIndex + '"]');
+                if (!refreshedSlot) return;
+                if (refreshedSlot.getAttribute('data-new-slot') === 'true') {
+                    openInlineEditor(refreshedSlot, -1, clickedField, true, false);
+                } else if (refreshedSlot.getAttribute('data-editable') === 'true') {
+                    const idx = parseInt(refreshedSlot.getAttribute('data-line-index'), 10);
+                    openInlineEditor(refreshedSlot, idx, clickedField, false, false);
+                }
+            } else {
+                let refreshedRow = document.querySelector('#pages-container .line-row[data-slot-index="' + slotIndex + '"][data-line-index="' + targetLineIndex + '"]');
+                if (!refreshedRow) {
+                    refreshedRow = document.querySelector('#pages-container .line-row[data-line-index="' + targetLineIndex + '"][data-editable="true"]');
+                }
+                if (refreshedRow) {
+                    openInlineEditor(refreshedRow, targetLineIndex, clickedField, false, false);
+                }
+            }
+        }
+
+        function handlePreviewRowMouseDown(e, lineDiv) {
+            if (e.button !== 0) return;
+            if (e.target && e.target.tagName === 'INPUT') return;
+            if (!activeInlineEditor) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+            openPreviewRowFromEvent(e, lineDiv);
+        }
+
+        function handlePreviewRowClick(e, lineDiv) {
+            if (e.target && e.target.tagName === 'INPUT') return;
+            if (Date.now() - lastInlineOpenTime < 150) return;
+
+            e.stopPropagation();
+            openPreviewRowFromEvent(e, lineDiv);
+        }
+
+        function openInlineEditorByLineOrSlot(targetLineIndex, field, allowCreateNewPage) {
+            const existingRow = document.querySelector('#pages-container .line-row[data-line-index="' + targetLineIndex + '"][data-editable="true"]');
+            if (existingRow) {
+                openInlineEditor(existingRow, targetLineIndex, field, false, false);
+                return;
+            }
+            const nextEmptySlot = document.querySelector('#pages-container .line-row[data-new-slot="true"]');
+            if (nextEmptySlot) {
+                openInlineEditor(nextEmptySlot, -1, field, true, false);
+                return;
+            }
+            if (allowCreateNewPage) {
+                const textarea = document.getElementById('main-text');
+                const currentRaw = textarea.value;
+                const lines = currentRaw === '' ? [] : currentRaw.split('\n');
+                const newLineIndex = lines.length;
+                textarea.value = currentRaw === '' ? '' : (currentRaw + '\n');
+                updateLayout();
+                const newRow = document.querySelector('#pages-container .line-row[data-line-index="' + newLineIndex + '"][data-editable="true"]');
+                if (newRow) {
+                    openInlineEditor(newRow, newLineIndex, field, false, true);
+                }
+            }
+        }
+
+        function openInlineEditor(lineDiv, targetLineIndex, field, isNewSlot, isAutoAppendedBlank) {
+            if (!lineDiv || !lastLayoutMetrics) return;
+
+            lastInlineOpenTime = Date.now();
+            const textarea = document.getElementById('main-text');
+            const rawText = textarea.value;
+            const rawLines = rawText === '' ? [] : rawText.split('\n');
+            const slotIndex = parseInt(lineDiv.getAttribute('data-slot-index'), 10);
+
+            let blankPadCount = 0;
+            let resolvedLineIndex = targetLineIndex;
+            if (isNewSlot) {
+                if (lastLayoutMetrics.practiceMode === 'none') {
+                    blankPadCount = Math.max(0, slotIndex - lastLayoutMetrics.processedCount);
+                }
+                resolvedLineIndex = rawLines.length + blankPadCount;
+            }
+
+            const existingLine = (!isNewSlot && resolvedLineIndex >= 0 && resolvedLineIndex < rawLines.length) ? rawLines[resolvedLineIndex] : '';
+            const parts = getEditableLineParts(existingLine);
+            const rubyType = lastLayoutMetrics.rubyType;
+
+            let initialValue = '';
+            if (field === 'ruby') {
+                if (rubyType === 'kana') {
+                    initialValue = parts.kana;
+                } else if (rubyType === 'both') {
+                    initialValue = parts.kana ? (parts.ja + ' / ' + parts.kana) : parts.ja;
+                } else {
+                    initialValue = parts.ja;
+                }
+            } else {
+                initialValue = parts.en;
+            }
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.value = initialValue;
+            input.autocomplete = 'off';
+            input.spellcheck = false;
+
+            const existingTextEl = lineDiv.querySelector('.text-content');
+            const existingRubyEl = lineDiv.querySelector('.ruby-content');
+
+            if (field === 'ruby') {
+                input.className = 'inline-edit-ruby-input';
+                input.style.height = Math.max(16, lastLayoutMetrics.rubyHeightPx) + 'px';
+                if (rubyType === 'kana') input.placeholder = 'カタカナ発音を入力...';
+                else if (rubyType === 'both') input.placeholder = '日本語訳 / カタカナ発音';
+                else input.placeholder = '日本語訳を入力...';
+                if (existingRubyEl) existingRubyEl.style.visibility = 'hidden';
+            } else {
+                const colorClass = lineDiv.getAttribute('data-color-class') || lastLayoutMetrics.textColorClass;
+                const extraColorClass = colorClass === 'color-transparent' ? ' inline-edit-transparent' : (' ' + colorClass);
+                input.className = 'inline-edit-input' + extraColorClass;
+                input.style.fontSize = lastLayoutMetrics.fontSizePx + 'px';
+                input.style.top = lastLayoutMetrics.rubyHeightPx + 'px';
+                input.style.height = lastLayoutMetrics.fourLinesHeightPx + 'px';
+                input.style.transform = 'translateY(' + lastLayoutMetrics.fontOffset + '%)';
+                input.placeholder = '英語を入力...';
+                if (existingTextEl) existingTextEl.style.visibility = 'hidden';
+            }
+
+            lineDiv.classList.add('line-row-editing');
+            lineDiv.appendChild(input);
+
+            let isFinished = false;
+            let isComposing = false;
+
+            const finish = (shouldSave, moveAction) => {
+                if (isFinished) return;
+                isFinished = true;
+                activeInlineEditor = null;
+
+                const newVal = input.value.replace(/[\r\n]/g, '');
+                let savedLineIndex = resolvedLineIndex;
+                let hasContentForNewSlot = false;
+                let removedAutoBlank = false;
+
+                if (shouldSave) {
+                    let nextEn = parts.en;
+                    let nextJa = parts.ja;
+                    let nextKana = parts.kana;
+
+                    if (field === 'ruby') {
+                        if (rubyType === 'kana') {
+                            nextKana = newVal.trim();
+                        } else if (rubyType === 'both') {
+                            const splitRuby = newVal.indexOf('/') !== -1 ? newVal.split('/') : [newVal];
+                            nextJa = (splitRuby[0] || '').trim();
+                            nextKana = splitRuby.length > 1 ? splitRuby.slice(1).join(' ').trim() : '';
+                        } else {
+                            nextJa = newVal.trim();
+                        }
+                    } else {
+                        nextEn = newVal.trim();
+                    }
+
+                    const rebuiltLine = buildLineFromParts(nextEn, nextJa, nextKana);
+                    const currentRaw = textarea.value;
+                    const lines = currentRaw === '' ? [] : currentRaw.split('\n');
+                    let updatedRaw = currentRaw;
+
+                    if (isNewSlot) {
+                        if (rebuiltLine !== '') {
+                            hasContentForNewSlot = true;
+                            while (lines.length < resolvedLineIndex) {
+                                lines.push('');
+                            }
+                            lines[resolvedLineIndex] = rebuiltLine;
+                            updatedRaw = lines.join('\n');
+                        }
+                    } else if (isAutoAppendedBlank && rebuiltLine === '' && resolvedLineIndex === lines.length - 1) {
+                        lines.pop();
+                        textarea.value = lines.join('\n');
+                        removedAutoBlank = true;
+                    } else {
+                        if (resolvedLineIndex >= 0 && resolvedLineIndex < lines.length) {
+                            lines[resolvedLineIndex] = rebuiltLine;
+                            updatedRaw = lines.join('\n');
+                        }
+                    }
+
+                    if (!removedAutoBlank && updatedRaw !== currentRaw) {
+                        if (isAutoAppendedBlank && resolvedLineIndex === lines.length - 1) {
+                            const prevLines = currentRaw === '' ? [] : currentRaw.split('\n');
+                            if (prevLines.length > 0 && prevLines[prevLines.length - 1] === '') {
+                                prevLines.pop();
+                            }
+                            textarea.value = prevLines.join('\n');
+                        }
+                        backupMainText();
+                        textarea.value = updatedRaw;
+                    }
+                } else if (isAutoAppendedBlank) {
+                    const currentRaw = textarea.value;
+                    const lines = currentRaw === '' ? [] : currentRaw.split('\n');
+                    if (resolvedLineIndex === lines.length - 1 && lines[resolvedLineIndex] === '') {
+                        lines.pop();
+                        textarea.value = lines.join('\n');
+                        removedAutoBlank = true;
+                    }
+                }
+
+                updateLayout();
+
+                if (!shouldSave || !moveAction || removedAutoBlank) return;
+                if (isNewSlot && !hasContentForNewSlot) return;
+
+                if (moveAction === 'next-row') {
+                    openInlineEditorByLineOrSlot(savedLineIndex + 1, 'english', true);
+                } else if (moveAction === 'tab-next') {
+                    if (lastLayoutMetrics && lastLayoutMetrics.showRuby) {
+                        if (field === 'english') {
+                            openInlineEditorByLineOrSlot(savedLineIndex, 'ruby', false);
+                        } else {
+                            openInlineEditorByLineOrSlot(savedLineIndex + 1, 'english', true);
+                        }
+                    } else {
+                        openInlineEditorByLineOrSlot(savedLineIndex + 1, 'english', true);
+                    }
+                } else if (moveAction === 'tab-prev') {
+                    if (lastLayoutMetrics && lastLayoutMetrics.showRuby) {
+                        if (field === 'ruby') {
+                            openInlineEditorByLineOrSlot(savedLineIndex, 'english', false);
+                        } else if (savedLineIndex > 0) {
+                            openInlineEditorByLineOrSlot(savedLineIndex - 1, 'ruby', false);
+                        }
+                    } else if (savedLineIndex > 0) {
+                        openInlineEditorByLineOrSlot(savedLineIndex - 1, 'english', false);
+                    }
+                }
+            };
+
+            activeInlineEditor = {
+                lineIndex: resolvedLineIndex,
+                field: field,
+                commit: (moveAction) => finish(true, moveAction),
+                cancel: () => finish(false, null)
+            };
+
+            input.addEventListener('compositionstart', () => { isComposing = true; });
+            input.addEventListener('compositionend', () => { isComposing = false; });
+
+            input.addEventListener('keydown', (e) => {
+                if (isComposing || e.isComposing || e.keyCode === 229) return;
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    finish(true, e.shiftKey ? null : 'next-row');
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    finish(false, null);
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    finish(true, e.shiftKey ? 'tab-prev' : 'tab-next');
+                }
+            });
+
+            input.addEventListener('blur', () => {
+                finish(true, null);
+            });
+
+            input.focus();
+            try {
+                const len = input.value.length;
+                input.setSelectionRange(len, len);
+                if (typeof lineDiv.scrollIntoView === 'function') {
+                    lineDiv.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                }
+            } catch (err) {}
+        }
+
         function printPage() {
+            commitActiveInlineEdit();
             const printWindow = window.open('', '_blank');
             if (!printWindow) { 
                 showToast('ブラウザのポップアップブロックを解除してください。', true); 
@@ -1415,6 +1819,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
             isRequestCancelledByUser = true;
             isGenerating = false;
             ttsRequestId++;
+            genRequestId++;
             if (activeAbortController) {
                 try { activeAbortController.abort(); } catch (e) {}
                 activeAbortController = null;
@@ -1504,6 +1909,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
         async function callGeminiAPI(apiKey, prompt, append) {
             if (isGenerating) return;
             isGenerating = true;
+            const myGenId = ++genRequestId;
             isRequestCancelledByUser = false;
             showLoading("AIがプリント内容を生成中です...");
             try {
@@ -1514,7 +1920,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 let lastError = null;
 
                 for (let m = 0; m < models.length; m++) {
-                    if (isRequestCancelledByUser) return;
+                    if (myGenId !== genRequestId || isRequestCancelledByUser) return;
                     const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + models[m] + ':generateContent?key=' + encodeURIComponent(apiKey);
                     try {
                         const response = await fetchWithRetry(url, {
@@ -1524,7 +1930,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                         });
                         if (!response.ok) throw new Error('API Request failed: ' + response.status);
                         const result = await response.json();
-                        if (isRequestCancelledByUser) return;
+                        if (myGenId !== genRequestId || isRequestCancelledByUser) return;
                         const text = result.candidates && result.candidates[0] && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts[0] ? result.candidates[0].content.parts[0].text : '';
                         const cleaned = cleanGeneratedText(text);
                         if (cleaned) {
@@ -1533,7 +1939,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                         }
                         throw new Error('Empty response from API');
                     } catch (err) {
-                        if (isRequestCancelledByUser) return;
+                        if (myGenId !== genRequestId || isRequestCancelledByUser) return;
                         lastError = err;
                         if (err.message && (err.message.indexOf('Client Error: 400') !== -1 || err.message.indexOf('Client Error: 401') !== -1 || err.message.indexOf('Client Error: 403') !== -1)) {
                             break;
@@ -1541,7 +1947,7 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                     }
                 }
 
-                if (isRequestCancelledByUser) return;
+                if (myGenId !== genRequestId || isRequestCancelledByUser) return;
                 if (!englishText) {
                     throw lastError || new Error('テキストを生成できませんでした');
                 }
@@ -1553,12 +1959,14 @@ to eating cake. / ケーキを食べるのを / トゥ イーティング ケー
                 updateLayout();
                 showToast(append ? "テキストを追加しました！" : "テキストを上書き生成しました！");
             } catch (error) { 
-                if (isRequestCancelledByUser) return;
+                if (myGenId !== genRequestId || isRequestCancelledByUser) return;
                 console.warn("API Error:", error.message); 
                 showToast(formatApiErrorMessage(error, apiKey), true); 
             } finally {
-                isGenerating = false;
-                hideLoading();
+                if (myGenId === genRequestId) {
+                    isGenerating = false;
+                    hideLoading();
+                }
             }
         }
 
