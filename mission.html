@@ -1,26 +1,27 @@
 <!DOCTYPE html>
 <html lang="ja" class="dark">
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<link rel="manifest" href="./manifest_mission.json" />
-
-<link rel="icon" type="image/png" href="https://akamako777.github.io/adom-s.lab/plannavi.png" />
-<link rel="apple-touch-icon" sizes="180x180" href="https://akamako777.github.io/adom-s.lab/plannavi.png" />
-<meta name="theme-color" content="#6366f1" />
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="manifest" href="./manifest_mission.json" />
+
+    <link rel="icon" type="image/png" href="https://akamako777.github.io/adom-s.lab/plannavi.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="https://akamako777.github.io/adom-s.lab/plannavi.png" />
+    <meta name="theme-color" content="#6366f1" />
     <title>Mission Ctrl (Flash Edition)</title>
     
     <!-- React & ReactDOM -->
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.6/babel.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.23.6/babel.min.js"></script>
     
     <!-- Marked (Markdown Parser) -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+    <!-- DOMPurify (XSS Sanitizer) -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
 
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.16"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -185,7 +186,7 @@
 </head>
 <body>
     <div class="bg-animated"></div>
-    <div id="root" class="h-screen w-screen overflow-hidden"></div>
+    <div id="root" class="h-[100dvh] w-screen overflow-hidden"></div>
 
     <script type="text/babel">
         // ==========================================
@@ -194,12 +195,185 @@
         
         const apiKey = ""; // Canvas Auto-Auth
 
-        // ★GeminiのURL設定
-        const GEM_URL = "https://gemini.google.com/gem/1YwmlwyaTuHtZw0_nZGT5q_qG1dIlfhrb?usp=sharing";
+        // ★GeminiスキルのURL設定
+        const SKILL_URL = "https://gemini.google.com/customize/skills/d/1JFaFqYL9Czs82m2NZezg1RGUQXT_EU67?usp=sharing";
 
         // Models Configuration
-        const MODEL_PRIMARY = "gemini-3.0-flash"; 
-        const MODEL_FALLBACK = "gemini-2.5-flash";
+        const MODEL_PRIMARY = "gemini-3.8-flash"; 
+        const MODEL_FALLBACK = "gemini-3.5-flash-lite";
+        const FETCH_TIMEOUT_MS = 60000;
+        const COOLDOWN_SECONDS = 35;
+
+        const escapeHtml = (str) => {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        };
+
+        const renderSafeMarkdown = (mdText) => {
+            const safeText = typeof mdText === "string" ? mdText : String(mdText || "");
+            const rawHtml = marked.parse(safeText);
+            if (window.DOMPurify && typeof window.DOMPurify.sanitize === "function") {
+                const sanitized = window.DOMPurify.sanitize(rawHtml, { ADD_ATTR: ['target', 'rel'] });
+                const container = document.createElement('div');
+                container.innerHTML = sanitized;
+                container.querySelectorAll('a').forEach((anchor) => {
+                    anchor.setAttribute('target', '_blank');
+                    anchor.setAttribute('rel', 'noopener noreferrer');
+                });
+                return container.innerHTML;
+            }
+            return escapeHtml(safeText).replace(/\n/g, "<br>");
+        };
+
+        const parseApiError = async (response) => {
+            let apiMessage = "";
+            let apiStatus = "";
+            const errorReasons = [];
+            try {
+                const errJson = await response.json();
+                if (errJson && errJson.error) {
+                    apiMessage = typeof errJson.error.message === "string" ? errJson.error.message : "";
+                    apiStatus = typeof errJson.error.status === "string" ? errJson.error.status : "";
+                    if (Array.isArray(errJson.error.details)) {
+                        errJson.error.details.forEach((d) => {
+                            if (d && typeof d.reason === "string") errorReasons.push(d.reason);
+                        });
+                    }
+                }
+            } catch (e) {}
+
+            const combined = (apiMessage + " " + apiStatus + " " + errorReasons.join(" ")).toUpperCase();
+            const isKeyError =
+                combined.indexOf("API_KEY") !== -1 ||
+                combined.indexOf("API KEY") !== -1 ||
+                combined.indexOf("UNAUTHENTICATED") !== -1 ||
+                combined.indexOf("PERMISSION_DENIED") !== -1;
+            const isAuthError = response.status === 401 || response.status === 403 || (response.status === 400 && isKeyError);
+            const isRateLimit = response.status === 429 || combined.indexOf("RESOURCE_EXHAUSTED") !== -1;
+
+            const err = new Error(apiMessage || ("HTTP Error: " + response.status));
+            err.status = response.status;
+            err.apiMessage = apiMessage;
+            err.isAuthError = isAuthError;
+            err.isRateLimit = isRateLimit;
+            return err;
+        };
+
+        const extractRouteJson = (aiTextRaw) => {
+            const text = typeof aiTextRaw === "string" ? aiTextRaw : "";
+            const tryExtractWithRegex = (regex) => {
+                regex.lastIndex = 0;
+                let match;
+                while ((match = regex.exec(text)) !== null) {
+                    try {
+                        const parsed = JSON.parse(match[1].trim());
+                        if (parsed && Array.isArray(parsed.route)) {
+                            const before = text.slice(0, match.index);
+                            const after = text.slice(match.index + match[0].length);
+                            return {
+                                route: parsed.route,
+                                displayMessage: (before + "\n" + after).replace(/\n{3,}/g, "\n\n").trim()
+                            };
+                        }
+                    } catch (e) {}
+                }
+                return null;
+            };
+
+            const tagResult = tryExtractWithRegex(/<<<JSON([\s\S]*?)JSON>>>/g);
+            if (tagResult) return tagResult;
+
+            const fenceRegex = new RegExp("\\x60\\x60\\x60(?:json)?\\s*([\\s\\S]*?)\\x60\\x60\\x60", "gi");
+            const fenceResult = tryExtractWithRegex(fenceRegex);
+            if (fenceResult) return fenceResult;
+
+            return {
+                route: null,
+                displayMessage: text.replace(/<<<JSON[\s\S]*?JSON>>>/g, "").trim()
+            };
+        };
+
+        const mergeRouteWithExisting = (rawRoute, currentData) => {
+            const safeRaw = Array.isArray(rawRoute) ? rawRoute : [];
+            const safeCurrent = Array.isArray(currentData) ? currentData : [];
+            const validStatuses = { pending: true, current: true, completed: true, skipped: true };
+
+            let nextSeq = 1;
+            const bumpSeqFromId = (val) => {
+                const num = Number(val);
+                if (Number.isFinite(num) && num >= nextSeq) {
+                    nextSeq = Math.floor(num) + 1;
+                }
+            };
+            safeCurrent.forEach((item) => { if (item) bumpSeqFromId(item.id); });
+            safeRaw.forEach((item) => { if (item) bumpSeqFromId(item.id); });
+
+            const seenNewIds = new Set();
+            const normalized = safeRaw.filter(Boolean).map((item) => {
+                let itemId = item.id;
+                const isMissing = itemId === undefined || itemId === null || itemId === "";
+                const idKey = String(itemId);
+                if (isMissing || seenNewIds.has(idKey)) {
+                    itemId = nextSeq++;
+                }
+                seenNewIds.add(String(itemId));
+                return {
+                    id: itemId,
+                    name: typeof item.name === "string" ? item.name : String(item.name || ""),
+                    address: typeof item.address === "string" ? item.address : String(item.address || ""),
+                    note: typeof item.note === "string" ? item.note : String(item.note || ""),
+                    status: validStatuses[item.status] ? item.status : "pending"
+                };
+            });
+
+            const usedOldIndices = new Set();
+            const matchedStatuses = new Array(normalized.length).fill(null);
+
+            normalized.forEach((newItem, idx) => {
+                for (let i = 0; i < safeCurrent.length; i++) {
+                    if (usedOldIndices.has(i)) continue;
+                    const oldItem = safeCurrent[i];
+                    if (oldItem && String(oldItem.id) === String(newItem.id)) {
+                        usedOldIndices.add(i);
+                        matchedStatuses[idx] = validStatuses[oldItem.status] ? oldItem.status : newItem.status;
+                        break;
+                    }
+                }
+            });
+
+            normalized.forEach((newItem, idx) => {
+                if (matchedStatuses[idx] !== null) return;
+                for (let i = 0; i < safeCurrent.length; i++) {
+                    if (usedOldIndices.has(i)) continue;
+                    const oldItem = safeCurrent[i];
+                    if (oldItem && oldItem.name === newItem.name && oldItem.address === newItem.address) {
+                        usedOldIndices.add(i);
+                        matchedStatuses[idx] = validStatuses[oldItem.status] ? oldItem.status : newItem.status;
+                        break;
+                    }
+                }
+            });
+
+            return normalized.map((newItem, idx) => (
+                matchedStatuses[idx] !== null ? Object.assign({}, newItem, { status: matchedStatuses[idx] }) : newItem
+            ));
+        };
+
+        const fetchWithTimeout = async (url, options, timeoutMs = FETCH_TIMEOUT_MS) => {
+            const controller = new AbortController();
+            const timerId = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const mergedOptions = Object.assign({}, options, { signal: controller.signal });
+                return await fetch(url, mergedOptions);
+            } finally {
+                clearTimeout(timerId);
+            }
+        };
 
         const getSystemPrompt = (lang) => {
             const locale = lang === 'en' ? 'en-US' : (lang === 'zh' ? 'zh-CN' : 'ja-JP');
@@ -265,14 +439,44 @@ Output data in the following JSON format, followed by a brief Markdown explanati
 }
 \`\`\`
 `,
+                zh: `你是专注于“地点确认”和“最短路径”的最强任务规划师。
+当用户输入表格数据（Markdown表格或从Excel复制的文本）时，请尊重其顺序和内容，并准确转换为JSON数据。
+
+【最核心禁止事项】
+1. **绝对禁止ID重复：** 即使路线多次经过同一地点（例如酒店或车站），**只要访问时间点不同，必须分配唯一ID**（例如 ID 5 和 ID 14）。重复ID会导致系统错误。
+2. **保持状态：** 如果上下文中某项已经是 status: "completed"，本次输出必须继续保持 "completed"，不要改回未完成。
+
+【你的职责】
+1. **确认地点（最优先）：** 根据用户输入确定准确的名称和地址。
+2. **规划最短路线：** 提出地理上最合理的访问顺序。
+3. **补充建议：** 如有需要，可建议沿途便利的酒店或设施。
+
+【输出格式】
+请按以下JSON格式输出数据，然后用Markdown做简短说明。
+\`\`\`json
+{
+  "route": [
+    { "id": 1, "name": "正式名称", "address": "地址或Google地图搜索关键词", "note": "备注（营业时间或特色等）", "status": "pending" },
+    ...
+  ]
+}
+\`\`\`
+`,
             };
 
-            const commonPrompt = `
-【Context Info】
-Current Time: ${now}
-Answer in the user's selected language (${lang}).
-`;
+            const commonPrompt = "\n【Context Info】\nCurrent Time: " + now + "\nAnswer in the user's selected language (" + lang + ").\n";
             return (instructions[lang] || instructions.ja) + commonPrompt;
+        };
+
+        const getPrintSystemPrompt = (lang) => {
+            const locale = lang === 'en' ? 'en-US' : (lang === 'zh' ? 'zh-CN' : 'ja-JP');
+            const now = new Date().toLocaleString(locale);
+            const prompts = {
+                ja: "あなたは旅行・巡回プランの編集アシスタントです。与えられたルートデータと会話履歴をもとに、A4印刷用の簡潔で見やすい「ミッション・ブリーフィング（旅のしおり）」を純粋なMarkdown形式のみで作成してください。JSONやコードブロックは一切出力しないでください。",
+                en: "You are a travel itinerary editor. Based on the provided route data and conversation history, create a concise, well-structured 'Mission Guidebook' for A4 printing in pure Markdown only. Do NOT output any JSON or code blocks.",
+                zh: "你是行程手册编辑助手。请根据给定的路线数据和对话记录，仅使用纯Markdown格式编写适合A4打印的简洁《任务简报（旅行手册）》。绝对不要输出任何JSON或代码块。"
+            };
+            return (prompts[lang] || prompts.ja) + "\nCurrent Time: " + now + "\nLanguage: " + lang;
         };
 
         // ==========================================
@@ -283,7 +487,7 @@ Answer in the user's selected language (${lang}).
         const translations = {
             ja: {
                 title: "Mission Ctrl",
-                placeholder: "目的地を入力、またはGemの出力表を貼り付け...",
+                placeholder: "目的地を入力、またはスキルの出力表を貼り付け...",
                 location: "現在地入力",
                 ctrlEnter: "Ctrl+Enterで送信",
                 tabChat: "チャット",
@@ -308,6 +512,9 @@ Answer in the user's selected language (${lang}).
                 geoSuccessPrefix: "[現在地:",
                 geoFailed: "現在地を取得できませんでした。",
                 networkError: "通信に失敗しました。",
+                authError: "APIキーの認証に失敗しました（400/403）。\n左上の歯車ボタン（API設定）から正しいGoogle Gemini APIキーを設定してください。",
+                timeoutError: "通信がタイムアウトしました（60秒）。時間をおいて再度お試しください。",
+                speechNotSupported: "お使いのブラウザは音声入力をサポートしていません。",
                 popupBlocked: "ポップアップがブロックされました。設定を確認してください。",
                 downloadComplete: "バックアップを保存しました。",
                 restoreComplete: "データを復元しました。",
@@ -318,7 +525,7 @@ Answer in the user's selected language (${lang}).
                 themeTooltip: "背景モード切り替え",
                 backupTooltip: "バックアップ (保存/復元)",
                 settingsTooltip: "API設定",
-                geminiTooltip: "最強プランナー(Gem)を開く",
+                geminiTooltip: "最強プランナー(スキル)を開く",
                 generatingReport: "ミッション・ブリーフィング(旅のしおり)を作成中...",
                 searchNearby: "周辺検索",
                 attachTooltip: "画像/PDFを添付",
@@ -332,6 +539,7 @@ Answer in the user's selected language (${lang}).
                 resetTooltip: "リセット",
                 resetConfirm: "【警告】\n現在の会話履歴とルート情報をすべて消去して、初期状態に戻します。\nよろしいですか？",
                 resetComplete: "リセットしました。",
+                resetInitialMessage: "リセットしました。新しい目的地を入力してください。",
                 cancel: "キャンセル",
                 execute: "実行する",
                 deleteConfirm: "以下の項目をリストから削除しますか？\n",
@@ -340,10 +548,18 @@ Answer in the user's selected language (${lang}).
                 deletedLog: "🗑️ リストから削除しました。",
                 analyzing: "解析中...",
                 fallbackMsg: "※標準モデルで再実行しました。",
+                cooldownTitle: "COOLDOWN",
+                cooldownMsg: "レート制限の回復を待機しています...",
+                initialGreeting: "こんにちは！ミッション・コンシェルジュ（Flash Edition）です✨\n\nもし一からプランを考えたい方は、上の**スキルボタン（✨）**からスキルを発動してプラン作成可能です。\n作成したルート表を、こちらに貼り付けてください。\n\nもちろん、巡回したい場所を直接入力してもOKです！",
+                rateLimitError: "APIの利用上限（レート制限: 429）に達しました。\nカウントダウン終了後にもう一度お試しください。",
+                fullMapLimitWarn: "GoogleマップのWeb仕様上、1度に表示できるのは最大11地点（経由地9件）までです。\n未完了地点を優先して先頭11地点を表示しました。",
+                fileReadError: "ファイルの読み込み中にエラーが発生しました。",
+                routeUpdatedMsg: "ルートを更新しました。",
+                unsupportedFileType: "対応していないファイル形式です。画像またはPDFを選択してください。",
             },
             en: {
                 title: "Mission Ctrl",
-                placeholder: "Enter destinations or paste table from Gem...",
+                placeholder: "Enter destinations or paste table from Skill...",
                 location: "Current Loc",
                 ctrlEnter: "Ctrl+Enter to send",
                 tabChat: "Chat",
@@ -368,6 +584,9 @@ Answer in the user's selected language (${lang}).
                 geoSuccessPrefix: "[Location:",
                 geoFailed: "Failed to get location.",
                 networkError: "Network error.",
+                authError: "API key authentication failed (400/403).\nPlease enter a valid Google Gemini API Key in Settings.",
+                timeoutError: "Request timed out (60s). Please try again.",
+                speechNotSupported: "Speech input is not supported by your browser.",
                 popupBlocked: "Popup blocked. Please check settings.",
                 downloadComplete: "Backup saved.",
                 restoreComplete: "Data restored.",
@@ -378,7 +597,7 @@ Answer in the user's selected language (${lang}).
                 themeTooltip: "Toggle Theme",
                 backupTooltip: "Backup (Export/Import)",
                 settingsTooltip: "Settings",
-                geminiTooltip: "Open Ultimate Planner (Gem)",
+                geminiTooltip: "Open Ultimate Planner (Skill)",
                 generatingReport: "Generating Mission Briefing...",
                 searchNearby: "Search Nearby",
                 attachTooltip: "Attach Image/PDF",
@@ -392,6 +611,7 @@ Answer in the user's selected language (${lang}).
                 resetTooltip: "Reset",
                 resetConfirm: "[Warning]\nThis will clear all chat history and route data.\nAre you sure?",
                 resetComplete: "Reset complete.",
+                resetInitialMessage: "Reset complete. Please enter your new destinations.",
                 cancel: "Cancel",
                 execute: "Execute",
                 deleteConfirm: "Remove this item from list?\n",
@@ -400,13 +620,94 @@ Answer in the user's selected language (${lang}).
                 deletedLog: "🗑️ Removed from list.",
                 analyzing: "Analyzing...",
                 fallbackMsg: "* Re-executed with standard model.",
+                cooldownTitle: "COOLDOWN",
+                cooldownMsg: "Waiting for rate limit recovery...",
+                initialGreeting: "Hello! I'm your Mission Concierge (Flash Edition) ✨\n\nIf you want to build a plan from scratch, tap the **Skill button (✨)** above to launch the planner Skill and paste the generated route table here.\n\nOf course, you can also type the places you want to visit directly!",
+                rateLimitError: "API rate limit reached (429).\nPlease try again after the cooldown finishes.",
+                fullMapLimitWarn: "Google Maps Web supports up to 11 stops (9 waypoints) per link.\nOpened the first 11 stops (prioritizing uncompleted stops).",
+                fileReadError: "An error occurred while reading the file.",
+                routeUpdatedMsg: "Route updated.",
+                unsupportedFileType: "Unsupported file type. Please select an image or PDF file.",
+            },
+            zh: {
+                title: "Mission Ctrl",
+                placeholder: "输入目的地，或粘贴技能(Skill)生成的路线表...",
+                location: "输入当前位置",
+                ctrlEnter: "Ctrl+Enter发送",
+                tabChat: "对话",
+                tabMap: "路线确认",
+                listTitle: "Mission List",
+                noRoute: "路线将显示在这里",
+                startNavi: "开始导航",
+                fullMap: "完整路线",
+                fullMapTooltip: "在地图上显示所有目的地",
+                map: "Google地图",
+                now: "NOW",
+                done: "DONE",
+                export: "保存",
+                import: "恢复",
+                print: "打印 / PDF",
+                backupTitle: "备份",
+                errorTitle: "错误",
+                warnTitle: "注意",
+                successTitle: "成功",
+                geoNotSupported: "当前浏览器不支持定位功能。",
+                geoLocating: "正在获取当前位置...",
+                geoSuccessPrefix: "[当前位置:",
+                geoFailed: "无法获取当前位置。",
+                networkError: "通信失败。",
+                authError: "API密钥验证失败（400/403）。\n请在左上角设置中输入有效的Google Gemini API密钥。",
+                timeoutError: "请求超时（60秒），请稍后重试。",
+                speechNotSupported: "当前浏览器不支持语音输入。",
+                popupBlocked: "弹窗已被拦截，请检查浏览器设置。",
+                downloadComplete: "备份已保存。",
+                restoreComplete: "数据已恢复。",
+                invalidFormat: "文件格式无效。",
+                loadFailed: "文件读取失败。",
+                deletedMsg: "已从列表中移除！",
+                langTooltip: "切换语言",
+                themeTooltip: "切换深浅模式",
+                backupTooltip: "备份 (保存/恢复)",
+                settingsTooltip: "API设置",
+                geminiTooltip: "打开最强规划师(技能)",
+                generatingReport: "正在生成任务简报(旅行手册)...",
+                searchNearby: "周边搜索",
+                attachTooltip: "附加图片/PDF",
+                voiceTooltip: "语音输入",
+                sendTooltip: "发送",
+                fileSizeError: "文件过大（最大 10MB）",
+                settingsTitle: "API Settings",
+                apiKeyLabel: "Your Google Gemini API Key",
+                apiKeyPlaceholder: "Enter your API Key here...",
+                saveSettings: "保存",
+                resetTooltip: "重置",
+                resetConfirm: "【警告】\n将清除所有对话记录和路线数据并恢复初始状态。\n确定继续吗？",
+                resetComplete: "已重置。",
+                resetInitialMessage: "已重置。请输入新的目的地。",
+                cancel: "取消",
+                execute: "执行",
+                deleteConfirm: "确定要从列表中删除以下项目吗？\n",
+                completedLog: "✅ 已标记为完成。",
+                pendingLog: "↩️ 已恢复为未完成。",
+                deletedLog: "🗑️ 已从列表中删除。",
+                analyzing: "解析中...",
+                fallbackMsg: "※已使用标准模型重新执行。",
+                cooldownTitle: "COOLDOWN",
+                cooldownMsg: "正在等待速率限制恢复...",
+                initialGreeting: "你好！我是任务礼宾助手（Flash Edition）✨\n\n如果想从零规划行程，请点击上方的**技能按钮（✨）**启动规划技能，并将生成的路线表粘贴到这里。\n\n当然，也可以直接输入您想前往的地点！",
+                rateLimitError: "已达到API速率限制（429）。\n请等待倒计时结束后再试。",
+                fullMapLimitWarn: "受Google地图网页版限制，单次最多显示11个地点（含9个途经点）。\n已优先打开未完成的前11个地点。",
+                fileReadError: "读取文件时发生错误。",
+                routeUpdatedMsg: "路线已更新。",
+                unsupportedFileType: "不支持的文件格式。请选择图片或PDF文件。",
             }
         };
 
-        const useSpeechRecognition = (lang) => {
+        const useSpeechRecognition = (lang, onUnsupported) => {
             const [isListening, setIsListening] = useState(false);
             const [transcript, setTranscript] = useState("");
             const recognitionRef = useRef(null);
+            const isListeningRef = useRef(false);
 
             useEffect(() => {
                 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -415,21 +716,40 @@ Answer in the user's selected language (${lang}).
                     recognition.continuous = false;
                     recognition.lang = lang === 'en' ? 'en-US' : (lang === 'zh' ? 'zh-CN' : 'ja-JP');
                     recognition.interimResults = false;
-                    recognition.onstart = () => setIsListening(true);
-                    recognition.onend = () => setIsListening(false);
+                    recognition.onstart = () => {
+                        isListeningRef.current = true;
+                        setIsListening(true);
+                    };
+                    recognition.onend = () => {
+                        isListeningRef.current = false;
+                        setIsListening(false);
+                    };
+                    recognition.onerror = () => {
+                        isListeningRef.current = false;
+                        setIsListening(false);
+                    };
                     recognition.onresult = (event) => {
                         const text = event.results[0][0].transcript;
                         setTranscript(text);
                     };
                     recognitionRef.current = recognition;
+                    return () => {
+                        isListeningRef.current = false;
+                        setIsListening(false);
+                        try { recognition.abort(); } catch(e) {}
+                    };
                 }
             }, [lang]);
 
             const startListening = () => {
                 if (recognitionRef.current) {
-                    try { recognitionRef.current.start(); } catch(e) { console.log("Already started"); }
-                } else {
-                    alert("Speech API not supported");
+                    if (isListeningRef.current) {
+                        try { recognitionRef.current.stop(); } catch(e) {}
+                    } else {
+                        try { recognitionRef.current.start(); } catch(e) { console.log("Already started"); }
+                    }
+                } else if (typeof onUnsupported === "function") {
+                    onUnsupported();
                 }
             };
 
@@ -455,12 +775,12 @@ Answer in the user's selected language (${lang}).
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-[fadeIn_0.2s_ease-out]">
                     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1 rounded-2xl shadow-2xl max-w-sm w-full">
                         <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-6 relative overflow-hidden">
-                            <h3 className={`text-xl font-bold mb-2 flex items-center gap-2 relative z-10 ${iconStyles[type]}`}>
-                                <i className={`fas fa-${type === 'error' ? 'exclamation-triangle' : (type === 'success' ? 'check-circle' : 'info-circle')}`}></i>
+                            <h3 className={"text-xl font-bold mb-2 flex items-center gap-2 relative z-10 " + iconStyles[type]}>
+                                <i className={"fas fa-" + (type === 'error' ? 'exclamation-triangle' : (type === 'success' ? 'check-circle' : 'info-circle'))}></i>
                                 {title}
                             </h3>
                             <p className="text-slate-700 dark:text-slate-200 mb-6 relative z-10 text-sm leading-relaxed whitespace-pre-line font-medium">{message}</p>
-                            <button onClick={onClose} className={`w-full py-2.5 rounded-lg font-bold text-white bg-gradient-to-r ${typeStyles[type]} shadow-md hover:shadow-lg transition-all`}>OK</button>
+                            <button onClick={onClose} className={"w-full py-2.5 rounded-lg font-bold text-white bg-gradient-to-r " + typeStyles[type] + " shadow-md hover:shadow-lg transition-all"}>OK</button>
                         </div>
                     </div>
                 </div>
@@ -473,14 +793,14 @@ Answer in the user's selected language (${lang}).
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-[fadeIn_0.2s_ease-out]">
                     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1 rounded-2xl shadow-2xl max-w-sm w-full">
                         <div className="bg-slate-50 dark:bg-slate-800/50 rounded-xl p-6 relative overflow-hidden">
-                            <h3 className={`text-xl font-bold mb-2 flex items-center gap-2 relative z-10 ${isDanger ? 'text-red-600 dark:text-red-400' : 'text-indigo-600 dark:text-indigo-400'}`}>
-                                <i className={`fas fa-${isDanger ? 'exclamation-triangle' : 'question-circle'}`}></i>
+                            <h3 className={"text-xl font-bold mb-2 flex items-center gap-2 relative z-10 " + (isDanger ? 'text-red-600 dark:text-red-400' : 'text-indigo-600 dark:text-indigo-400')}>
+                                <i className={"fas fa-" + (isDanger ? 'exclamation-triangle' : 'question-circle')}></i>
                                 {title}
                             </h3>
                             <p className="text-slate-700 dark:text-slate-200 mb-6 relative z-10 text-sm leading-relaxed whitespace-pre-line font-medium">{message}</p>
                             <div className="flex gap-3 relative z-10">
                                 <button onClick={onCancel} className="flex-1 py-2.5 rounded-lg font-bold text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 transition-all">{texts.cancel}</button>
-                                <button onClick={onConfirm} className={`flex-1 py-2.5 rounded-lg font-bold text-white shadow-md hover:shadow-lg transition-all ${isDanger ? 'bg-gradient-to-r from-red-600 to-pink-700' : 'bg-gradient-to-r from-indigo-600 to-blue-600'}`}>{texts.execute}</button>
+                                <button onClick={onConfirm} className={"flex-1 py-2.5 rounded-lg font-bold text-white shadow-md hover:shadow-lg transition-all " + (isDanger ? 'bg-gradient-to-r from-red-600 to-pink-700' : 'bg-gradient-to-r from-indigo-600 to-blue-600')}>{texts.execute}</button>
                             </div>
                         </div>
                     </div>
@@ -499,7 +819,7 @@ Answer in the user's selected language (${lang}).
                     <div className="relative z-20 max-w-md w-full">
                         {cooldown > 0 ? (
                             <div className="animate-[pulse-slow]">
-                                <h2 className="text-3xl font-black text-amber-500 mb-2 tracking-widest uppercase gltich-effect" style={{fontFamily: 'monospace'}}>
+                                <h2 className="text-3xl font-black text-amber-500 mb-2 tracking-widest uppercase glitch-effect" style={{fontFamily: 'monospace'}}>
                                     <i className="fas fa-triangle-exclamation mr-3"></i>
                                     {t.cooldownTitle}
                                 </h2>
@@ -508,7 +828,7 @@ Answer in the user's selected language (${lang}).
                                     {cooldown}<span className="text-2xl text-amber-500 ml-1">s</span>
                                 </div>
                                 <div className="w-full bg-amber-900/50 h-2 rounded-full overflow-hidden border border-amber-800">
-                                    <div className="h-full bg-amber-500 transition-all duration-1000 ease-linear" style={{width: `${(cooldown / 35) * 100}%`}}></div>
+                                    <div className="h-full bg-amber-500 transition-all duration-1000 ease-linear" style={{width: ((cooldown / 35) * 100) + "%"}}></div>
                                 </div>
                             </div>
                         ) : (
@@ -528,7 +848,15 @@ Answer in the user's selected language (${lang}).
             );
         };
 
-        const SettingsModal = ({ isOpen, onClose, t, userApiKey, onApiKeyChange, onSave }) => {
+        const SettingsModal = ({ isOpen, onClose, t, userApiKey, onSave }) => {
+            const [draftKey, setDraftKey] = useState(userApiKey || "");
+
+            useEffect(() => {
+                if (isOpen) {
+                    setDraftKey(userApiKey || "");
+                }
+            }, [isOpen, userApiKey]);
+
             if (!isOpen) return null;
             return (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-[fadeIn_0.2s_ease-out]">
@@ -544,14 +872,14 @@ Answer in the user's selected language (${lang}).
                                     {/* API Key Input Field */}
                                     <input 
                                         type="password" 
-                                        value={userApiKey}
-                                        onChange={(e) => onApiKeyChange(e.target.value)}
+                                        value={draftKey}
+                                        onChange={(e) => setDraftKey(e.target.value)}
                                         placeholder={t.apiKeyPlaceholder}
                                         className="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-indigo-500 transition-colors"
                                     />
 
                                     <p className="text-[10px] text-slate-400 mt-2">
-                                        * Using optimized Flash models (Auto-Selection: v3.0 / v2.5)<br/>
+                                        * Using optimized Flash models (Auto-Selection: 3.8 Flash / 3.5 Flash-Lite)<br/>
                                         * Your key is stored locally in your browser.
                                     </p>
                                     
@@ -562,7 +890,8 @@ Answer in the user's selected language (${lang}).
                                 </div>
                             </div>
                             <div className="flex gap-3">
-                                <button onClick={() => { onSave(); onClose(); }} className="flex-1 py-2 rounded-lg font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md transition-colors">{t.saveSettings}</button>
+                                <button onClick={onClose} className="flex-1 py-2 rounded-lg font-bold text-slate-600 dark:text-slate-300 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors">{t.cancel}</button>
+                                <button onClick={() => { onSave(draftKey); onClose(); }} className="flex-1 py-2 rounded-lg font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-md transition-colors">{t.saveSettings}</button>
                             </div>
                         </div>
                     </div>
@@ -576,21 +905,28 @@ Answer in the user's selected language (${lang}).
         const App = () => {
             const [input, setInput] = useState("");
             const [activeTab, setActiveTab] = useState("chat");
-            // ★修正ポイント2: 初期メッセージの変更
             const [messages, setMessages] = useState([
-                { role: "model", text: "こんにちは！ミッション・コンシェルジュ（Flash Edition）です✨\n\nもし一からプランを考えたい方は、上の**Gemボタン**からプラン作成可能です。\n作成したルート表を、こちらに貼り付けてください。\n\nもちろん、巡回したい場所を直接入力してもOKです！" }
+                { role: "model", text: translations.ja.initialGreeting, isGreeting: true }
             ]);
             const [routeData, setRouteData] = useState([]);
             const [isLoading, setIsLoading] = useState(false);
             const [showOverlay, setShowOverlay] = useState(true); // オーバーレイ表示制御用
+            const [isLocating, setIsLocating] = useState(false);
             const [modal, setModal] = useState({ isOpen: false, title: "", message: "", type: "info" });
             const chatEndRef = useRef(null);
+            const requestIdRef = useRef(0);
             
             // API Key State (Persisted in localStorage)
-            const [userApiKey, setUserApiKey] = useState(localStorage.getItem('missionCtrlApiKey') || "");
+            const [userApiKey, setUserApiKey] = useState(() => {
+                try {
+                    return localStorage.getItem('missionCtrlApiKey') || "";
+                } catch (e) {
+                    return "";
+                }
+            });
 
-            // Initialization Handshake
-            const [history, setHistory] = useState([{ role: "user", parts: [{ text: "Start" }] }]);
+            // Conversation History
+            const [history, setHistory] = useState([]);
             
             const [darkMode, setDarkMode] = useState(true);
             const [lang, setLang] = useState('ja'); 
@@ -605,8 +941,19 @@ Answer in the user's selected language (${lang}).
             const [openMenu, setOpenMenu] = useState(null); 
             const [cooldown, setCooldown] = useState(0); 
 
-            const t = translations[lang];
-            const { isListening, transcript, startListening, setTranscript } = useSpeechRecognition(lang);
+            const t = translations[lang] || translations.ja;
+            const { isListening, transcript, startListening, setTranscript } = useSpeechRecognition(
+                lang,
+                () => setModal({ isOpen: true, title: t.warnTitle, message: t.speechNotSupported, type: "warn" })
+            );
+
+            useEffect(() => {
+                if (cooldown <= 0) return;
+                const timer = setInterval(() => {
+                    setCooldown(prev => (prev > 1 ? prev - 1 : 0));
+                }, 1000);
+                return () => clearInterval(timer);
+            }, [cooldown > 0]);
 
             useEffect(() => {
                 const handleClickOutside = (e) => {
@@ -650,16 +997,36 @@ Answer in the user's selected language (${lang}).
             }, [darkMode]);
 
             // Save API Key
-            const handleSaveSettings = () => {
-                localStorage.setItem('missionCtrlApiKey', userApiKey);
+            const handleSaveSettings = (nextKey) => {
+                const rawKey = nextKey !== undefined ? nextKey : userApiKey;
+                const trimmedKey = (rawKey || "").trim();
+                setUserApiKey(trimmedKey);
+                try {
+                    localStorage.setItem('missionCtrlApiKey', trimmedKey);
+                } catch (e) {
+                    console.warn("Unable to persist API key in localStorage:", e);
+                }
             };
 
             const handleLangChange = (newLang) => {
                 setLang(newLang);
-                setOpenMenu(null); 
+                setOpenMenu(null);
+                const nextT = translations[newLang] || translations.ja;
+                setMessages(prev => {
+                    if (prev.length === 1 && prev[0]) {
+                        if (prev[0].isGreeting) {
+                            return [{ role: "model", text: nextT.initialGreeting, isGreeting: true }];
+                        }
+                        if (prev[0].isResetMsg) {
+                            return [{ role: "model", text: nextT.resetInitialMessage, isResetMsg: true }];
+                        }
+                    }
+                    return prev;
+                });
             };
 
             const handleResetRequest = () => {
+                if (isLoading) return;
                 setConfirmDialog({
                     isOpen: true,
                     title: t.warnTitle,
@@ -671,10 +1038,11 @@ Answer in the user's selected language (${lang}).
             };
 
             const handleDeleteRequest = (id, name) => {
+                if (isLoading || cooldown > 0) return;
                 setConfirmDialog({
                     isOpen: true,
                     title: t.warnTitle,
-                    message: `${t.deleteConfirm}"${name}"`,
+                    message: t.deleteConfirm + '"' + name + '"',
                     actionType: 'DELETE',
                     payload: { id, name },
                     isDanger: true
@@ -684,21 +1052,30 @@ Answer in the user's selected language (${lang}).
             const executeConfirmAction = () => {
                 const { actionType, payload } = confirmDialog;
                 if (actionType === 'RESET') {
+                    requestIdRef.current += 1;
+                    setIsLoading(false);
+                    setShowOverlay(true);
                     setMessages([
-                        { role: "model", text: "リセットしました。新しい目的地を入力してください。" }
+                        { role: "model", text: t.resetInitialMessage, isResetMsg: true }
                     ]);
                     setRouteData([]);
-                    setHistory([{ role: "user", parts: [{ text: "Start" }] }]);
+                    setHistory([]);
                     setAttachment(null);
                     setInput("");
                     setModal({ isOpen: true, title: t.successTitle, message: t.resetComplete, type: "success" });
                 } else if (actionType === 'DELETE') {
+                    if (isLoading || cooldown > 0) {
+                        setConfirmDialog({ ...confirmDialog, isOpen: false });
+                        return;
+                    }
                     const newRouteData = routeData.filter(item => item.id !== payload.id);
                     setRouteData(newRouteData);
-                    setMessages(prev => [...prev, { role: "model", text: `${t.deletedLog} **${payload.name}**` }]);
+                    setMessages(prev => [...prev, { role: "model", text: t.deletedLog + " **" + payload.name + "**" }]);
                     
-                    // 自動再計算（オーバーレイなしで実行）
-                    callGemini("項目削除に伴い、ルートを再最適化してください。", null, newRouteData, false);
+                    // ルートが残っている場合のみ自動再計算（空の場合は削除項目の復活を防ぐためスキップ）
+                    if (newRouteData.length > 0) {
+                        callGemini("項目削除に伴い、ルートを再最適化してください。", null, newRouteData, false, { isBackground: true });
+                    }
                 }
                 setConfirmDialog({ ...confirmDialog, isOpen: false });
             };
@@ -706,6 +1083,13 @@ Answer in the user's selected language (${lang}).
             const handleFileSelect = (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
+                const mimeType = file.type || "";
+                const isSupportedMime = mimeType.startsWith('image/') || mimeType === 'application/pdf';
+                if (!isSupportedMime) {
+                    setModal({ isOpen: true, title: t.warnTitle, message: t.unsupportedFileType, type: "warn" });
+                    e.target.value = '';
+                    return;
+                }
                 if (file.size > 10 * 1024 * 1024) { 
                     setModal({ isOpen: true, title: t.warnTitle, message: t.fileSizeError, type: "warn" });
                     e.target.value = '';
@@ -713,11 +1097,15 @@ Answer in the user's selected language (${lang}).
                 }
                 const reader = new FileReader();
                 reader.onload = (event) => {
-                    const base64Data = event.target.result.split(',')[1];
-                    const mimeType = file.type;
+                    const result = event.target && typeof event.target.result === "string" ? event.target.result : "";
+                    const base64Data = result.indexOf(",") !== -1 ? result.split(',')[1] : "";
+                    if (!base64Data) {
+                        setModal({ isOpen: true, title: t.errorTitle, message: t.fileReadError, type: "error" });
+                        return;
+                    }
                     let previewUrl = null;
                     if (mimeType.startsWith('image/')) {
-                        previewUrl = event.target.result;
+                        previewUrl = result;
                     }
                     setAttachment({
                         data: base64Data,
@@ -725,6 +1113,9 @@ Answer in the user's selected language (${lang}).
                         name: file.name,
                         preview: previewUrl
                     });
+                };
+                reader.onerror = () => {
+                    setModal({ isOpen: true, title: t.errorTitle, message: t.fileReadError, type: "error" });
                 };
                 reader.readAsDataURL(file);
                 e.target.value = ''; 
@@ -740,37 +1131,40 @@ Answer in the user's selected language (${lang}).
             };
 
             const handleGetLocation = () => {
+                if (isLocating) return;
                 if (!navigator.geolocation) {
                     setModal({ isOpen: true, title: t.warnTitle, message: t.geoNotSupported, type: "warn" });
                     return;
                 }
-                const originalPlaceholder = document.getElementById('main-input')?.placeholder;
-                if(document.getElementById('main-input')) document.getElementById('main-input').placeholder = t.geoLocating;
+                setIsLocating(true);
 
                 navigator.geolocation.getCurrentPosition(
                     (position) => {
                         const { latitude, longitude } = position.coords;
-                        setInput(prev => (prev ? prev + "\n" : "") + `${t.geoSuccessPrefix} ${latitude}, ${longitude}]`);
-                        if(document.getElementById('main-input')) document.getElementById('main-input').placeholder = originalPlaceholder;
+                        setInput(prev => (prev ? prev + "\n" : "") + t.geoSuccessPrefix + " " + latitude + ", " + longitude + "]");
+                        setIsLocating(false);
                     },
                     (error) => {
                         setModal({ isOpen: true, title: t.warnTitle, message: t.geoFailed, type: "warn" });
-                        if(document.getElementById('main-input')) document.getElementById('main-input').placeholder = originalPlaceholder;
-                    }
+                        setIsLocating(false);
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
                 );
             };
 
             // ==========================================
-            //  INTELLIGENT API CALLER (No wait logic)
+            //  INTELLIGENT API CALLER
             // ==========================================
-            // showOverlay引数を追加：デフォルトtrue。Done/Delete時はfalseにしてオーバーレイを出さない
-            const callGemini = async (userText, displayText = null, overrideRouteData = null, isOverlayVisible = true) => {
-                if (isLoading) return; 
+            const callGemini = async (userText, displayText = null, overrideRouteData = null, isOverlayVisible = true, options = {}) => {
+                if (isLoading || cooldown > 0) return; 
+                const reqId = ++requestIdRef.current;
+                const isBackground = Boolean(options && options.isBackground);
+                const activeAttachment = isBackground ? null : attachment;
                 setIsLoading(true);
                 setShowOverlay(isOverlayVisible);
                 
                 // Use User API Key if available, otherwise use Canvas Auto-Auth Key
-                const effectiveKey = userApiKey || apiKey;
+                const effectiveKey = (userApiKey || "").trim() || apiKey;
 
                 // Construct Request Payload
                 const constructPayload = (text) => {
@@ -778,13 +1172,13 @@ Answer in the user's selected language (${lang}).
                     const currentRouteJson = JSON.stringify(currentData.map(r => ({
                         id: r.id, name: r.name, status: r.status, address: r.address
                     })));
-                    const systemContext = `[System: Current Client Route State]\n${currentRouteJson}\n---\n`;
+                    const systemContext = "[System: Current Client Route State]\n" + currentRouteJson + "\n---\n";
                     const effectiveUserText = currentData.length > 0 
                         ? systemContext + "User Request: " + text 
                         : text;
                     const userParts = [{ text: effectiveUserText }];
-                    if (attachment) {
-                        userParts.push({ inlineData: { mimeType: attachment.mimeType, data: attachment.data } });
+                    if (activeAttachment) {
+                        userParts.push({ inlineData: { mimeType: activeAttachment.mimeType, data: activeAttachment.data } });
                     }
                     return {
                         contents: [...history, { role: "user", parts: userParts }],
@@ -793,112 +1187,98 @@ Answer in the user's selected language (${lang}).
                 };
 
                 const executeRequest = async () => {
-                    // 1. Try Primary Model (Gemini 3 Flash)
+                    // 1. Try Primary Model (Gemini 3.8 Flash)
                     let usedModel = MODEL_PRIMARY;
                     let payload = constructPayload(userText);
-                    let url = `https://generativelanguage.googleapis.com/v1beta/models/${usedModel}:generateContent?key=${effectiveKey}`;
+                    let url = "https://generativelanguage.googleapis.com/v1beta/models/" + usedModel + ":generateContent?key=" + encodeURIComponent(effectiveKey);
                     
                     try {
-                        let response = await fetch(url, {
+                        let response = await fetchWithTimeout(url, {
                             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
                         });
 
-                        // 2. Fallback Logic: If 404/400, try Backup Model (Gemini 2.5 Flash) immediately
+                        // 2. Fallback Logic: If non-ok (except auth error), try Backup Model (Gemini 3.5 Flash-Lite)
                         if (!response.ok) {
-                            console.warn(`Primary model ${usedModel} failed (${response.status}). Switching to fallback...`);
+                            const primaryErr = await parseApiError(response);
+                            if (primaryErr.isAuthError) {
+                                throw primaryErr;
+                            }
+                            console.warn("Primary model " + usedModel + " failed (" + primaryErr.status + "). Switching to fallback...");
                             usedModel = MODEL_FALLBACK;
-                            url = `https://generativelanguage.googleapis.com/v1beta/models/${usedModel}:generateContent?key=${effectiveKey}`;
-                            response = await fetch(url, {
+                            url = "https://generativelanguage.googleapis.com/v1beta/models/" + usedModel + ":generateContent?key=" + encodeURIComponent(effectiveKey);
+                            response = await fetchWithTimeout(url, {
                                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
                             });
-                            if (!response.ok) throw new Error(`Fallback model also failed: ${response.status}`);
+                            if (!response.ok) {
+                                throw await parseApiError(response);
+                            }
                         }
 
                         const data = await response.json();
-                        if (!data.candidates?.[0]) throw new Error("No response candidates.");
+                        if (reqId !== requestIdRef.current) return;
 
-                        const aiTextRaw = data.candidates[0].content.parts[0].text;
-                        const jsonMatch = aiTextRaw.match(/<<<JSON([\s\S]*?)JSON>>>/);
-                        let displayMessage = aiTextRaw.replace(/<<<JSON[\s\S]*?JSON>>>/g, "").trim();
-                        displayMessage = displayMessage.replace(/```json[\s\S]*?```/g, "").trim();
+                        const responseParts = data.candidates?.[0]?.content?.parts || [];
+                        const aiTextRaw = responseParts.filter(p => typeof p.text === "string").map(p => p.text).join("\n");
+                        if (!aiTextRaw) throw new Error("No response candidates.");
 
-                        if (jsonMatch) {
-                            try {
-                                const jsonData = JSON.parse(jsonMatch[1]);
-                                if (jsonData.route) {
-                                    // ★ステータス維持 & マージロジック
-                                    // AIが生成した新しいリストの各アイテムに対し、既存リストからステータスを引き継ぐ
-                                    // IDが同じならステータスを優先。
-                                    const currentData = overrideRouteData || routeData;
-                                    
-                                    // 重複IDチェック & リナンバリング (安全策)
-                                    // IDの出現回数をカウント
-                                    const idCounts = {};
-                                    jsonData.route.forEach(r => { idCounts[r.id] = (idCounts[r.id] || 0) + 1; });
-                                    
-                                    // 重複がある場合のみリナンバリング実行
-                                    let safeRoute = jsonData.route;
-                                    const hasDuplicate = Object.values(idCounts).some(c => c > 1);
-                                    if (hasDuplicate) {
-                                        safeRoute = jsonData.route.map((item, idx) => ({ ...item, id: idx + 1000 })); // 仮ID
-                                    }
+                        const extracted = extractRouteJson(aiTextRaw);
+                        const displayMessage = extracted.displayMessage;
 
-                                    const mergedRoute = safeRoute.map(newItem => {
-                                        // IDでマッチング
-                                        const originalItem = currentData.find(oldItem => oldItem.id === newItem.id);
-                                        // 名前でマッチング（IDが変わった場合の保険）
-                                        const nameMatchItem = !originalItem && currentData.find(oldItem => oldItem.name === newItem.name && oldItem.address === newItem.address);
-                                        
-                                        const matched = originalItem || nameMatchItem;
-                                        
-                                        if (matched) {
-                                            return { ...newItem, status: matched.status };
-                                        }
-                                        return newItem;
-                                    });
-                                    
-                                    setRouteData(mergedRoute);
-                                }
-                            } catch (e) { console.error(e); }
-                        } else {
-                             // Fallback for raw JSON block
-                             const rawJsonMatch = aiTextRaw.match(/```json([\s\S]*?)```/);
-                             if (rawJsonMatch) {
-                                try {
-                                    const jsonData = JSON.parse(rawJsonMatch[1]);
-                                    if (jsonData.route) {
-                                        // 同様のマージ処理
-                                        const currentData = overrideRouteData || routeData;
-                                        const mergedRoute = jsonData.route.map(newItem => {
-                                            const matched = currentData.find(oldItem => oldItem.id === newItem.id);
-                                            return matched ? { ...newItem, status: matched.status } : newItem;
-                                        });
-                                        setRouteData(mergedRoute);
-                                    }
-                                } catch (e) { console.error(e); }
-                             }
+                        if (extracted.route) {
+                            const currentData = overrideRouteData || routeData;
+                            const mergedRoute = mergeRouteWithExisting(extracted.route, currentData);
+                            setRouteData(mergedRoute);
                         }
 
                         // Add messages to state
-                        const msgToShow = displayText || userText;
-                        const userMsgText = attachment ? `[📎 ${attachment.name}] ${msgToShow}` : msgToShow;
+                        const effectiveDisplayMessage = (!displayMessage.trim() && extracted.route && !isBackground)
+                            ? t.routeUpdatedMsg
+                            : displayMessage;
+                        const modelDisplayText = effectiveDisplayMessage + (usedModel === MODEL_FALLBACK ? "\n\n" + t.fallbackMsg : "");
+                        if (isBackground) {
+                            if (modelDisplayText.trim()) {
+                                setMessages(prev => [...prev, { role: "model", text: modelDisplayText }]);
+                            }
+                        } else {
+                            const msgToShow = displayText || userText;
+                            const userMsgText = activeAttachment ? "[📎 " + activeAttachment.name + "] " + msgToShow : msgToShow;
+                            setMessages(prev => [
+                                ...prev, 
+                                { role: "user", text: userMsgText },
+                                { role: "model", text: modelDisplayText }
+                            ]);
+                        }
                         
-                        setMessages(prev => [
-                            ...prev, 
-                            { role: "user", text: userMsgText },
-                            { role: "model", text: displayMessage + (usedModel === MODEL_FALLBACK ? `\n\n${t.fallbackMsg}` : "") }
-                        ]);
-                        
-                        // Update History
-                        setHistory(prev => [...prev, { role: "user", parts: payload.contents[payload.contents.length-1].parts }, { role: "model", parts: [{ text: aiTextRaw }] }]);
-                        setAttachment(null);
+                        // Update History (添付Base64を履歴に蓄積せず軽量メタテキストへ置換)
+                        const latestUserParts = payload.contents[payload.contents.length - 1].parts;
+                        const sanitizedUserParts = [{ text: latestUserParts[0].text }];
+                        if (activeAttachment) {
+                            sanitizedUserParts.push({ text: "[Attached file: " + activeAttachment.name + " (" + activeAttachment.mimeType + ")]" });
+                        }
+                        setHistory(prev => [...prev, { role: "user", parts: sanitizedUserParts }, { role: "model", parts: [{ text: aiTextRaw }] }]);
+                        if (!isBackground) {
+                            setAttachment(null);
+                        }
 
                     } catch (error) {
+                        if (reqId !== requestIdRef.current) return;
                         console.error("API Error:", error);
-                        setModal({ isOpen: true, title: t.errorTitle, message: t.networkError, type: "error" });
+                        if (error && error.name === "AbortError") {
+                            setModal({ isOpen: true, title: t.errorTitle, message: t.timeoutError, type: "error" });
+                        } else if (error && error.isAuthError) {
+                            setModal({ isOpen: true, title: t.errorTitle, message: t.authError, type: "error" });
+                            setShowSettings(true);
+                        } else if (error && error.isRateLimit) {
+                            setCooldown(COOLDOWN_SECONDS);
+                        } else {
+                            const detailMsg = error && error.apiMessage ? t.networkError + "\n(" + error.apiMessage + ")" : t.networkError;
+                            setModal({ isOpen: true, title: t.errorTitle, message: detailMsg, type: "error" });
+                        }
                     } finally {
-                        setIsLoading(false);
-                        setShowOverlay(true); // デフォルトに戻す
+                        if (reqId === requestIdRef.current) {
+                            setIsLoading(false);
+                            setShowOverlay(true); // デフォルトに戻す
+                        }
                     }
                 };
 
@@ -907,52 +1287,69 @@ Answer in the user's selected language (${lang}).
 
             const handleSubmit = (e) => {
                 e.preventDefault();
-                if (!input.trim() && !attachment) return;
-                const textToSend = input.trim() || (attachment ? (lang === 'en' ? "Analyze this file." : "このファイルを解析してください") : "");
-                callGemini(textToSend, null, null, true); // 通常送信はオーバーレイあり
+                if (isLoading || cooldown > 0 || (!input.trim() && !attachment)) return;
+                const textToSend = input.trim() || (attachment ? (lang === 'en' ? "Analyze this file." : (lang === 'zh' ? "请解析这个文件。" : "このファイルを解析してください")) : "");
+                callGemini(textToSend, null, null, true, { isBackground: false }); // 通常送信はオーバーレイあり
                 setInput("");
             };
 
             const startNavi = (point) => {
                 const query = encodeURIComponent(point.address || point.name);
-                window.open(`https://www.google.com/maps/dir/?api=1&destination=${query}`, '_blank');
+                window.open("https://www.google.com/maps/dir/?api=1&destination=" + query, '_blank', 'noopener,noreferrer');
             };
             
             const openWebSearch = (point) => {
-                const query = encodeURIComponent(`${point.name} ${point.address || ""}`);
-                window.open(`https://www.google.com/search?q=${query}`, '_blank');
+                const query = encodeURIComponent(point.name + " " + (point.address || ""));
+                window.open("https://www.google.com/search?q=" + query, '_blank', 'noopener,noreferrer');
             };
 
             const searchNearby = (point) => {
                 const locationQuery = point.address || point.name;
-                const searchQuery = encodeURIComponent(`コンビニ 公衆トイレ near ${locationQuery}`);
-                window.open(`https://www.google.com/maps/search/${searchQuery}`, '_blank');
+                const nearbyKeyword = lang === 'en'
+                    ? "convenience store public restroom near "
+                    : (lang === 'zh' ? "便利店 公共厕所 near " : "コンビニ 公衆トイレ near ");
+                const searchQuery = encodeURIComponent(nearbyKeyword + locationQuery);
+                window.open("https://www.google.com/maps/search/" + searchQuery, '_blank', 'noopener,noreferrer');
             };
 
-            // ★新規機能: 全ルート表示ボタン
+            // ★全ルート表示ボタン（GoogleマップWeb上限の11地点対策付き）
             const openFullMap = () => {
                 if (routeData.length === 0) return;
                 
-                // 1地点のみの場合は単純な検索
                 if (routeData.length === 1) {
                     startNavi(routeData[0]);
                     return;
                 }
 
-                // 複数地点の場合、Directions API形式でURL構築
-                const origin = encodeURIComponent(routeData[0].address || routeData[0].name);
-                const destination = encodeURIComponent(routeData[routeData.length - 1].address || routeData[routeData.length - 1].name);
-                
-                let waypoints = "";
-                if (routeData.length > 2) {
-                    const points = routeData.slice(1, routeData.length - 1).map(p => encodeURIComponent(p.address || p.name));
-                    waypoints = `&waypoints=${points.join('|')}`;
+                const MAX_WEB_STOPS = 11; // origin(1) + waypoints(9) + destination(1)
+                let targetPoints = routeData;
+                let wasTruncated = false;
+
+                if (routeData.length > MAX_WEB_STOPS) {
+                    const pendingPoints = routeData.filter(p => p.status !== 'completed');
+                    const prioritized = pendingPoints.length >= 2 ? pendingPoints : routeData;
+                    targetPoints = prioritized.slice(0, MAX_WEB_STOPS);
+                    wasTruncated = true;
                 }
 
-                window.open(`https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${waypoints}`, '_blank');
+                const origin = encodeURIComponent(targetPoints[0].address || targetPoints[0].name);
+                const destination = encodeURIComponent(targetPoints[targetPoints.length - 1].address || targetPoints[targetPoints.length - 1].name);
+                
+                let waypoints = "";
+                if (targetPoints.length > 2) {
+                    const points = targetPoints.slice(1, targetPoints.length - 1).map(p => encodeURIComponent(p.address || p.name));
+                    waypoints = "&waypoints=" + points.join('|');
+                }
+
+                window.open("https://www.google.com/maps/dir/?api=1&origin=" + origin + "&destination=" + destination + waypoints, '_blank', 'noopener,noreferrer');
+
+                if (wasTruncated) {
+                    setModal({ isOpen: true, title: t.warnTitle, message: t.fullMapLimitWarn, type: "warn" });
+                }
             };
 
             const toggleStatus = (id, name) => {
+                if (isLoading || cooldown > 0) return;
                 let newStatus = 'pending';
                 const newRouteData = routeData.map(point => {
                     if (point.id === id) {
@@ -966,18 +1363,18 @@ Answer in the user's selected language (${lang}).
                 
                 setMessages(prev => [...prev, { 
                     role: "model", 
-                    text: newStatus === 'completed' ? `${t.completedLog} **${name}**` : `${t.pendingLog} **${name}**`
+                    text: (newStatus === 'completed' ? t.completedLog : t.pendingLog) + " **" + name + "**"
                 }]);
                 
-                // 自動再計算（オーバーレイなしでバックグラウンド実行）
-                callGemini("ステータスが変更されました。現在の状況に合わせて、最適なルート順序を再確認・再構築してください。", null, newRouteData, false);
+                // 自動再計算（オーバーレイなし・添付保護・内部ログ非表示でバックグラウンド実行）
+                callGemini("ステータスが変更されました。現在の状況に合わせて、最適なルート順序を再確認・再構築してください。", null, newRouteData, false, { isBackground: true });
             };
 
             // ------------------------------------------
             // Printing (Portrait A4 with AI Report)
             // ------------------------------------------
             const handlePrint = async () => {
-                if (routeData.length === 0) return;
+                if (routeData.length === 0 || isLoading || cooldown > 0) return;
 
                 const printWindow = window.open('', '_blank', 'height=800,width=1000');
                 if (!printWindow) { 
@@ -985,74 +1382,85 @@ Answer in the user's selected language (${lang}).
                     return; 
                 }
 
-                printWindow.document.write(`
-                    <html><head><title>${t.generatingReport}</title>
-                    <style>body{font-family:sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:center;height:100vh;background:#f8fafc;color:#334155;}
-                    .loader{border:4px solid #e2e8f0;border-top:4px solid #6366f1;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;margin-bottom:16px;}
-                    @keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}</style>
-                    </head><body><div class="loader"></div><h3>${t.generatingReport}</h3><p>AI is writing "Mission Guidebook"...</p></body></html>
-                `);
+                printWindow.document.open();
+                printWindow.document.write(
+                    '<html><head><title>' + escapeHtml(t.generatingReport) + '</title>' +
+                    '<style>body{font-family:sans-serif;display:flex;flex-direction:column;justify-content:center;align-items:center;height:100vh;background:#f8fafc;color:#334155;}' +
+                    '.loader{border:4px solid #e2e8f0;border-top:4px solid #6366f1;border-radius:50%;width:40px;height:40px;animation:spin 1s linear infinite;margin-bottom:16px;}' +
+                    '@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}</style>' +
+                    '</head><body><div class="loader"></div><h3>' + escapeHtml(t.generatingReport) + '</h3><p>AI is writing "Mission Guidebook"...</p></body></html>'
+                );
+                printWindow.document.close();
 
+                const reqId = ++requestIdRef.current;
                 setIsLoading(true);
                 setShowOverlay(true);
 
                 // Use User API Key if available
-                const effectiveKey = userApiKey || apiKey;
+                const effectiveKey = (userApiKey || "").trim() || apiKey;
 
                 try {
                     // AIにレポートを生成させる
-                    const prompt = `Based on the following route data and our conversation history, generate a "Mission Guidebook" (travel itinerary) for printing. 
-                    Format as clear Markdown. 
-                    - Include a title.
-                    - Briefly explain the route concept.
-                    - List key highlights.
-                    - Keep it concise enough to fit on the first half of A4 paper.
-                    - Lang: ${lang}
+                    const prompt = "Based on the following route data and our conversation history, generate a \"Mission Guidebook\" (travel itinerary) for printing. \n" +
+                    "Format as clear Markdown. \n" +
+                    "- Include a title.\n" +
+                    "- Briefly explain the route concept.\n" +
+                    "- List key highlights.\n" +
+                    "- Keep it concise enough to fit on the first half of A4 paper.\n" +
+                    "- Lang: " + lang + "\n\n" +
+                    "Route Data:\n" +
+                    JSON.stringify(routeData);
 
-                    Route Data:
-                    ${JSON.stringify(routeData)}`;
-
-                    // 1. Try Primary Model (Gemini 3 Flash)
+                    // 1. Try Primary Model (Gemini 3.8 Flash)
                     let usedModel = MODEL_PRIMARY;
-                    let url = `https://generativelanguage.googleapis.com/v1beta/models/${usedModel}:generateContent?key=${effectiveKey}`;
+                    let url = "https://generativelanguage.googleapis.com/v1beta/models/" + usedModel + ":generateContent?key=" + encodeURIComponent(effectiveKey);
                     
                     const payload = {
                         contents: [...history, { role: "user", parts: [{ text: prompt }] }],
-                        systemInstruction: { parts: [{ text: getSystemPrompt(lang) }] }
+                        systemInstruction: { parts: [{ text: getPrintSystemPrompt(lang) }] }
                     };
 
-                    let response = await fetch(url, {
+                    let response = await fetchWithTimeout(url, {
                         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
                     });
 
                     // Fallback
                     if (!response.ok) {
+                        const primaryErr = await parseApiError(response);
+                        if (primaryErr.isAuthError) {
+                            throw primaryErr;
+                        }
                         usedModel = MODEL_FALLBACK;
-                        url = `https://generativelanguage.googleapis.com/v1beta/models/${usedModel}:generateContent?key=${effectiveKey}`;
-                        response = await fetch(url, {
+                        url = "https://generativelanguage.googleapis.com/v1beta/models/" + usedModel + ":generateContent?key=" + encodeURIComponent(effectiveKey);
+                        response = await fetchWithTimeout(url, {
                             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
                         });
-                        if (!response.ok) throw new Error("Report generation failed.");
+                        if (!response.ok) {
+                            throw await parseApiError(response);
+                        }
                     }
 
                     const data = await response.json();
-                    const aiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-                    const cleanText = aiText.replace(/<<<JSON([\s\S]*?)JSON>>>/g, "").trim();
+                    if (reqId !== requestIdRef.current) return;
 
-                    // HTML生成
-                    const reportHtml = marked.parse(cleanText);
+                    const reportParts = data.candidates?.[0]?.content?.parts || [];
+                    const aiText = reportParts.filter(p => typeof p.text === "string").map(p => p.text).join("\n");
+                    const cleanText = extractRouteJson(aiText).displayMessage;
 
-                    // 既存リストのHTML生成
-                    const listHtml = routeData.map((item, idx) => `
-                        <div class="item">
-                            <span class="number">#${idx + 1}</span>
-                            <div class="content">
-                                <span class="name">${item.name}</span>
-                                <span class="address">${item.address}</span>
-                                ${item.note ? `<span class="note">Note: ${item.note}</span>` : ''}
-                            </div>
-                        </div>
-                    `).join('');
+                    // サニタイズ済みHTML生成
+                    const reportHtml = renderSafeMarkdown(cleanText);
+
+                    // 既存リストのHTML生成（HTMLエスケープ適用）
+                    const listHtml = routeData.map((item, idx) => (
+                        '<div class="item">' +
+                            '<span class="number">#' + (idx + 1) + '</span>' +
+                            '<div class="content">' +
+                                '<span class="name">' + escapeHtml(item.name) + '</span>' +
+                                '<span class="address">' + escapeHtml(item.address) + '</span>' +
+                                (item.note ? '<span class="note">Note: ' + escapeHtml(item.note) + '</span>' : '') +
+                            '</div>' +
+                        '</div>'
+                    )).join('');
 
                     // 印刷用CSS (横幅統一・A4調整・word-wrap対策・文字サイズ縮小)
                     const printStyle = `
@@ -1090,7 +1498,8 @@ Answer in the user's selected language (${lang}).
                                 word-wrap: break-word;
                             }
                             .guidebook-section p { margin-bottom: 0.8em; }
-                            .guidebook-section ul { margin-left: 1.5em; margin-bottom: 0.8em; }
+                            .guidebook-section ul { margin-left: 1.5em; margin-bottom: 0.8em; list-style: disc; }
+                            .guidebook-section ol { margin-left: 1.5em; margin-bottom: 0.8em; list-style: decimal; }
                             
                             /* Mission List Section */
                             .mission-list {
@@ -1133,72 +1542,96 @@ Answer in the user's selected language (${lang}).
                         </style>
                     `;
 
-                    // ドキュメントを一旦クリアして書き直す
-                    printWindow.document.open();
-                    printWindow.document.write(`
-                        <html>
-                        <head>
-                            <title>Mission Report</title>
-                            <script src="https://cdn.tailwindcss.com"></`+`script>
-                            <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
-                            ${printStyle}
-                        </head>
-                        <body>
-                            <div class="container">
-                                <h1>Mission Guidebook</h1>
-                                
-                                <div class="guidebook-section markdown-body">
-                                    ${reportHtml}
-                                </div>
-                                
-                                <h2 style="font-size: 14pt; margin-top: 20px; border-bottom: 2px solid #6366f1;">Mission List</h2>
-                                <div class="mission-list">
-                                    ${listHtml}
-                                </div>
-                                
-                                <div class="footer">Generated by Mission Ctrl AI - ${new Date().toLocaleString()}</div>
-                            </div>
-                            <script>
-                                // 画像読み込み等を待ってから印刷
-                                window.onload = function() {
-                                    setTimeout(function() {
-                                        try {
-                                            window.focus();
-                                            window.print();
-                                        } catch(e) { console.error(e); }
-                                    }, 1000);
-                                };
-                            </`+`script>
-                        </body>
-                        </html>
-                    `);
-                    printWindow.document.close();
+                    // 印刷ウィンドウが開いたままの場合のみ書き込む
+                    if (!printWindow.closed) {
+                        printWindow.document.open();
+                        printWindow.document.write(
+                            '<html>' +
+                            '<head>' +
+                                '<title>Mission Report</title>' +
+                                '<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">' +
+                                printStyle +
+                            '</head>' +
+                            '<body>' +
+                                '<div class="container">' +
+                                    '<h1>Mission Guidebook</h1>' +
+                                    '<div class="guidebook-section markdown-body">' +
+                                        reportHtml +
+                                    '</div>' +
+                                    '<h2 style="font-size: 14pt; margin-top: 20px; border-bottom: 2px solid #6366f1;">Mission List</h2>' +
+                                    '<div class="mission-list">' +
+                                        listHtml +
+                                    '</div>' +
+                                    '<div class="footer">Generated by Mission Ctrl AI - ' + escapeHtml(new Date().toLocaleString()) + '</div>' +
+                                '</div>' +
+                                '<script>' +
+                                    'window.onload = function() {' +
+                                        'setTimeout(function() {' +
+                                            'try {' +
+                                                'window.focus();' +
+                                                'window.print();' +
+                                            '} catch(e) { console.error(e); }' +
+                                        '}, 1000);' +
+                                    '};' +
+                                '</' + 'script>' +
+                            '</body>' +
+                            '</html>'
+                        );
+                        printWindow.document.close();
+                    }
 
-                    // チャット欄にもログを残す
-                    setMessages(prev => [...prev, 
-                        { role: "user", text: `🖨️ ${t.generatingReport}` },
-                        { role: "model", text: cleanText }
-                    ]);
+                    // チャット欄にもログを残す（空応答時はモデル吹き出しを追加しない）
+                    setMessages(prev => {
+                        const next = [...prev, { role: "user", text: "🖨️ " + t.generatingReport }];
+                        if (cleanText && cleanText.trim()) {
+                            next.push({ role: "model", text: cleanText });
+                        }
+                        return next;
+                    });
 
                 } catch (error) {
+                    if (reqId !== requestIdRef.current) return;
                     console.error(error);
-                    printWindow.document.body.innerHTML = `<h3 style="color:red">Error: ${t.networkError}</h3>`;
                     let msg = t.networkError;
-                    if (error.message.includes("404")) msg = "モデルが見つかりません (404)。";
-                    setModal({ isOpen: true, title: t.errorTitle, message: msg, type: "error" });
+                    let isRateLimitErr = false;
+                    if (error && error.name === "AbortError") {
+                        msg = t.timeoutError;
+                    } else if (error && error.isAuthError) {
+                        msg = t.authError;
+                        setShowSettings(true);
+                    } else if (error && error.isRateLimit) {
+                        msg = t.rateLimitError;
+                        isRateLimitErr = true;
+                        setCooldown(COOLDOWN_SECONDS);
+                    } else if (error && error.status === 404) {
+                        msg = "モデルが見つかりません (404)。";
+                    } else if (error && error.apiMessage) {
+                        msg = t.networkError + "\n(" + error.apiMessage + ")";
+                    }
+                    if (!printWindow.closed) {
+                        printWindow.document.open();
+                        printWindow.document.write('<html><body style="font-family:sans-serif;padding:24px;"><h3 style="color:red">Error: ' + escapeHtml(msg) + '</h3></body></html>');
+                        printWindow.document.close();
+                    }
+                    if (!isRateLimitErr) {
+                        setModal({ isOpen: true, title: t.errorTitle, message: msg, type: "error" });
+                    }
                 } finally {
-                    setIsLoading(false);
+                    if (reqId === requestIdRef.current) {
+                        setIsLoading(false);
+                        setShowOverlay(true);
+                    }
                 }
             };
 
-            // Import/Export ... (Kept same logic as previous)
+            // Import/Export
             const handleExport = () => {
                 const data = { messages, routeData, history, exportedAt: new Date().toISOString() };
                 const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `mission-backup-${new Date().toISOString().slice(0,10)}.json`;
+                a.download = "mission-backup-" + new Date().toISOString().slice(0,10) + ".json";
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
@@ -1209,20 +1642,46 @@ Answer in the user's selected language (${lang}).
 
             const handleImport = (e) => {
                 const file = e.target.files[0];
-                if (!file) return;
+                if (!file || isLoading) {
+                    e.target.value = '';
+                    return;
+                }
                 const reader = new FileReader();
                 reader.onload = (event) => {
                     try {
                         const data = JSON.parse(event.target.result);
-                        if (data.messages && data.routeData && data.history) {
-                            setMessages(data.messages);
-                            setRouteData(data.routeData);
-                            setHistory(data.history);
+                        if (Array.isArray(data.messages) && Array.isArray(data.routeData) && Array.isArray(data.history)) {
+                            const sanitizedMessages = data.messages
+                                .filter(m => m && typeof m === "object")
+                                .map(m => ({
+                                    role: m.role === "user" ? "user" : "model",
+                                    text: typeof m.text === "string" ? m.text : String(m.text || "")
+                                }));
+                            const sanitizedRoute = mergeRouteWithExisting(data.routeData, []);
+                            const sanitizedHistory = data.history
+                                .filter(h => h && typeof h === "object" && (h.role === "user" || h.role === "model") && Array.isArray(h.parts))
+                                .map(h => ({
+                                    role: h.role,
+                                    parts: h.parts
+                                        .filter(p => p && typeof p === "object" && typeof p.text === "string")
+                                        .map(p => ({ text: p.text }))
+                                }))
+                                .filter(h => h.parts.length > 0);
+
+                            requestIdRef.current += 1;
+                            setIsLoading(false);
+                            setShowOverlay(true);
+                            setMessages(sanitizedMessages.length > 0 ? sanitizedMessages : [{ role: "model", text: t.initialGreeting, isGreeting: true }]);
+                            setRouteData(sanitizedRoute);
+                            setHistory(sanitizedHistory);
                             setModal({ isOpen: true, title: t.successTitle, message: t.restoreComplete, type: "success" });
                         } else { throw new Error("Invalid format"); }
                     } catch (error) {
                         setModal({ isOpen: true, title: t.errorTitle, message: t.loadFailed, type: "error" });
                     }
+                };
+                reader.onerror = () => {
+                    setModal({ isOpen: true, title: t.errorTitle, message: t.fileReadError, type: "error" });
                 };
                 reader.readAsText(file);
                 e.target.value = '';
@@ -1256,36 +1715,35 @@ Answer in the user's selected language (${lang}).
                         onClose={() => setShowSettings(false)} 
                         t={t} 
                         userApiKey={userApiKey}
-                        onApiKeyChange={setUserApiKey}
                         onSave={handleSaveSettings}
                     />
 
                     <div className="flex-1 flex overflow-hidden relative">
                         
                         {/* LEFT PANEL (CHAT) */}
-                        <div className={`
-                            flex flex-col glass-panel transition-all duration-300 z-20
-                            ${activeTab === 'chat' ? 'absolute inset-0 md:static md:w-[450px] lg:w-[500px]' : 'hidden md:flex md:w-[450px] lg:w-[500px]'}
-                        `}>
+                        <div className={
+                            "flex flex-col glass-panel transition-all duration-300 z-20 " +
+                            (activeTab === 'chat' ? 'absolute inset-0 md:static md:w-[450px] lg:w-[500px]' : 'hidden md:flex md:w-[450px] lg:w-[500px]')
+                        }>
                             {/* Header */}
-                            <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center bg-white/50 dark:bg-slate-900/50">
-                                <div className="flex items-center gap-2">
+                            <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center gap-2 bg-white/50 dark:bg-slate-900/50">
+                                <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                                     <button 
                                         onClick={() => setShowSettings(true)}
-                                        className="text-slate-400 hover:text-indigo-500 dark:hover:text-cyan-400 p-2 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                                        className="text-slate-400 hover:text-indigo-500 dark:hover:text-cyan-400 p-1.5 sm:p-2 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex-shrink-0"
                                         title={t.settingsTooltip}
                                     >
                                         <i className="fas fa-cog"></i>
                                     </button>
-                                    <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-cyan-500 dark:from-indigo-400 dark:to-cyan-400">
-                                        <i className="fas fa-rocket mr-2 text-indigo-500 dark:text-indigo-400"></i>{t.title}
+                                    <h1 className="text-base sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 to-cyan-500 dark:from-indigo-400 dark:to-cyan-400 whitespace-nowrap truncate">
+                                        <i className="fas fa-rocket mr-1.5 sm:mr-2 text-indigo-500 dark:text-indigo-400"></i>{t.title}
                                     </h1>
                                 </div>
-                                <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0">
                                     
-                                    {/* ★Geminiキラマークボタン (常時点滅エフェクト付き) */}
+                                    {/* ★Geminiスキル発動ボタン (常時点滅エフェクト付き) */}
                                     <a 
-                                        href={GEM_URL} 
+                                        href={SKILL_URL} 
                                         target="_blank" 
                                         rel="noopener noreferrer"
                                         className="text-indigo-500 dark:text-cyan-400 p-2 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors animate-gemini-glow"
@@ -1299,7 +1757,11 @@ Answer in the user's selected language (${lang}).
 
                                     <button 
                                         onClick={handleResetRequest}
-                                        className="text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 p-2 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+                                        disabled={isLoading}
+                                        className={
+                                            "p-2 rounded transition-colors " +
+                                            (isLoading ? "text-slate-300 dark:text-slate-600 opacity-50 cursor-not-allowed" : "text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-black/5 dark:hover:bg-white/10")
+                                        }
                                         title={t.resetTooltip}
                                     >
                                         <i className="fas fa-eraser"></i>
@@ -1309,7 +1771,7 @@ Answer in the user's selected language (${lang}).
                                         <button onClick={(e) => toggleMenu('lang', e)} className="text-slate-500 dark:text-slate-400 hover:text-indigo-500 dark:hover:text-cyan-400 p-2 rounded" title={t.langTooltip}>
                                             <i className="fas fa-globe"></i>
                                         </button>
-                                        <div className={`absolute right-0 mt-2 w-32 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-600 z-50 overflow-hidden ${openMenu === 'lang' ? 'block' : 'hidden'}`}>
+                                        <div className={"absolute right-0 mt-2 w-32 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-600 z-50 overflow-hidden " + (openMenu === 'lang' ? 'block' : 'hidden')}>
                                             <button onClick={() => handleLangChange('ja')} className="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200">日本語</button>
                                             <button onClick={() => handleLangChange('en')} className="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200">English</button>
                                             <button onClick={() => handleLangChange('zh')} className="w-full text-left px-4 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-200">简体中文</button>
@@ -1317,20 +1779,23 @@ Answer in the user's selected language (${lang}).
                                     </div>
 
                                     <button onClick={() => setDarkMode(!darkMode)} className="text-slate-500 dark:text-slate-400 hover:text-indigo-500 dark:hover:text-cyan-400 p-2 rounded" title={t.themeTooltip}>
-                                        <i className={`fas fa-${darkMode ? 'sun' : 'moon'}`}></i>
+                                        <i className={"fas fa-" + (darkMode ? 'sun' : 'moon')}></i>
                                     </button>
                                     
                                     <div className="relative menu-container">
                                         <button onClick={(e) => toggleMenu('backup', e)} className="text-slate-500 dark:text-slate-400 hover:text-indigo-500 dark:hover:text-cyan-400 p-2 rounded" title={t.backupTooltip}>
                                             <i className="fas fa-database"></i>
                                         </button>
-                                        <div className={`absolute right-0 mt-2 w-40 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-600 z-50 ${openMenu === 'backup' ? 'block' : 'hidden'}`}>
+                                        <div className={"absolute right-0 mt-2 w-40 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-600 z-50 " + (openMenu === 'backup' ? 'block' : 'hidden')}>
                                             <button onClick={handleExport} className="w-full text-left px-4 py-3 text-sm font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2 border-b border-slate-100 dark:border-slate-700">
                                                 <i className="fas fa-download text-indigo-500"></i> {t.export}
                                             </button>
-                                            <label className="w-full text-left px-4 py-3 text-sm font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-2 cursor-pointer">
+                                            <label className={
+                                                "w-full text-left px-4 py-3 text-sm font-bold text-slate-600 dark:text-slate-200 flex items-center gap-2 " +
+                                                (isLoading ? "opacity-50 cursor-not-allowed" : "hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer")
+                                            }>
                                                 <i className="fas fa-upload text-emerald-500"></i> {t.import}
-                                                <input type="file" accept=".json" onChange={handleImport} className="hidden" />
+                                                <input type="file" accept=".json" onChange={handleImport} disabled={isLoading} className="hidden" />
                                             </label>
                                         </div>
                                     </div>
@@ -1340,16 +1805,18 @@ Answer in the user's selected language (${lang}).
                             {/* Messages */}
                             <div className="flex-1 overflow-y-auto p-4 space-y-5 custom-scrollbar bg-white/20 dark:bg-slate-900/30">
                                 {messages.map((msg, idx) => (
-                                    <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                        <div className={`relative max-w-[90%] md:max-w-[85%] group`}>
-                                            <div className={`
-                                                p-4 text-sm leading-relaxed shadow-sm rounded-2xl
-                                                ${msg.role === 'user' 
-                                                    ? 'bg-gradient-to-br from-indigo-500 to-blue-500 text-white rounded-tr-none' 
-                                                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-tl-none markdown-body text-slate-800 dark:text-slate-200'}
-                                            `}
-                                            dangerouslySetInnerHTML={{ __html: msg.role === 'user' ? msg.text : marked.parse(msg.text) }}
-                                            />
+                                    <div key={idx} className={"flex " + (msg.role === 'user' ? 'justify-end' : 'justify-start')}>
+                                        <div className="relative max-w-[90%] md:max-w-[85%] group">
+                                            {msg.role === 'user' ? (
+                                                <div className="p-4 text-sm leading-relaxed shadow-sm rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-500 text-white rounded-tr-none whitespace-pre-wrap break-words">
+                                                    {msg.text}
+                                                </div>
+                                            ) : (
+                                                <div
+                                                    className="p-4 text-sm leading-relaxed shadow-sm rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-tl-none markdown-body text-slate-800 dark:text-slate-200"
+                                                    dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(msg.text) }}
+                                                />
+                                            )}
                                         </div>
                                     </div>
                                 ))}
@@ -1360,7 +1827,7 @@ Answer in the user's selected language (${lang}).
                             <form onSubmit={handleSubmit} className="p-3 border-t border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-black/40">
                                 <div className="flex flex-col gap-2">
                                     <div className="flex justify-between px-1">
-                                        <button type="button" onClick={handleGetLocation} className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1">
+                                        <button type="button" onClick={handleGetLocation} disabled={isLocating} className={"text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 " + (isLocating ? "opacity-50 cursor-wait" : "")}>
                                             <i className="fas fa-location-crosshairs"></i> {t.location}
                                         </button>
                                         <span className="text-[10px] text-slate-400 font-mono">{t.ctrlEnter}</span>
@@ -1389,7 +1856,7 @@ Answer in the user's selected language (${lang}).
                                             id="main-input"
                                             value={input}
                                             onChange={(e) => setInput(e.target.value)}
-                                            placeholder={t.placeholder}
+                                            placeholder={isLocating ? t.geoLocating : t.placeholder}
                                             className="w-full bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-600 rounded-xl pl-3 pr-32 py-3 focus:outline-none focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 transition-all text-sm min-h-[60px] resize-none font-medium shadow-inner placeholder-slate-400"
                                             onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSubmit(e); }}
                                         ></textarea>
@@ -1400,8 +1867,10 @@ Answer in the user's selected language (${lang}).
                                             {/* 添付ボタン + ツールチップ */}
                                             <div className="relative group">
                                                 <button type="button" onClick={triggerFileSelect} 
-                                                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm border border-slate-200 dark:border-slate-600 hover:text-indigo-600 dark:hover:text-cyan-400
-                                                    ${attachment ? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-300' : 'bg-white dark:bg-slate-700 text-slate-400'}`}
+                                                    className={
+                                                        "w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm border border-slate-200 dark:border-slate-600 hover:text-indigo-600 dark:hover:text-cyan-400 " +
+                                                        (attachment ? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-600 dark:text-indigo-300' : 'bg-white dark:bg-slate-700 text-slate-400')
+                                                    }
                                                 >
                                                     <i className="fas fa-paperclip"></i>
                                                 </button>
@@ -1413,9 +1882,12 @@ Answer in the user's selected language (${lang}).
                                             {/* 音声入力ボタン + ツールチップ */}
                                             <div className="relative group">
                                                 <button type="button" onClick={startListening} 
-                                                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm border border-slate-200 dark:border-slate-600 ${isListening ? 'bg-red-500 animate-speaking text-white' : 'bg-white dark:bg-slate-700 text-slate-400 hover:text-indigo-600 dark:hover:text-white'}`}
+                                                    className={
+                                                        "w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm border border-slate-200 dark:border-slate-600 " +
+                                                        (isListening ? 'bg-red-500 animate-speaking text-white' : 'bg-white dark:bg-slate-700 text-slate-400 hover:text-indigo-600 dark:hover:text-white')
+                                                    }
                                                 >
-                                                    <i className={`fas fa-${isListening ? 'microphone-lines' : 'microphone'}`}></i>
+                                                    <i className={"fas fa-" + (isListening ? 'microphone-lines' : 'microphone')}></i>
                                                 </button>
                                                 <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-white bg-slate-800 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
                                                     {t.voiceTooltip}
@@ -1425,8 +1897,10 @@ Answer in the user's selected language (${lang}).
                                             {/* 送信ボタン + ツールチップ */}
                                             <div className="relative group">
                                                 <button type="submit" disabled={isLoading} 
-                                                    className={`h-8 w-8 rounded-lg flex items-center justify-center transition-all shadow-md px-3 font-bold text-xs 
-                                                    ${isLoading ? 'bg-slate-400 cursor-not-allowed' : 'bg-indigo-500 dark:bg-indigo-600 text-white hover:bg-indigo-600'}`}>
+                                                    className={
+                                                        "h-8 w-8 rounded-lg flex items-center justify-center transition-all shadow-md px-3 font-bold text-xs " +
+                                                        (isLoading ? 'bg-slate-400 cursor-not-allowed' : 'bg-indigo-500 dark:bg-indigo-600 text-white hover:bg-indigo-600')
+                                                    }>
                                                     {isLoading ? <i className="fas fa-circle-notch fa-spin"></i> : <i className="fas fa-paper-plane"></i>}
                                                 </button>
                                                 <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-[10px] font-bold text-white bg-slate-800 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
@@ -1437,14 +1911,14 @@ Answer in the user's selected language (${lang}).
                                     </div>
                                 </div>
                             </form>
-                            <div className="h-16 md:hidden bg-white dark:bg-slate-900"></div>
+                            <div className="md:hidden bg-white dark:bg-slate-900 flex-shrink-0" style={{ height: 'calc(4rem + env(safe-area-inset-bottom))' }}></div>
                         </div>
 
                         {/* RIGHT PANEL (CONTENT) */}
-                        <div className={`
-                            flex-1 bg-slate-100 dark:bg-slate-950 overflow-y-auto relative transition-all duration-300 z-20
-                            ${activeTab === 'map' ? 'absolute inset-0 md:static' : 'hidden md:block'}
-                        `}>
+                        <div className={
+                            "flex-1 bg-slate-100 dark:bg-slate-950 overflow-y-auto relative transition-all duration-300 z-20 " +
+                            (activeTab === 'map' ? 'absolute inset-0 md:static' : 'hidden md:block')
+                        }>
                             {/* Header */}
                             <div className="sticky top-0 z-30 p-4 glass flex justify-between items-center shadow-sm">
                                 <div className="flex items-center gap-2">
@@ -1455,15 +1929,26 @@ Answer in the user's selected language (${lang}).
                                         <>
                                             {/* 全ルートマップボタン追加 */}
                                             <button onClick={openFullMap} disabled={isLoading} 
-                                                className={`text-xs px-2 py-1 rounded transition-colors flex items-center gap-1
-                                                ${isLoading ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-200 dark:hover:bg-emerald-800'}`}
+                                                className={
+                                                    "text-xs px-2 py-1 rounded transition-colors flex items-center gap-1 " +
+                                                    (isLoading ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-200 dark:hover:bg-emerald-800')
+                                                }
                                                 title={t.fullMapTooltip}>
                                                 <i className="fas fa-globe-asia"></i> {t.fullMap}
                                             </button>
                                         </>
                                     )}
                                 </div>
-                                <button onClick={handlePrint} className="bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 px-4 py-2 rounded-lg text-xs font-bold border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-200 transition-colors shadow-sm">
+                                <button
+                                    onClick={handlePrint}
+                                    disabled={isLoading || routeData.length === 0}
+                                    className={
+                                        "px-4 py-2 rounded-lg text-xs font-bold border transition-colors shadow-sm " +
+                                        (isLoading || routeData.length === 0
+                                            ? "bg-slate-200 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-400 cursor-not-allowed"
+                                            : "bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-200")
+                                    }
+                                >
                                     <i className="fas fa-print mr-1"></i> {t.print}
                                 </button>
                             </div>
@@ -1489,28 +1974,33 @@ Answer in the user's selected language (${lang}).
                                         const warningClass = hasWarning ? "bg-amber-100 dark:bg-amber-900/40 border-amber-300 dark:border-amber-600" : "";
 
                                         return (
-                                            <div key={point.id} className={`
-                                                glass-card rounded-xl p-5 flex flex-col relative overflow-hidden text-slate-800 dark:text-slate-100
-                                                ${isCurrent ? 'bg-indigo-50/80 dark:bg-slate-800 !border-indigo-300 dark:!border-indigo-500 shadow-md' : ''}
-                                                ${isSkipped ? 'opacity-60 grayscale bg-slate-100 dark:bg-slate-900' : ''}
-                                                ${warningClass}
-                                            `}>
+                                            <div key={point.id} className={
+                                                "glass-card rounded-xl p-5 flex flex-col relative overflow-hidden text-slate-800 dark:text-slate-100 " +
+                                                (isCurrent ? 'bg-indigo-50/80 dark:bg-slate-800 !border-indigo-300 dark:!border-indigo-500 shadow-md ' : '') +
+                                                (isSkipped ? 'opacity-60 grayscale bg-slate-100 dark:bg-slate-900 ' : '') +
+                                                warningClass
+                                            }>
                                                 {isCurrent && <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-gradient-to-b from-indigo-400 to-cyan-400"></div>}
                                                 
                                                 <div className="flex gap-4">
-                                                    <button onClick={() => toggleStatus(point.id, point.name)} 
-                                                        className={`no-print flex-shrink-0 mt-0.5 w-12 h-12 rounded-xl flex items-center justify-center transition-all shadow-sm border
-                                                        ${isCompleted 
-                                                            ? 'bg-emerald-500 border-emerald-600 text-white' 
-                                                            : 'bg-white dark:bg-slate-700 border-slate-200 dark:border-slate-600 text-slate-400 hover:border-indigo-400'}`}>
+                                                    <button onClick={() => toggleStatus(point.id, point.name)} disabled={isLoading}
+                                                        className={
+                                                            "no-print flex-shrink-0 mt-0.5 w-12 h-12 rounded-xl flex items-center justify-center transition-all shadow-sm border " +
+                                                            (isLoading ? "opacity-50 cursor-not-allowed " : "") +
+                                                            (isCompleted 
+                                                                ? 'bg-emerald-500 border-emerald-600 text-white' 
+                                                                : 'bg-white dark:bg-slate-700 border-slate-200 dark:border-slate-600 text-slate-400 hover:border-indigo-400')
+                                                        }>
                                                         {isCompleted ? <i className="fas fa-check text-xl"></i> : <i className="fas fa-map-pin text-xl"></i>}
                                                     </button>
                                                     
                                                     <div className="flex-1 min-w-0 pr-8">
                                                         <div className="flex items-center gap-2 mb-1 flex-wrap">
-                                                            <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm
-                                                                ${isCurrent ? 'bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
-                                                                {isCurrent ? t.now : (isCompleted ? t.done : `#${idx+1}`)}
+                                                            <span className={
+                                                                "text-[10px] font-extrabold px-2 py-0.5 rounded shadow-sm " +
+                                                                (isCurrent ? 'bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300')
+                                                            }>
+                                                                {isCurrent ? t.now : (isCompleted ? t.done : "#" + (idx + 1))}
                                                             </span>
                                                             {hasWarning && (
                                                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500 text-white animate-pulse">
@@ -1536,7 +2026,11 @@ Answer in the user's selected language (${lang}).
                                                     <div className="absolute top-4 right-4">
                                                          <button 
                                                             onClick={() => handleDeleteRequest(point.id, point.name)}
-                                                            className="no-print text-slate-300 hover:text-red-500 p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                                                            disabled={isLoading}
+                                                            className={
+                                                                "no-print p-2 rounded-lg transition-colors " +
+                                                                (isLoading ? "text-slate-300 opacity-50 cursor-not-allowed" : "text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20")
+                                                            }
                                                             title="Delete"
                                                         >
                                                             <i className="fas fa-trash-alt"></i>
@@ -1552,10 +2046,12 @@ Answer in the user's selected language (${lang}).
                                                     </button>
 
                                                     <button onClick={() => startNavi(point)} disabled={isSkipped} 
-                                                        className={`w-auto px-6 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm active:scale-95 border
-                                                        ${isCurrent 
-                                                            ? 'bg-indigo-600 hover:bg-indigo-500 text-white border-transparent shadow-indigo-200 dark:shadow-none' 
-                                                            : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`}>
+                                                        className={
+                                                            "w-auto px-6 py-2.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all shadow-sm active:scale-95 border " +
+                                                            (isCurrent 
+                                                                ? 'bg-indigo-600 hover:bg-indigo-500 text-white border-transparent shadow-indigo-200 dark:shadow-none' 
+                                                                : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600')
+                                                        }>
                                                         <i className="fas fa-location-arrow"></i>
                                                         {isCurrent ? t.startNavi : t.map}
                                                     </button>
@@ -1565,17 +2061,19 @@ Answer in the user's selected language (${lang}).
                                     })}
                                 </section>
                             </div>
-                             <div className="h-16 md:hidden bg-slate-100 dark:bg-slate-950"></div>
+                            <div className="md:hidden bg-slate-100 dark:bg-slate-950" style={{ height: 'calc(4rem + env(safe-area-inset-bottom))' }}></div>
                         </div>
                     </div>
 
-                    <div className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 z-50 flex justify-around items-center safe-area-pb shadow-lg">
-                        <button onClick={() => setActiveTab('chat')} className={`flex flex-col items-center gap-1 p-2 w-full transition-colors ${activeTab === 'chat' ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-400'}`}>
-                            <i className="fas fa-comments text-xl"></i><span className="text-[10px] font-bold">{t.tabChat}</span>
-                        </button>
-                        <button onClick={() => setActiveTab('map')} className={`flex flex-col items-center gap-1 p-2 w-full transition-colors ${activeTab === 'map' ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-400'}`}>
-                            <i className="fas fa-map-marked-alt text-xl"></i><span className="text-[10px] font-bold">{t.tabMap}</span>
-                        </button>
+                    <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 z-50 safe-area-pb shadow-lg">
+                        <div className="h-16 flex justify-around items-center">
+                            <button onClick={() => setActiveTab('chat')} className={"flex flex-col items-center gap-1 p-2 w-full transition-colors " + (activeTab === 'chat' ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-400')}>
+                                <i className="fas fa-comments text-xl"></i><span className="text-[10px] font-bold">{t.tabChat}</span>
+                            </button>
+                            <button onClick={() => setActiveTab('map')} className={"flex flex-col items-center gap-1 p-2 w-full transition-colors " + (activeTab === 'map' ? 'text-indigo-600 dark:text-cyan-400' : 'text-slate-400')}>
+                                <i className="fas fa-map-marked-alt text-xl"></i><span className="text-[10px] font-bold">{t.tabMap}</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
             );
@@ -1587,4 +2085,3 @@ Answer in the user's selected language (${lang}).
 </body>
 
 </html>
-
