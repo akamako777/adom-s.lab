@@ -25,6 +25,7 @@
         padding: 0;
         background-color: var(--bg-color);
         height: 100vh;
+        height: 100dvh;
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -218,6 +219,45 @@
         font-style: italic;
     }
 
+    .voice-autosend-bar {
+        width: 100%;
+        padding: 8px 14px;
+        font-size: 0.85rem;
+        color: #333;
+        background: #eef6ff;
+        border-top: 1px solid #cce0ff;
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .voice-autosend-bar.notice {
+        background: #fff5f5;
+        border-top-color: #ffd6d6;
+        color: #b03030;
+    }
+    .voice-autosend-actions {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+    }
+    .voice-mini-btn {
+        border: 1px solid #ccc;
+        background: white;
+        color: #444;
+        border-radius: 14px;
+        padding: 4px 10px;
+        font-size: 0.8rem;
+        cursor: pointer;
+        font-weight: bold;
+    }
+    .voice-mini-btn.send-now {
+        background: var(--primary-color);
+        color: white;
+        border-color: var(--primary-color);
+    }
+
     .controls {
         padding: 10px 10px;
         display: flex;
@@ -324,6 +364,14 @@
     .scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
     .scenario-btn { padding: 10px; border: 1px solid #ddd; border-radius: 10px; background: #f9f9f9; cursor: pointer; font-size: 0.9rem; transition: all 0.2s; }
     .scenario-btn:hover { background: #eef6ff; border-color: var(--primary-color); transform: scale(1.02); }
+    .scenario-btn.custom-topic {
+        grid-column: 1 / -1;
+        border: 2px dashed var(--primary-color);
+        background: #f4f9ff;
+        color: var(--primary-color);
+        font-weight: bold;
+    }
+    .scenario-btn.custom-topic:hover { background: #e6f2ff; }
 
     /* Stats Bars */
     .stat-row { margin-bottom: 15px; text-align: left; }
@@ -337,13 +385,23 @@
     .report-card-content ul { padding-left: 20px; margin-bottom: 10px; list-style-type: disc; }
     .report-card-content li { margin-bottom: 5px; color: #555; }
 
+    @media (max-width: 420px) {
+        header { padding: 6px 8px; }
+        .app-title { font-size: 0.92rem; }
+        .app-title span.sub { display: none; }
+        .status-bar { gap: 3px; font-size: 0.72rem; }
+        .level-badge { padding: 3px 7px; max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .xp-container { min-width: 58px; padding: 2px 3px; }
+        .xp-label { font-size: 0.65em; }
+    }
+
     #print-area { display: none; }
 </style>
 </head>
 <body>
 
 <header>
-    <div class="app-title" onclick="toggleTools()">
+    <div class="app-title" onclick="toggleTools(event)">
         英会話＆日本語バディ
         <span class="sub">Language Training</span>
     </div>
@@ -357,8 +415,8 @@
                 <div class="xp-bar-fill" id="xp-bar" style="width: 0%"></div>
             </div>
         </div>
-        <button onclick="showApiKeyModal()" class="btn-icon" style="width:36px; height:36px; font-size:1rem; background:white; color:#aaa;" title="APIキー設定 (Settings)">🔑</button>
-        <button id="menu-toggle-btn" onclick="toggleTools(event)" class="btn-icon" style="width:36px; height:36px; font-size:1rem; background:white;" title="メニュー (Menu)">⚙️</button>
+        <button onclick="showApiKeyModal()" class="btn-icon" style="width:44px; height:44px; min-width:44px; font-size:1.1rem; background:white; color:#aaa;" title="APIキー設定 (Settings)">🔑</button>
+        <button id="menu-toggle-btn" onclick="toggleTools(event)" class="btn-icon" style="width:44px; height:44px; min-width:44px; font-size:1.1rem; background:white;" title="メニュー (Menu)">⚙️</button>
     </div>
 </header>
 
@@ -381,6 +439,15 @@
         <label style="margin-top:5px; display:flex; align-items:center; gap:8px; font-size:0.85rem; cursor:pointer;">
             <input type="checkbox" id="hint-toggle" onchange="toggleHint(this.checked)" style="cursor:pointer;">
             表示する (※獲得XP 0.5倍)
+        </label>
+    </div>
+
+    <!-- Hands-free Voice Auto-Send Toggle -->
+    <div class="tools-menu-item" style="cursor: default;">
+        🎙️ ハンズフリー送信 (Auto-Send)
+        <label style="margin-top:5px; display:flex; align-items:center; gap:8px; font-size:0.85rem; cursor:pointer;">
+            <input type="checkbox" id="auto-send-toggle" onchange="toggleAutoSendVoice(this.checked)" style="cursor:pointer;">
+            音声入力後に自動送信 (取消猶予あり)
         </label>
     </div>
 
@@ -452,6 +519,15 @@
     <div class="hint-area" id="hint-area">
         💡 ヒント: <span id="hint-text">...</span>
     </div>
+
+    <!-- Voice Auto-Send Countdown / Notice Bar -->
+    <div class="voice-autosend-bar" id="voice-autosend-bar">
+        <span id="voice-autosend-msg"></span>
+        <div class="voice-autosend-actions" id="voice-autosend-actions">
+            <button type="button" class="voice-mini-btn" onclick="cancelVoiceAutoSend()">✕ 直す</button>
+            <button type="button" class="voice-mini-btn send-now" onclick="sendVoiceImmediately()">今すぐ送信</button>
+        </div>
+    </div>
     
     <!-- Input Controls -->
     <div class="controls">
@@ -460,7 +536,7 @@
             <span class="main">終了</span>
             <span class="sub">End</span>
         </button>
-        <input type="text" id="user-input" placeholder="ここに入力 (Type here)..." onkeypress="handleKeyPress(event)" autocomplete="off">
+        <input type="text" id="user-input" placeholder="ここに入力 (Type here)..." onkeydown="handleKeyPress(event)" oninput="cancelVoiceAutoSend()" autocomplete="off">
         <button class="btn-icon btn-mic" id="mic-btn" onclick="toggleMic()" title="音声入力 (Speak)">🎙️</button>
         <button class="btn-icon btn-send" onclick="sendMessage()" title="送信 (Send)">➤</button>
     </div>
@@ -586,10 +662,9 @@
     <h2>English Buddy - Report Card</h2>
     <div style="display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 1px solid #ccc; padding-bottom: 10px;">
         <span>Date: <span id="print-date"></span></span>
-        <span>Total Score: <span id="print-score"></span></span>
+        <span id="print-score-wrap">Total Score: <span id="print-score"></span></span>
     </div>
     <div id="print-content" class="report-card-content"></div>
-    <div style="margin-top: 30px;"><h3>能力スコア (Ability Stats)</h3><div id="print-stats"></div></div>
 </div>
 
 <script>
@@ -599,6 +674,14 @@
     let db;
     let currentUser = 1; 
     let chatHistory = [];
+    let isSending = false;
+    let isGeneratingReport = false;
+    let pendingLanguageMode = "en";
+    let pendingLevel = 1;
+    let activeRecognition = null;
+    let voiceAutoSendTimer = null;
+    let voiceAutoSendInterval = null;
+    let voiceNoticeTimer = null;
     
     const defaultState = {
         name: "User",
@@ -610,9 +693,56 @@
         speechRate: 1.0,
         geminiVoice: "Kore", // NEW: Use Gemini TTS specific voice selection
         hintEnabled: true,
+        autoSendVoice: false,
         detailedScores: { knowledge: 0, thinking: 0, expression: 0, attitude: 0, vocabulary: 0 }
     };
-    let state = { ...defaultState };
+
+    function createDefaultState(name) {
+        return {
+            name: name || defaultState.name,
+            languageMode: defaultState.languageMode,
+            level: defaultState.level,
+            scenarioName: defaultState.scenarioName,
+            xp: defaultState.xp,
+            totalScore: defaultState.totalScore,
+            speechRate: defaultState.speechRate,
+            geminiVoice: defaultState.geminiVoice,
+            hintEnabled: defaultState.hintEnabled,
+            autoSendVoice: defaultState.autoSendVoice,
+            detailedScores: {
+                knowledge: defaultState.detailedScores.knowledge,
+                thinking: defaultState.detailedScores.thinking,
+                expression: defaultState.detailedScores.expression,
+                attitude: defaultState.detailedScores.attitude,
+                vocabulary: defaultState.detailedScores.vocabulary
+            }
+        };
+    }
+
+    function mergeState(rawState, fallbackName) {
+        const base = createDefaultState(fallbackName);
+        if (!rawState || typeof rawState !== 'object') return base;
+        const merged = Object.assign(base, rawState);
+        merged.detailedScores = Object.assign(
+            createDefaultState(fallbackName).detailedScores,
+            rawState.detailedScores || {}
+        );
+        if (!merged.languageMode) merged.languageMode = 'en';
+        if (!merged.geminiVoice) merged.geminiVoice = 'Kore';
+        merged.autoSendVoice = !!merged.autoSendVoice;
+        return merged;
+    }
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    let state = createDefaultState("User");
 
     const intermediateScenarios = [ { id: "airport", label: "空港 (Airport)" }, { id: "hotel", label: "ホテル (Hotel)" }, { id: "doctor", label: "病院 (Hospital)" }, { id: "directions", label: "道案内 (Directions)" }, { id: "cooking", label: "料理 (Cooking)" }, { id: "phone", label: "電話 (Phone Call)" }, { id: "cinema", label: "映画館 (Cinema)" }, { id: "lost_found", label: "落とし物 (Lost & Found)" }, { id: "weekend", label: "週末の予定 (Weekend Plans)" }, { id: "dreams", label: "将来の夢 (Future Dreams)" } ];
 
@@ -667,16 +797,16 @@
         });
     }
 
-    function showPrompt(title, defaultValue = "") {
+    function showPrompt(title, defaultValue = "", placeholder = "") {
         return new Promise((resolve) => {
             const modal = document.getElementById('prompt-modal');
             const titleEl = document.getElementById('prompt-title');
             const inputEl = document.getElementById('prompt-input');
             const yesBtn = document.getElementById('prompt-yes');
             const noBtn = document.getElementById('prompt-no');
-            titleEl.innerText = title; inputEl.value = defaultValue;
+            titleEl.innerText = title; inputEl.value = defaultValue; inputEl.placeholder = placeholder;
             modal.style.display = 'flex'; inputEl.focus();
-            const close = (result) => { modal.style.display = 'none'; yesBtn.onclick = null; noBtn.onclick = null; resolve(result); };
+            const close = (result) => { modal.style.display = 'none'; yesBtn.onclick = null; noBtn.onclick = null; inputEl.placeholder = ""; resolve(result); };
             yesBtn.onclick = () => close(inputEl.value);
             noBtn.onclick = () => close(null);
         });
@@ -718,8 +848,8 @@
     }
 
     function saveCurrentState() {
-        if (!db) return; // Prevent saving if DB is not yet initialized during startup
-        saveUserToDB(currentUser, { state, chatHistory }).catch(e => console.error(e));
+        if (!db) return Promise.resolve(); // Prevent saving if DB is not yet initialized during startup
+        return saveUserToDB(currentUser, { state, chatHistory }).catch(e => console.error(e));
     }
 
     async function migrateFromLocalStorage() {
@@ -727,42 +857,50 @@
         if (s) {
             const legacyState = JSON.parse(s);
             const legacyHistory = JSON.parse(localStorage.getItem('englishBuddyHistory') || "[]");
-            const mergedState = { ...defaultState, ...legacyState };
-            if(!mergedState.languageMode) mergedState.languageMode = 'en';
-            if(!mergedState.geminiVoice) mergedState.geminiVoice = 'Kore'; // Set default voice
+            const mergedState = mergeState(legacyState, "User 1");
             mergedState.name = "User 1";
             await saveUserToDB(1, { state: mergedState, chatHistory: legacyHistory });
-            await saveUserToDB(2, { state: { ...defaultState, name: "User 2" }, chatHistory: [] });
-            await saveUserToDB(3, { state: { ...defaultState, name: "User 3" }, chatHistory: [] });
+            await saveUserToDB(2, { state: createDefaultState("User 2"), chatHistory: [] });
+            await saveUserToDB(3, { state: createDefaultState("User 3"), chatHistory: [] });
             localStorage.removeItem('englishBuddyState');
             localStorage.removeItem('englishBuddyHistory');
         }
     }
 
     // --- User Switching ---
-    window.switchUser = async (id) => {
-        await saveCurrentState();
+    window.switchUser = async (id, skipSave = false) => {
+        speakRequestId++;
+        stopCurrentAudio();
+        cancelVoiceAutoSend();
+        if (activeRecognition) {
+            try { activeRecognition.abort(); } catch (e) { try { activeRecognition.stop(); } catch (err) {} }
+            activeRecognition = null;
+            const micBtn = document.getElementById('mic-btn');
+            if (micBtn) micBtn.classList.remove('listening');
+        }
+        if (!skipSave) {
+            await saveCurrentState();
+        }
         let data = await loadUserFromDB(id);
-        if (!data) data = { state: { ...defaultState, name: `User ${id}` }, chatHistory: [] };
+        if (!data) data = { state: createDefaultState("User " + id), chatHistory: [] };
         
         currentUser = id;
-        state = { ...defaultState, ...data.state };
-        if(!state.languageMode) state.languageMode = 'en';
-        if(!state.geminiVoice) state.geminiVoice = 'Kore';
+        state = mergeState(data.state, "User " + id);
         chatHistory = data.chatHistory || [];
         
         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-        document.getElementById(`tab-${id}`).classList.add('active');
+        document.getElementById('tab-' + id).classList.add('active');
         
         for(let i=1; i<=3; i++) {
             let uData = await loadUserFromDB(i);
-            document.getElementById(`tab-${i}`).innerText = uData ? uData.state.name : `User ${i}`;
+            document.getElementById('tab-' + i).innerText = uData ? uData.state.name : ("User " + i);
         }
 
         updateUI();
         setSpeedUI(state.speechRate);
         updateVoiceUI();
         document.getElementById('hint-toggle').checked = state.hintEnabled;
+        document.getElementById('auto-send-toggle').checked = !!state.autoSendVoice;
         renderChatHistory();
         
         document.getElementById('hint-area').style.display = 'none';
@@ -783,11 +921,13 @@
             bytes[i] = binaryString.charCodeAt(i);
         }
         const pcmData = new Int16Array(bytes.buffer);
+        const silenceSamples = Math.floor(sampleRate * 0.1);
+        const totalSamples = pcmData.length + silenceSamples;
 
         const numChannels = 1;
         const byteRate = sampleRate * numChannels * 2;
         const blockAlign = numChannels * 2;
-        const dataSize = pcmData.length * 2;
+        const dataSize = totalSamples * 2;
         const buffer = new ArrayBuffer(44 + dataSize);
         const view = new DataView(buffer);
 
@@ -809,6 +949,9 @@
         for (let i = 0; i < pcmData.length; i++, offset += 2) {
             view.setInt16(offset, pcmData[i], true);
         }
+        for (let i = 0; i < silenceSamples; i++, offset += 2) {
+            view.setInt16(offset, 0, true);
+        }
 
         return new Blob([view], { type: 'audio/wav' });
 
@@ -820,31 +963,56 @@
     }
 
     let currentAudio = null;
+    let currentAudioUrl = null;
+    let currentSpeakBtn = null;
+    let speakRequestId = 0;
+
+    function stopCurrentAudio() {
+        if (currentAudio) {
+            currentAudio.onended = null;
+            currentAudio.onerror = null;
+            currentAudio.pause();
+            currentAudio = null;
+        }
+        if (currentAudioUrl) {
+            URL.revokeObjectURL(currentAudioUrl);
+            currentAudioUrl = null;
+        }
+        if (currentSpeakBtn) {
+            currentSpeakBtn.classList.remove('loading');
+            currentSpeakBtn.innerText = "🔊 聞く";
+            currentSpeakBtn = null;
+        }
+    }
 
     // The central speaking function
     async function speakText(text, btnElement = null) {
         const cleanText = text.replace(/\(.*?\)/g, "").replace(/<[^>]*>?/gm, '').replace(/[*":_`~#]/g, "").trim(); 
         if (!cleanText) return;
 
-        // Stop current audio if playing
-        if (currentAudio) {
-            currentAudio.pause();
-            currentAudio = null;
-        }
+        // Stop current audio if playing and clean up resources/button UI
+        const reqId = ++speakRequestId;
+        stopCurrentAudio();
 
         if (btnElement) {
+            currentSpeakBtn = btnElement;
             btnElement.classList.add('loading');
             btnElement.innerText = "⏳ 準備中...";
         }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 60000);
 
         try {
             // Fetch high-quality audio from Gemini TTS
             const voiceName = state.geminiVoice || "Kore";
             const keyToUse = getStoredApiKey();
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${keyToUse}`;
+            const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=" + keyToUse;
+            const toneStyle = state.level === 0 ? "cheerful and gentle" : "friendly and clear";
+            const ttsPrompt = "Say in a tone of " + toneStyle + ": " + cleanText;
             
             const payload = {
-                contents: [{ parts: [{ text: cleanText }] }],
+                contents: [{ parts: [{ text: ttsPrompt }] }],
                 generationConfig: {
                     responseModalities: ["AUDIO"],
                     speechConfig: {
@@ -855,34 +1023,60 @@
                 }
             };
 
-            const res = await fetch(url, { method: 'POST', body: JSON.stringify(payload) });
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (reqId !== speakRequestId) return;
             if (!res.ok) throw new Error("TTS API Error");
             
             const data = await res.json();
+            if (reqId !== speakRequestId) return;
             const base64Audio = data.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
             if (!base64Audio) throw new Error("No audio data returned");
 
             const wavBlob = pcmBase64ToWavBlob(base64Audio, 24000); // Default Gemini TTS sample rate is 24kHz
             const audioUrl = URL.createObjectURL(wavBlob);
-            
-            currentAudio = new Audio(audioUrl);
-            currentAudio.playbackRate = state.speechRate || 1.0;
-            
-            currentAudio.onended = () => {
+            if (reqId !== speakRequestId) {
                 URL.revokeObjectURL(audioUrl);
-                if (btnElement) { btnElement.classList.remove('loading'); btnElement.innerText = "🔊 聞く"; }
+                return;
+            }
+            currentAudioUrl = audioUrl;
+            
+            const audio = new Audio(audioUrl);
+            currentAudio = audio;
+            audio.playbackRate = state.speechRate || 1.0;
+            
+            audio.onended = () => {
+                if (currentAudio === audio) {
+                    stopCurrentAudio();
+                } else {
+                    URL.revokeObjectURL(audioUrl);
+                }
             };
-            currentAudio.onerror = () => {
-                URL.revokeObjectURL(audioUrl);
-                if (btnElement) { btnElement.classList.remove('loading'); btnElement.innerText = "🔊 聞く"; }
+            audio.onerror = () => {
+                if (currentAudio === audio) {
+                    stopCurrentAudio();
+                } else {
+                    URL.revokeObjectURL(audioUrl);
+                }
             };
             
             if (btnElement) { btnElement.classList.remove('loading'); btnElement.innerText = "🔊 再生中"; }
-            currentAudio.play();
+            await audio.play();
 
         } catch (e) {
+            clearTimeout(timeoutId);
+            if (reqId !== speakRequestId) return;
+            stopCurrentAudio();
+            if (e && e.name === 'NotAllowedError') {
+                console.info("Autoplay blocked by browser. Waiting for user interaction.");
+                return;
+            }
             console.warn("Gemini TTS Failed, falling back to browser TTS", e);
-            if (btnElement) { btnElement.classList.remove('loading'); btnElement.innerText = "🔊 聞く"; }
             
             // Fallback to old browser Web Speech API
             if (!window.speechSynthesis) return;
@@ -925,13 +1119,13 @@
 
     const MODELS = {
         text: {
-            primary: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=`,
-            fallback: `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=`
+            primary: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=",
+            fallback: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key="
         }
     };
 
     const getSystemPrompt = () => {
-        const safetyInstruction = `\n- SAFETY & MODERATION (CRITICAL): If the user uses abusive language, profanity, or inappropriate words, gracefully deflect and ignore it. Do not scold or engage in arguments. Gently change the subject to something positive and relevant to the scenario.\n`;
+        const safetyInstruction = "\n- SAFETY & MODERATION (CRITICAL): If the user uses abusive language, profanity, or inappropriate words, gracefully deflect and ignore it. Do not scold or engage in arguments. Gently change the subject to something positive and relevant to the scenario.\n";
 
         if (state.languageMode === 'ja') {
             const levelNames = {0: "やさしいおはなし", 1: "ことばあそび", 2: "表現力アップ", 3: "議論"};
@@ -947,26 +1141,28 @@
                 levelInstruction = "- Level 3 (高校生以上): 大人向けの論理的な対話。高度な語彙を用いて、少し議論の要素を含めること。";
             }
 
-            return `
-            You are "日本語バディ" (Japanese Buddy), a friendly AI conversational partner.
-            CONTEXT: Level: ${currentLevelName}, Scenario: ${state.scenarioName}
-            LEVEL RULES: ${levelInstruction}
-            ${safetyInstruction}
-            
-            CORE INSTRUCTIONS:
-            1. Act out the scenario role naturally in Japanese.
-            2. Evaluate previous response and calculate scores (Except for Level 0, you can give positive scores for good communication).
-            3. Generate a "next_hint" - a short phrase the user can reply with (in Japanese).
-            
-            FORMAT (STRICT JSON ONLY):
-            {
-              "ai_reply": "Your message in Japanese.",
-              "next_hint": "User's possible hint reply in Japanese.",
-              "score": 10,
-              "details": { "knowledge": 2, "thinking": 2, "expression": 2, "attitude": 2, "vocabulary": 2 }
-            }
-            Do NOT wrap in \`\`\`json markdown. Just pure JSON.
-            `;
+            return "\n" +
+                '            You are "日本語バディ" (Japanese Buddy), a friendly AI conversational partner.\n' +
+                "            CONTEXT: Level: " + currentLevelName + ", Scenario: " + state.scenarioName + "\n" +
+                "            LEVEL RULES: " + levelInstruction + "\n" +
+                "            " + safetyInstruction + "\n" +
+                "            \n" +
+                "            CORE INSTRUCTIONS:\n" +
+                "            1. Act out the scenario role naturally in Japanese.\n" +
+                "            2. Evaluate previous response and calculate scores (Except for Level 0, you can give positive scores for good communication).\n" +
+                '            3. Generate a "next_hint" - a short phrase the user can reply with (in Japanese).\n' +
+                '            4. Generate "correction": For Level 1-3, if the user\'s previous message can be phrased more naturally or richly, give a short, kind one-point rephrasing tip in Japanese (1 sentence). For Level 0, the very first greeting, or if the user\'s phrasing is already great, set "correction" to "".\n' +
+                "            \n" +
+                "            FORMAT (STRICT JSON ONLY):\n" +
+                "            {\n" +
+                '              "ai_reply": "Your message in Japanese.",\n' +
+                '              "correction": "",\n' +
+                '              "next_hint": "User\'s possible hint reply in Japanese.",\n' +
+                '              "score": 10,\n' +
+                '              "details": { "knowledge": 2, "thinking": 2, "expression": 2, "attitude": 2, "vocabulary": 2 }\n' +
+                "            }\n" +
+                "            Do NOT wrap in ```json markdown. Just pure JSON.\n" +
+                "            ";
         } else {
             const levelNames = {0: "Kids", 1: "Beginner", 2: "Pre-Intermediate", 3: "Intermediate", 4: "Advanced"};
             const currentLevelName = levelNames[state.level];
@@ -976,25 +1172,27 @@
                                    state.level === 3 ? "- Intermediate: English mostly. Act out the scenario. Provide 'One Point Advice'." :
                                                        "- Advanced: English only. Sophisticated. Act out the scenario.";
 
-            return `
-            You are "English Buddy", a friendly AI tutor.
-            CONTEXT: Level: ${currentLevelName}, Scenario: ${state.scenarioName}
-            LEVEL RULES: ${levelInstruction}
-            ${safetyInstruction}
-            
-            CORE INSTRUCTIONS:
-            1. Act out the scenario role. Evaluate previous response and calculate scores.
-            2. Generate a "next_hint" - a short English phrase the user can reply with.
-            
-            FORMAT (STRICT JSON ONLY):
-            {
-              "ai_reply": "Your message to the user here.",
-              "next_hint": "I want to buy apples.",
-              "score": 10,
-              "details": { "knowledge": 2, "thinking": 2, "expression": 2, "attitude": 2, "vocabulary": 2 }
-            }
-            Do NOT wrap in \`\`\`json markdown. Just pure JSON.
-            `;
+            return "\n" +
+                '            You are "English Buddy", a friendly AI tutor.\n' +
+                "            CONTEXT: Level: " + currentLevelName + ", Scenario: " + state.scenarioName + "\n" +
+                "            LEVEL RULES: " + levelInstruction + "\n" +
+                "            " + safetyInstruction + "\n" +
+                "            \n" +
+                "            CORE INSTRUCTIONS:\n" +
+                "            1. Act out the scenario role. Evaluate previous response and calculate scores.\n" +
+                '            2. Generate a "next_hint" - a short English phrase the user can reply with.\n' +
+                '            3. Generate "correction": For Level 1-4, if the user\'s previous message has a grammar error or a more natural English expression exists, give a concise one-point tip (e.g. "I want apple -> I\'d like an apple. の方が自然です"). For Kids Level (0), the very first greeting, or if already natural, set "correction" to "".\n' +
+                "            \n" +
+                "            FORMAT (STRICT JSON ONLY):\n" +
+                "            {\n" +
+                '              "ai_reply": "Your message to the user here.",\n' +
+                '              "correction": "",\n' +
+                '              "next_hint": "I want to buy apples.",\n' +
+                '              "score": 10,\n' +
+                '              "details": { "knowledge": 2, "thinking": 2, "expression": 2, "attitude": 2, "vocabulary": 2 }\n' +
+                "            }\n" +
+                "            Do NOT wrap in ```json markdown. Just pure JSON.\n" +
+                "            ";
         }
     };
 
@@ -1007,12 +1205,18 @@
             systemInstruction: { parts: [{ text: systemInstructionText }] },
             generationConfig: { responseMimeType: "application/json" }
         };
+        const fetchOptions = {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+        };
 
         try {
-            let res = await fetch(MODELS.text.primary + keyToUse, { method: 'POST', body: JSON.stringify(payload), signal: controller.signal });
+            let res = await fetch(MODELS.text.primary + keyToUse, fetchOptions);
             if (!res.ok && MODELS.text.fallback) {
                 console.warn("Primary API failed. Falling back...");
-                res = await fetch(MODELS.text.fallback + keyToUse, { method: 'POST', body: JSON.stringify(payload), signal: controller.signal });
+                res = await fetch(MODELS.text.fallback + keyToUse, fetchOptions);
             }
             clearTimeout(timeoutId);
             
@@ -1020,7 +1224,7 @@
                 if ((res.status === 400 || res.status === 401 || res.status === 403) && !retryKey) {
                     showApiKeyModal(); throw new Error("API Key required or invalid.");
                 }
-                throw new Error(`API Error: ${res.status}`);
+                throw new Error("API Error: " + res.status);
             }
             const data = await res.json();
             let jsonStr = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
@@ -1041,7 +1245,7 @@
         }
         
         const flag = state.languageMode === 'ja' ? '🇯🇵' : '🇺🇸';
-        document.getElementById('level-display').innerHTML = `${flag} ${levelName}<br><small>${state.scenarioName}</small>`;
+        document.getElementById('level-display').innerHTML = flag + " " + escapeHtml(levelName) + "<br><small>" + escapeHtml(state.scenarioName) + "</small>";
         
         // Hide XP UI for JA Level 0
         const xpContainer = document.getElementById('xp-container-ui');
@@ -1049,14 +1253,14 @@
             xpContainer.classList.add('hidden');
         } else {
             xpContainer.classList.remove('hidden');
-            document.getElementById('xp-bar').style.width = `${Math.min(100, Math.max(0, state.xp))}%`;
+            document.getElementById('xp-bar').style.width = Math.min(100, Math.max(0, state.xp)) + "%";
             document.getElementById('total-score-display').innerText = state.totalScore || 0;
         }
     }
 
     function setSpeedUI(rate) {
         document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-        const target = document.getElementById(`spd-${rate}`) || document.getElementById('spd-0.8');
+        const target = document.getElementById('spd-' + rate) || document.getElementById('spd-0.8');
         if (target) target.classList.add('active');
     }
 
@@ -1067,12 +1271,18 @@
         }
     }
 
-    function addMessage(text, sender) {
+    function addMessage(text, sender, correction = "") {
         const chatContainer = document.getElementById('chat-container');
         const div = document.createElement('div');
-        div.className = `message ${sender}`;
+        div.className = "message " + sender;
         if (sender === 'ai') {
-            div.innerHTML = text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/(\(.*?\))/g, '<span class="translation">$1</span>').replace(/(One Point Advice:|One point advice!)/i, '<br><b>💡 Advice:</b>');
+            const safeText = escapeHtml(text);
+            let html = safeText.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/(\(.*?\))/g, '<span class="translation">$1</span>').replace(/(One Point Advice:|One point advice!)/i, '<br><b>💡 Advice:</b>');
+            const trimmedCorrection = (correction || "").trim();
+            if (trimmedCorrection && !(state.languageMode === 'ja' && state.level === 0)) {
+                html += '<div class="correction">✨ <b>ワンポイント添削:</b><br>' + escapeHtml(trimmedCorrection).replace(/\n/g, '<br>') + '</div>';
+            }
+            div.innerHTML = html;
             const btn = document.createElement('button');
             btn.className = 'speak-btn'; btn.innerHTML = '🔊 聞く'; 
             btn.onclick = (e) => speakText(text, e.target);
@@ -1088,33 +1298,45 @@
         chatHistory.forEach(msg => {
             // For older histories before strict JSON
             let txt = msg.parts[0].text;
+            let correction = "";
             if(msg.role === 'model') {
-                try { const p = JSON.parse(txt); txt = p.ai_reply || txt; } catch(e){}
+                try {
+                    const p = JSON.parse(txt);
+                    txt = p.ai_reply || txt;
+                    correction = p.correction || "";
+                } catch(e){}
             }
-            addMessage(txt, msg.role === 'model' ? 'ai' : 'user');
+            addMessage(txt, msg.role === 'model' ? 'ai' : 'user', correction);
         });
     }
 
     window.sendMessage = async () => {
+        cancelVoiceAutoSend();
+        if (isSending) return;
         const userInput = document.getElementById('user-input');
         const text = userInput.value.trim();
         if (!text) return;
 
+        isSending = true;
         addMessage(text, 'user');
         userInput.value = '';
         chatHistory.push({ role: "user", parts: [{ text: text }] });
         
         const chatContainer = document.getElementById('chat-container');
         const loader = document.createElement('div');
-        loader.className = 'message ai'; loader.innerText = '...'; loader.id = 'loading-msg';
+        loader.className = 'message ai'; loader.innerText = '...';
         chatContainer.appendChild(loader); chatContainer.scrollTop = chatContainer.scrollHeight;
         document.getElementById('hint-area').style.display = 'none';
 
         try {
-            const aiResponseObj = await callGeminiAPI(chatHistory, getSystemPrompt());
-            if(document.getElementById('loading-msg')) document.getElementById('loading-msg').remove();
+            const requestHistory = (chatHistory.length > 0 && chatHistory[0].role === 'model')
+                ? [{ role: "user", parts: [{ text: '(System: The user selected the scenario "' + state.scenarioName + '". Please start the conversation with a friendly greeting and set the scene.)' }] }].concat(chatHistory)
+                : chatHistory;
+            const aiResponseObj = await callGeminiAPI(requestHistory, getSystemPrompt());
+            loader.remove();
 
             const displayText = aiResponseObj.ai_reply || "Hello!";
+            const correctionText = aiResponseObj.correction || "";
             const nextHint = aiResponseObj.next_hint || "";
             let earnedScore = aiResponseObj.score || 0;
 
@@ -1122,7 +1344,7 @@
 
             updateScores({ score: earnedScore, details: aiResponseObj.details });
             chatHistory.push({ role: "model", parts: [{ text: JSON.stringify(aiResponseObj) }] });
-            addMessage(displayText, 'ai');
+            addMessage(displayText, 'ai', correctionText);
             
             // Find the newly added play button and auto-play
             const lastMsg = chatContainer.lastElementChild;
@@ -1138,7 +1360,10 @@
 
         } catch (error) {
             console.error(error);
-            if(document.getElementById('loading-msg')) document.getElementById('loading-msg').innerText = "⚠️ " + error.message;
+            chatHistory.pop();
+            loader.innerText = "⚠️ " + error.message;
+        } finally {
+            isSending = false;
         }
     };
 
@@ -1155,7 +1380,7 @@
         }
         const chatContainer = document.getElementById('chat-container');
         const popup = document.createElement('div');
-        popup.className = 'score-popup'; popup.innerText = points >= 0 ? `+${points} XP` : `${points} XP`;
+        popup.className = 'score-popup'; popup.innerText = points >= 0 ? ("+" + points + " XP") : (points + " XP");
         popup.style.color = points >= 0 ? '#50E3C2' : '#FF6B6B';
         popup.style.right = (20 + Math.random()*40) + 'px'; popup.style.top = (chatContainer.scrollTop + 100) + 'px'; 
         chatContainer.appendChild(popup); setTimeout(() => popup.remove(), 1500);
@@ -1163,7 +1388,7 @@
         if (state.xp >= 100) {
             state.xp -= 100;
             const celebrate = document.createElement('div'); celebrate.className = 'message ai'; celebrate.style.background = '#fff3cd';
-            celebrate.innerHTML = `🎉 <b>Level Up Bonus!</b><br>Good job! Keep going!`; chatContainer.appendChild(celebrate);
+            celebrate.innerHTML = '🎉 <b>Level Up Bonus!</b><br>Good job! Keep going!'; chatContainer.appendChild(celebrate);
         } else if (state.xp < 0) state.xp = 0;
         updateUI();
     }
@@ -1174,12 +1399,17 @@
         const newName = await showPrompt("新しい名前を入力してください", state.name);
         if (newName && newName.trim() !== "") {
             state.name = newName.trim();
-            document.getElementById(`tab-${currentUser}`).innerText = state.name;
+            document.getElementById('tab-' + currentUser).innerText = state.name;
             saveCurrentState();
         }
     };
 
     window.toggleHint = (isChecked) => { state.hintEnabled = isChecked; saveCurrentState(); };
+    window.toggleAutoSendVoice = (isChecked) => {
+        state.autoSendVoice = isChecked;
+        if (!isChecked) cancelVoiceAutoSend();
+        saveCurrentState();
+    };
     
     window.changeVoice = (val) => { 
         state.geminiVoice = val; 
@@ -1210,7 +1440,7 @@
         for(let i=1; i<=3; i++) backup.users[i] = await loadUserFromDB(i);
         const blob = new Blob([JSON.stringify(backup, null, 2)], {type: 'application/json'});
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = `english_buddy_family_${new Date().toISOString().slice(0,10)}.json`;
+        const a = document.createElement('a'); a.href = url; a.download = "english_buddy_family_" + new Date().toISOString().slice(0,10) + ".json";
         a.click(); URL.revokeObjectURL(url);
     };
 
@@ -1234,6 +1464,7 @@
 
     window.resetChatOnly = async () => {
         if(!await showConfirm("会話の履歴だけを消して、最初からやり直しますか？")) return;
+        cancelVoiceAutoSend();
         chatHistory = []; state.xp = 0; document.getElementById('hint-area').style.display = 'none';
         saveCurrentState(); renderChatHistory(); document.getElementById('tools-menu').style.display = 'none';
         startScenarioAI();
@@ -1241,13 +1472,23 @@
 
     window.resetApp = async () => {
         if(await showConfirm("本当に全ての家族データを削除しますか？(Delete All Data?)")) {
-            indexedDB.deleteDatabase(DB_NAME); localStorage.removeItem('geminiApiKey'); location.reload();
+            if (db) {
+                db.close();
+                db = null;
+            }
+            localStorage.removeItem('geminiApiKey');
+            const req = indexedDB.deleteDatabase(DB_NAME);
+            req.onsuccess = () => location.reload();
+            req.onerror = () => location.reload();
+            req.onblocked = () => location.reload();
         }
     };
 
     // --- Scenario Flow ---
     window.changeLevel = () => {
-        KidsMusic.stop(); 
+        KidsMusic.stop();
+        pendingLanguageMode = state.languageMode;
+        pendingLevel = state.level;
         document.getElementById('level-step-0').style.display = 'block';
         document.getElementById('level-step-1-en').style.display = 'none';
         document.getElementById('level-step-1-ja').style.display = 'none';
@@ -1266,7 +1507,7 @@
     };
 
     window.selectLanguage = (lang) => {
-        state.languageMode = lang;
+        pendingLanguageMode = lang;
         document.getElementById('level-step-0').style.display = 'none';
         if (lang === 'en') {
             document.getElementById('level-step-1-en').style.display = 'block';
@@ -1282,16 +1523,29 @@
     };
 
     window.showScenarios = (lv) => {
-        state.level = lv;
-        if (lv === 0) { showMusicButton(true); KidsMusic.start(); } else { showMusicButton(false); KidsMusic.stop(); }
+        pendingLevel = lv;
         const list = document.getElementById('scenario-list'); list.innerHTML = '';
         
-        const scenarios = state.languageMode === 'en' ? SCENARIOS_EN[lv] : SCENARIOS_JA[lv];
+        const scenarios = pendingLanguageMode === 'en' ? SCENARIOS_EN[lv] : SCENARIOS_JA[lv];
         
         scenarios.forEach(sc => {
             const btn = document.createElement('div'); btn.className = 'scenario-btn'; btn.innerText = sc.label;
             btn.onclick = () => setScenario(sc.label); list.appendChild(btn);
         });
+
+        const customBtn = document.createElement('div');
+        customBtn.className = 'scenario-btn custom-topic';
+        customBtn.innerText = pendingLanguageMode === 'en' ? "🎨 好きなテーマで話す (Free Topic)" : "🎨 好きなテーマで話す";
+        customBtn.onclick = async () => {
+            const placeholder = pendingLanguageMode === 'en'
+                ? "例: 旅行の計画、好きな映画、カフェでの雑談"
+                : "例: すきなゲーム、きょうのばんごはん、しりとり対決";
+            const customTheme = await showPrompt("話したいテーマを入力してください", "", placeholder);
+            if (customTheme && customTheme.trim() !== "") {
+                setScenario("🎨 " + customTheme.trim());
+            }
+        };
+        list.appendChild(customBtn);
         
         document.getElementById('level-step-1-en').style.display = 'none';
         document.getElementById('level-step-1-ja').style.display = 'none';
@@ -1301,7 +1555,7 @@
     window.backToLevels = () => { 
         KidsMusic.stop(); 
         document.getElementById('level-step-2').style.display = 'none';
-        if(state.languageMode === 'en') {
+        if(pendingLanguageMode === 'en') {
             document.getElementById('level-step-1-en').style.display = 'block';
         } else {
             document.getElementById('level-step-1-ja').style.display = 'block';
@@ -1309,7 +1563,11 @@
     };
 
     window.setScenario = (name) => {
+        cancelVoiceAutoSend();
+        state.languageMode = pendingLanguageMode;
+        state.level = pendingLevel;
         state.scenarioName = name; state.xp = 0; chatHistory = []; 
+        if (state.level === 0) { showMusicButton(true); KidsMusic.start(); } else { showMusicButton(false); KidsMusic.stop(); }
         document.getElementById('hint-area').style.display = 'none';
         saveCurrentState(); updateUI(); renderChatHistory();
         document.getElementById('level-modal').style.display = 'none';
@@ -1317,16 +1575,20 @@
     };
 
     async function startScenarioAI() {
+        const chatContainer = document.getElementById('chat-container');
+        const loader = document.createElement('div');
+        loader.className = 'message ai'; loader.innerText = '...';
+        chatContainer.appendChild(loader); chatContainer.scrollTop = chatContainer.scrollHeight;
         try {
-            const prompt = `(System: The user selected the scenario "${state.scenarioName}". Please start the conversation with a friendly greeting and set the scene.)`;
+            const prompt = '(System: The user selected the scenario "' + state.scenarioName + '". Please start the conversation with a friendly greeting and set the scene.)';
             const initialHistory = [{ role: "user", parts: [{ text: prompt }] }];
             const aiObj = await callGeminiAPI(initialHistory, getSystemPrompt());
+            loader.remove();
             chatHistory.push({ role: "model", parts: [{ text: JSON.stringify(aiObj) }] });
             
-            addMessage(aiObj.ai_reply, 'ai');
+            addMessage(aiObj.ai_reply, 'ai', aiObj.correction || "");
             
             // Find the newly added play button and auto-play
-            const chatContainer = document.getElementById('chat-container');
             const lastMsg = chatContainer.lastElementChild;
             const playBtn = lastMsg.querySelector('.speak-btn');
             speakText(aiObj.ai_reply, playBtn);
@@ -1337,118 +1599,241 @@
                 document.getElementById('hint-text').innerText = aiObj.next_hint;
                 document.getElementById('hint-area').style.display = 'block';
             }
-        } catch(e) { console.error(e); }
+        } catch(e) {
+            console.error(e);
+            loader.innerText = "⚠️ " + (e.message || "会話の開始に失敗しました。");
+        }
     }
 
     // --- Init ---
     window.onload = async () => {
-        if (!getStoredApiKey()) showApiKeyModal(true);
-        else {
-            await initDB(); await migrateFromLocalStorage(); await switchUser(1);
-        }
+        await initDB();
+        await migrateFromLocalStorage();
+        await switchUser(1, true);
     };
 
     function toggleApiKeyVisibility() { const i = document.getElementById('manual-api-key'); i.type = i.type === "password" ? "text" : "password"; }
     function showApiKeyModal(isInit = false) {
         document.getElementById('manual-api-key').value = getStoredApiKey(); document.getElementById('manual-api-key').type = "password";
         document.getElementById('apikey-modal').style.display = 'flex';
-        document.getElementById('apikey-close').style.display = isInit ? 'none' : 'block';
+        document.getElementById('apikey-close').style.display = 'block';
         document.getElementById('apikey-delete').style.display = localStorage.getItem('geminiApiKey') ? 'block' : 'none';
         document.getElementById('apikey-submit').onclick = async () => {
             const val = document.getElementById('manual-api-key').value.trim();
-            if (val) { localStorage.setItem('geminiApiKey', val); document.getElementById('apikey-modal').style.display = 'none'; if(isInit){ await initDB(); await migrateFromLocalStorage(); await switchUser(1); } }
-            else await showAlert("APIキーを入力してください");
+            if (val) {
+                localStorage.setItem('geminiApiKey', val);
+                document.getElementById('apikey-modal').style.display = 'none';
+                if (isInit && !db) { await initDB(); await migrateFromLocalStorage(); await switchUser(1, true); }
+            } else {
+                await showAlert("APIキーを入力してください");
+            }
         };
     }
     function closeApiKeyModal() { document.getElementById('apikey-modal').style.display = 'none'; }
     async function deleteApiKey() { if(await showConfirm("保存されたAPIキーを削除しますか？")) { localStorage.removeItem('geminiApiKey'); document.getElementById('manual-api-key').value = ''; document.getElementById('apikey-delete').style.display = 'none'; await showAlert("削除しました。"); } }
 
+    window.cancelVoiceAutoSend = () => {
+        if (voiceAutoSendTimer) { clearTimeout(voiceAutoSendTimer); voiceAutoSendTimer = null; }
+        if (voiceAutoSendInterval) { clearInterval(voiceAutoSendInterval); voiceAutoSendInterval = null; }
+        if (voiceNoticeTimer) { clearTimeout(voiceNoticeTimer); voiceNoticeTimer = null; }
+        const bar = document.getElementById('voice-autosend-bar');
+        if (bar) {
+            bar.style.display = 'none';
+            bar.classList.remove('notice');
+        }
+    };
+
+    window.sendVoiceImmediately = () => {
+        cancelVoiceAutoSend();
+        window.sendMessage();
+    };
+
+    function showVoiceNotice(message) {
+        cancelVoiceAutoSend();
+        const bar = document.getElementById('voice-autosend-bar');
+        const msgEl = document.getElementById('voice-autosend-msg');
+        const actionsEl = document.getElementById('voice-autosend-actions');
+        if (!bar || !msgEl || !actionsEl) return;
+        bar.classList.add('notice');
+        msgEl.innerText = message;
+        actionsEl.style.display = 'none';
+        bar.style.display = 'flex';
+        voiceNoticeTimer = setTimeout(() => {
+            bar.style.display = 'none';
+            bar.classList.remove('notice');
+            voiceNoticeTimer = null;
+        }, 3500);
+    }
+
+    function startVoiceAutoSendCountdown() {
+        cancelVoiceAutoSend();
+        const bar = document.getElementById('voice-autosend-bar');
+        const msgEl = document.getElementById('voice-autosend-msg');
+        const actionsEl = document.getElementById('voice-autosend-actions');
+        if (!bar || !msgEl || !actionsEl) return;
+
+        let remainingMs = 2500;
+        bar.classList.remove('notice');
+        actionsEl.style.display = 'flex';
+        msgEl.innerText = "⏳ " + (remainingMs / 1000).toFixed(1) + "秒後に送信します（入力欄を編集すると停止）";
+        bar.style.display = 'flex';
+
+        voiceAutoSendInterval = setInterval(() => {
+            remainingMs -= 500;
+            if (remainingMs > 0) {
+                msgEl.innerText = "⏳ " + (remainingMs / 1000).toFixed(1) + "秒後に送信します（入力欄を編集すると停止）";
+            }
+        }, 500);
+
+        voiceAutoSendTimer = setTimeout(() => {
+            cancelVoiceAutoSend();
+            const val = document.getElementById('user-input').value.trim();
+            if (val && !isSending) {
+                window.sendMessage();
+            }
+        }, 2500);
+    }
+
     window.toggleMic = () => {
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) { showAlert("このブラウザでは音声入力が使えません。"); return; }
+        if (activeRecognition) {
+            activeRecognition.stop();
+            return;
+        }
+        cancelVoiceAutoSend();
         const r = new SpeechRecognition(); r.lang = state.languageMode === 'ja' ? 'ja-JP' : 'en-US'; r.interimResults = false; r.maxAlternatives = 1;
+        activeRecognition = r;
         r.onstart = () => document.getElementById('mic-btn').classList.add('listening');
-        r.onend = () => document.getElementById('mic-btn').classList.remove('listening');
-        r.onresult = (e) => { document.getElementById('user-input').value = e.results[0][0].transcript; document.getElementById('user-input').focus(); };
+        r.onend = () => {
+            document.getElementById('mic-btn').classList.remove('listening');
+            activeRecognition = null;
+        };
+        r.onerror = (e) => {
+            document.getElementById('mic-btn').classList.remove('listening');
+            activeRecognition = null;
+            if (e && e.error === 'no-speech') {
+                showVoiceNotice("🎙️ 音声が聞き取れませんでした。もう一度お試しください。");
+            } else if (e && e.error === 'not-allowed') {
+                showVoiceNotice("🎙️ マイクの使用が許可されていません。ブラウザの設定をご確認ください。");
+            } else if (e && e.error !== 'aborted') {
+                showVoiceNotice("🎙️ 音声認識に失敗しました。もう一度話すか文字で入力してください。");
+            }
+        };
+        r.onresult = (e) => {
+            const transcript = (e.results?.[0]?.[0]?.transcript || "").trim();
+            if (!transcript) {
+                showVoiceNotice("🎙️ うまく聞き取れませんでした。もう一度お試しください。");
+                return;
+            }
+            const inputEl = document.getElementById('user-input');
+            inputEl.value = transcript;
+            inputEl.focus();
+            if (state.autoSendVoice) {
+                startVoiceAutoSendCountdown();
+            }
+        };
         r.start();
     };
     window.toggleKidsMusic = () => { document.getElementById('music-toggle').innerText = KidsMusic.toggle() ? "🎵 音楽オフ" : "🔇 音楽オン"; };
     function showMusicButton(show) { document.getElementById('music-toggle').style.display = show ? 'block' : 'none'; }
-    window.handleKeyPress = (e) => { if(e.key === 'Enter') window.sendMessage(); };
+    window.handleKeyPress = (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) window.sendMessage(); };
 
     // --- Report / Print (Unchanged structure, using async alert) ---
     window.finishLesson = async () => {
-        addMessage("... 成績表を作成しています ...", 'ai');
+        if (isGeneratingReport) return;
+        if (chatHistory.length === 0) {
+            await showAlert("まだ会話がありません。少しお話してから「終了」を押してください。");
+            return;
+        }
+        isGeneratingReport = true;
+        const chatContainer = document.getElementById('chat-container');
+        const oldLoader = document.getElementById('report-loading-msg');
+        if (oldLoader) oldLoader.remove();
+        const loader = document.createElement('div');
+        loader.className = 'message ai';
+        loader.id = 'report-loading-msg';
+        loader.style.paddingBottom = '12px';
+        loader.innerText = "... 成績表を作成しています ...";
+        chatContainer.appendChild(loader);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+
         try {
             const historyText = chatHistory.map(m => {
                 let txt = m.parts[0].text; if(m.role === 'model') { try { txt = JSON.parse(txt).ai_reply; } catch(e){} }
-                return `${m.role}: ${txt}`;
+                return m.role + ": " + txt;
             }).join("\n");
             
             let prompt = "";
             if (state.languageMode === 'ja') {
-                prompt = `以下の会話履歴から成績表をJSON形式で作成してください。
-出力フォーマット:
-{
-  "evaluation": "総合評価（やさしいコメント）",
-  "words": [
-    {"word": "語彙1", "meaning": "意味"},
-    {"word": "語彙2", "meaning": "意味"},
-    {"word": "語彙3", "meaning": "意味"}
-  ],
-  "message": "先生からのメッセージ"
-}
-HISTORY: ${historyText.slice(-2000)}`;
+                prompt = "以下の会話履歴から成績表をJSON形式で作成してください。\n" +
+                    "出力フォーマット:\n" +
+                    "{\n" +
+                    '  "evaluation": "総合評価（やさしいコメント）",\n' +
+                    '  "words": [\n' +
+                    '    {"word": "語彙1", "meaning": "意味"},\n' +
+                    '    {"word": "語彙2", "meaning": "意味"},\n' +
+                    '    {"word": "語彙3", "meaning": "意味"}\n' +
+                    '  ],\n' +
+                    '  "message": "先生からのメッセージ"\n' +
+                    "}\n" +
+                    "HISTORY: " + historyText.slice(-2000);
             } else {
-                prompt = `Generate a Report Card in JSON format based on the history.
-Output format:
-{
-  "evaluation": "Overall Evaluation",
-  "words": [
-    {"word": "word1", "meaning": "translation"},
-    {"word": "word2", "meaning": "translation"},
-    {"word": "word3", "meaning": "translation"}
-  ],
-  "message": "Teacher's Message"
-}
-HISTORY: ${historyText.slice(-2000)}`;
+                prompt = "Generate a Report Card in JSON format based on the history.\n" +
+                    "Output format:\n" +
+                    "{\n" +
+                    '  "evaluation": "Overall Evaluation",\n' +
+                    '  "words": [\n' +
+                    '    {"word": "word1", "meaning": "translation"},\n' +
+                    '    {"word": "word2", "meaning": "translation"},\n' +
+                    '    {"word": "word3", "meaning": "translation"}\n' +
+                    '  ],\n' +
+                    '  "message": "Teacher\'s Message"\n' +
+                    "}\n" +
+                    "HISTORY: " + historyText.slice(-2000);
             }
 
             const tempHistory = [{ role: 'user', parts: [{ text: prompt }] }];
             // チャットと同じ、堅牢なJSON専用API関数を利用する
             const reportData = await callGeminiAPI(tempHistory, "You are an evaluator. Output strictly JSON.");
             
-            let html = `<h3>${state.languageMode === 'ja' ? '総合評価' : 'Overall Evaluation'}</h3>`;
-            html += `<p>${reportData.evaluation || ""}</p>`;
-            html += `<h3>${state.languageMode === 'ja' ? '学んだ言葉' : 'Learned Words'}</h3>`;
-            html += `<ul>`;
+            let html = "<h3>" + (state.languageMode === 'ja' ? '総合評価' : 'Overall Evaluation') + "</h3>";
+            html += "<p>" + escapeHtml(reportData.evaluation || "") + "</p>";
+            html += "<h3>" + (state.languageMode === 'ja' ? '学んだ言葉' : 'Learned Words') + "</h3>";
+            html += "<ul>";
             if (reportData.words && Array.isArray(reportData.words)) {
                 reportData.words.forEach(w => {
-                    html += `<li><b>${w.word}</b> : ${w.meaning}</li>`;
+                    html += "<li><b>" + escapeHtml(w.word) + "</b> : " + escapeHtml(w.meaning) + "</li>";
                 });
             }
-            html += `</ul>`;
-            html += `<h3>${state.languageMode === 'ja' ? '先生より' : "Teacher's Message"}</h3>`;
-            html += `<p>${reportData.message || ""}</p>`;
+            html += "</ul>";
+            html += "<h3>" + (state.languageMode === 'ja' ? '先生より' : "Teacher's Message") + "</h3>";
+            html += "<p>" + escapeHtml(reportData.message || "") + "</p>";
 
             // Lv0（特別支援）以外なら、スコアグラフもレポートに追記する
             if (!(state.languageMode === 'ja' && state.level === 0)) {
                 const labels = { knowledge: "知識・技能", thinking: "思考・判断", expression: "表現力", attitude: "主体性", vocabulary: "語彙力" };
-                let statsHtml = `<h3 style="margin-top:20px;">${state.languageMode === 'ja' ? '能力スコア' : 'Ability Stats'}</h3>`;
+                let statsHtml = '<h3 style="margin-top:20px;">' + (state.languageMode === 'ja' ? '能力スコア' : 'Ability Stats') + '</h3>';
                 const maxVal = Math.max(...Object.values(state.detailedScores), 50);
                 for (let key in state.detailedScores) {
                     const val = state.detailedScores[key], pct = Math.min(100, (val / maxVal) * 100);
-                    statsHtml += `<div class="stat-row"><div class="stat-label"><span>${labels[key]}</span><span>${val}</span></div><div class="stat-bg"><div class="stat-fill" style="width: ${pct}%"></div></div></div>`;
+                    statsHtml += '<div class="stat-row"><div class="stat-label"><span>' + labels[key] + '</span><span>' + val + '</span></div><div class="stat-bg"><div class="stat-fill" style="width: ' + pct + '%"></div></div></div>';
                 }
                 html += statsHtml;
             }
 
+            const loadingEl = document.getElementById('report-loading-msg');
+            if (loadingEl) loadingEl.remove();
             document.getElementById('report-content').innerHTML = html;
             document.getElementById('report-modal').style.display = 'flex';
         } catch(e) { 
             console.error(e);
+            const loadingEl = document.getElementById('report-loading-msg');
+            if (loadingEl) loadingEl.remove();
             document.getElementById('report-content').innerHTML = "<p>レポート作成に失敗しました。(APIエラー または 履歴不足)</p>"; 
             document.getElementById('report-modal').style.display = 'flex'; 
+        } finally {
+            isGeneratingReport = false;
         }
     };
     window.closeReport = () => document.getElementById('report-modal').style.display = 'none';
@@ -1457,23 +1842,38 @@ HISTORY: ${historyText.slice(-2000)}`;
         let html = ''; const maxVal = Math.max(...Object.values(state.detailedScores), 50);
         for (let key in state.detailedScores) {
             const val = state.detailedScores[key], pct = Math.min(100, (val / maxVal) * 100);
-            html += `<div class="stat-row"><div class="stat-label"><span>${labels[key]}</span><span>${val}</span></div><div class="stat-bg"><div class="stat-fill" style="width: ${pct}%"></div></div></div>`;
+            html += '<div class="stat-row"><div class="stat-label"><span>' + labels[key] + '</span><span>' + val + '</span></div><div class="stat-bg"><div class="stat-fill" style="width: ' + pct + '%"></div></div></div>';
         }
         document.getElementById('stats-content').innerHTML = html; document.getElementById('stats-modal').style.display = 'flex';
     };
     window.prepareAndPrint = () => {
         document.getElementById('print-content').innerHTML = document.getElementById('report-content').innerHTML;
-        document.getElementById('print-date').innerText = new Date().toLocaleDateString(); document.getElementById('print-score').innerText = state.totalScore || 0;
-        const labels = { knowledge: "知識・技能", thinking: "思考・判断", expression: "表現力", attitude: "主体性", vocabulary: "語彙力" };
-        let statsHtml = ''; const maxVal = Math.max(...Object.values(state.detailedScores), 50);
-        for (let key in state.detailedScores) {
-            const val = state.detailedScores[key], pct = Math.min(100, (val / maxVal) * 100);
-            statsHtml += `<div class="stat-row"><div class="stat-label"><span>${labels[key]}</span><span>${val}</span></div><div class="stat-bg"><div class="stat-fill" style="width: ${pct}%"></div></div></div>`;
+        document.getElementById('print-date').innerText = new Date().toLocaleDateString();
+        const scoreWrap = document.getElementById('print-score-wrap');
+        if (state.languageMode === 'ja' && state.level === 0) {
+            scoreWrap.style.display = 'none';
+        } else {
+            scoreWrap.style.display = 'inline';
+            document.getElementById('print-score').innerText = state.totalScore || 0;
         }
-        document.getElementById('print-stats').innerHTML = statsHtml;
         const content = document.getElementById('print-area').outerHTML;
         const printWindow = window.open('', '_blank', 'height=800,width=1000');
-        printWindow.document.write(`<html><head><title>Print</title><style>body{font-family:sans-serif;} #print-area{display:block !important;} .stat-bg{height:10px;background:#eee;border-radius:5px;} .stat-fill{height:100%;background:#666;}</style></head><body>${content}<script>setTimeout(()=>window.print(),1000);<\/script></body></html>`);
+        if (!printWindow) {
+            showAlert("印刷ウィンドウが開けませんでした。ブラウザのポップアップブロックを解除してください。");
+            return;
+        }
+        const printDoc =
+            '<html><head><title>Print</title><style>' +
+            'body{font-family:sans-serif; padding:20px; -webkit-print-color-adjust:exact; print-color-adjust:exact;}' +
+            '#print-area{display:block !important;}' +
+            '.stat-row{margin-bottom:12px;}' +
+            '.stat-label{display:flex; justify-content:space-between; font-weight:bold; font-size:0.9rem; margin-bottom:4px;}' +
+            '.stat-bg{height:10px; background:#eee; border-radius:5px; overflow:hidden;}' +
+            '.stat-fill{height:100%; background:#4A90E2;}' +
+            '</style></head><body>' +
+            content +
+            '<script>setTimeout(function(){ window.print(); }, 500);<\/script></body></html>';
+        printWindow.document.write(printDoc);
         printWindow.document.close();
     };
 </script>
