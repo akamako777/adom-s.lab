@@ -14721,7 +14721,7 @@
             }
           }
 
-          html += '<article class="surface-card theme-card-clickable p-4 flex flex-col justify-between' + (isCurrent ? ' card-updated' : '') + '" data-cat-id="' + cat.id + '" title="クリックするとこのテーマのぶたいを地図で注目表示します">';
+          html += '<article class="surface-card theme-card-clickable p-4 flex flex-col justify-between' + (isCurrent ? ' card-updated' : '') + '" data-cat-id="' + cat.id + '"' + (isGoto ? ' data-is-goto="true"' : '') + ' title="クリックするとこのテーマのぶたいを地図で注目表示します">';
           html += '<div>';
           html += '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">';
           html += '<div class="flex flex-wrap items-center gap-1.5">';
@@ -14954,18 +14954,24 @@
         }, 6500);
       }
 
-      function clearMapSpotlight(skipMapRedraw) {
-        appState.spotlightCatId = null;
+      function clearMapSpotlight(silent) {
         if (appState.spotlightTimer) {
           window.clearTimeout(appState.spotlightTimer);
           appState.spotlightTimer = null;
         }
+        var hadSpotlight = !!appState.spotlightCatId;
+        appState.spotlightCatId = null;
+
         var banner = document.getElementById('mapSpotlightBanner');
         if (banner) {
           banner.classList.remove('is-spotlight');
-          banner.innerHTML = '<div class="text-xs sm:text-sm font-semibold" style="color: var(--text-sub);">💡 上の「8つのテーマ」カードをおすと、そのテーマのぶたいだけが金色で数秒光ります。地図のブロックをおすと関連する歴史や有名人が見られます。</div>';
+          banner.innerHTML =
+            '<div class="text-xs sm:text-sm font-semibold" style="color: var(--text-sub);">' +
+            '💡 上の「8つのテーマ」カードをおすと、そのテーマのぶたいだけが金色で数秒光ります。地図のブロックをおすと関連する歴史や有名人が見られます。' +
+            '</div>';
         }
-        if (!skipMapRedraw) {
+
+        if (!silent && hadSpotlight) {
           var snap = getSnapshotForYear(appState.currentYear);
           var exactEvents = [];
           for (var i = 0; i < allEvents.length; i++) {
@@ -14975,7 +14981,26 @@
         }
       }
 
-      function stepEventYear(direction, gotoOnly) {
+      function scrollToUpdatedCardForMobile(preferGoto) {
+        if (window.innerWidth >= 768) return;
+        var grid = document.getElementById('categoryCardsGrid');
+        if (!grid) return;
+        var targetCard = null;
+        if (preferGoto) {
+          targetCard = grid.querySelector('article.card-updated[data-is-goto="true"]');
+        }
+        if (!targetCard) {
+          targetCard = grid.querySelector('article.card-updated');
+        }
+        if (!targetCard) return;
+        var stickyNav = document.querySelector('.app-sticky-nav');
+        var offset = stickyNav ? (stickyNav.getBoundingClientRect().height + 12) : 96;
+        var rect = targetCard.getBoundingClientRect();
+        var targetTop = Math.max(0, window.scrollY + rect.top - offset);
+        window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      }
+
+      function stepEventYear(direction, gotoOnly, fromSideDock) {
         var list = gotoOnly ? gotoEventYears : uniqueEventYears;
         if (list.length === 0) return;
         var y = appState.currentYear;
@@ -14998,6 +15023,11 @@
         }
         if (target !== null) {
           jumpToYearOnTimeline(target, false);
+          if (fromSideDock) {
+            window.requestAnimationFrame(function () {
+              scrollToUpdatedCardForMobile(!!gotoOnly);
+            });
+          }
         }
       }
 
@@ -16285,8 +16315,10 @@
         html += '<div class="surface-sub p-3.5 space-y-2">';
         html += '<h4 class="font-bold text-sm">🧩 追加データパック（JSON拡張）</h4>';
         html += '<p style="color:var(--text-sub);">現在の追加パック：イベント ' + customEvCount + '件 ／ 人物 ' + customPCount + '人</p>';
+        html += '<p class="text-[11px] sm:text-xs" style="color:var(--text-muted);">サンプルJSONを保存してAIへ渡すと、お好みの出来事や人物の拡張データをかんたんに作れます（サンプルをそのまま読み込んで試すこともできます）。</p>';
         html += '<div class="flex flex-wrap gap-2">';
         html += '<label class="btn-secondary px-4 text-xs inline-flex items-center cursor-pointer">📥 追加パックJSONを読み込む<input type="file" id="inpImportPack" accept=".json" class="hidden"></label>';
+        html += '<button type="button" id="btnExportSamplePack" class="btn-secondary px-4 text-xs">📄 サンプルJSONを保存</button>';
         if (customEvCount > 0 || customPCount > 0) {
           html += '<button type="button" id="btnClearPack" class="btn-secondary px-4 text-xs" style="color:var(--accent-vermilion);">🗑 追加パックを削除</button>';
         }
@@ -16294,6 +16326,91 @@
         html += '</div>';
 
         openModal('データ管理・拡張機能', '💾 学習記録と追加データパック', html);
+
+        document.getElementById('btnExportSamplePack').addEventListener('click', function () {
+          var samplePack = {
+            _guide: '日本史タイムマシン図鑑 追加データパックのサンプルです。このJSONをAIへ渡して「同じ形式で〇〇の出来事と人物を作って」と頼むと、かんたんに拡張パックを作れます。eraId: jomon/yayoi/kofun/asuka/nara/heian/kamakura/muromachi/sengoku/azuchi/edo/meiji/taisho/showa/modern、category: main/culture/religion/art/economy/tech/world/health_war、jobGenre: politics/samurai/religion/culture/economy/education',
+            events: [
+              {
+                id: 'ev_sample_kunitomo_1835',
+                year: 1835,
+                eraId: 'edo',
+                category: 'tech',
+                title: '国友一貫斎の国産反射望遠鏡と太陽黒点観測 ― 鉄砲鍛冶が生んだ天体観測',
+                body: '近江国・国友村（いまの滋賀県長浜市）の鉄砲鍛冶だった国友一貫斎は、オランダ製の望遠鏡を分解研究して日本初の本格的な反射望遠鏡を独力で製作しました。1835年（天保6年）からは自作の望遠鏡で1年以上にわたり太陽の黒点や月面のクレーターを克明に観察・スケッチし、江戸時代の職人が到達した高い科学技術を示しました。',
+                places: ['shiga', 'tokyo'],
+                peopleIds: ['p_sample_kunitomo'],
+                quizzes: [
+                  {
+                    id: 'qz_sample_kunitomo_ev',
+                    question: '江戸時代後期の1835年、自作の国産反射望遠鏡を使って太陽の黒点や月面を克明に観測・記録した近江国（滋賀県）の鉄砲鍛冶・発明家はだれ？',
+                    choices: ['国友一貫斎（くにともいっかんさい）', '伊能忠敬（いのうただたか）', '平賀源内（ひらがげんない）', '渋川春海（しぶかわはるみ）'],
+                    answer: 0,
+                    explain: '国友一貫斎は鉄砲鍛冶の精密な金属加工技術を生かして反射望遠鏡や空気銃（気砲）を製作し、太陽黒点の連続観測記録を残しました。'
+                  }
+                ]
+              }
+            ],
+            people: [
+              {
+                id: 'p_sample_kunitomo',
+                name: '国友一貫斎',
+                yomi: 'くにともいっかんさい',
+                eraId: 'edo',
+                jobGenre: 'economy',
+                birth: 1778,
+                death: 1840,
+                activeStart: 1819,
+                activeEnd: 1836,
+                role: '日本初の本格的反射望遠鏡を自作し、太陽黒点を観測した鉄砲鍛冶・発明家',
+                titles: ['発明家', '鉄砲鍛冶'],
+                summary: '戦国時代から続く鉄砲産地・近江国国友村（滋賀県長浜市）の鉄砲鍛冶の家に生まれました。江戸で蘭学にもふれ、圧縮空気で玉を飛ばす「気砲（空気銃）」や万華鏡、そしてオランダ製望遠鏡をもとに独力で金属鏡を磨いた日本初の本格的反射望遠鏡を完成。1835年から太陽の黒点や木星の衛星・月面を克明に観測し、「東洋のエジソン」とも称されます。',
+                birthPlace: 'shiga',
+                birthPlaceNote: '近江国・国友村（いまの滋賀県長浜市）',
+                mainPlaces: ['shiga', 'tokyo'],
+                mainPlacesNote: '故郷の長浜（滋賀）で鉄砲鍛冶と望遠鏡製作・天体観測をおこない、江戸でも学問を吸収した',
+                relatedPlaces: [],
+                quote: null,
+                connections: [
+                  {
+                    targetId: 'p_hiragagennai',
+                    relation: '江戸科学の先達',
+                    note: 'エレキテルの平賀源内とならび、江戸時代の独創的なものづくりと科学への探究心を象徴する発明家'
+                  }
+                ],
+                traits: {
+                  intellect: 98,
+                  action: 94,
+                  leadership: 66,
+                  empathy: 70,
+                  aesthetic: 74,
+                  tenacity: 96
+                },
+                quizzes: [
+                  {
+                    id: 'qz_sample_kunitomo_p',
+                    question: '国産反射望遠鏡の製作で知られる江戸後期の発明家・国友一貫斎が、望遠鏡づくりに生かしたもともとの家業（専門技術）はどれ？',
+                    choices: ['鉄砲鍛冶（てっぽうかじ）', '浮世絵の彫師', '宮大工', '蘭方医'],
+                    answer: 0,
+                    explain: '戦国時代から続く近江国・国友村の鉄砲鍛冶として培った精密な金属加工と研磨の技術が、気砲や国産反射望遠鏡の製作につながりました。'
+                  }
+                ]
+              }
+            ]
+          };
+          var blob = new Blob([JSON.stringify(samplePack, null, 2)], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = 'nihonshi_custom_pack_sample.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          window.setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 1000);
+          showToast('追加パックのサンプルJSON（国友一貫斎）を保存しました');
+        });
 
         document.getElementById('btnExportProgress').addEventListener('click', function () {
           var payload = {
@@ -16535,10 +16652,10 @@
         document.getElementById('btnNextEvent').addEventListener('click', function () { stepEventYear(1, false); });
         document.getElementById('btnPrevGoto').addEventListener('click', function () { stepEventYear(-1, true); });
         document.getElementById('btnNextGoto').addEventListener('click', function () { stepEventYear(1, true); });
-        document.getElementById('btnFloatPrevEvent').addEventListener('click', function () { stepEventYear(-1, false); });
-        document.getElementById('btnFloatNextEvent').addEventListener('click', function () { stepEventYear(1, false); });
-        document.getElementById('btnFloatPrevGoto').addEventListener('click', function () { stepEventYear(-1, true); });
-        document.getElementById('btnFloatNextGoto').addEventListener('click', function () { stepEventYear(1, true); });
+        document.getElementById('btnFloatPrevEvent').addEventListener('click', function () { stepEventYear(-1, false, true); });
+        document.getElementById('btnFloatNextEvent').addEventListener('click', function () { stepEventYear(1, false, true); });
+        document.getElementById('btnFloatPrevGoto').addEventListener('click', function () { stepEventYear(-1, true, true); });
+        document.getElementById('btnFloatNextGoto').addEventListener('click', function () { stepEventYear(1, true, true); });
         document.getElementById('btnOpenRoleGuide').addEventListener('click', openRoleGuideModal);
         document.getElementById('btnGoPeopleTab').addEventListener('click', function () { switchTab('people', false); });
 
